@@ -1,0 +1,42 @@
+import type { PlantillaServidor, TipoElegido } from "./tipos";
+
+// Tipos que vienen con la app. Las plantillas del servidor se suman a estos.
+export const TIPO_FACTURA: TipoElegido = {
+  clave: "factura",
+  nombre: "Factura / ticket",
+  plantilla: null,
+  campos: [],
+};
+
+export const TIPO_REMITO: TipoElegido = {
+  clave: "remito",
+  nombre: "Remito",
+  plantilla: {
+    nombre: "Remito",
+    tipoDocumento: "remito",
+    descripcion:
+      "Remito de entrega de mercadería. Los productos y cantidades van en items (sin precios si no figuran). El emisor es quien entrega y el receptor quien recibe.",
+    fiscal: false,
+  },
+  campos: [
+    { nombre: "Número de remito", descripcion: "Número completo tal como figura, ej. 0001-00012345", tipo: "texto" },
+    { nombre: "Fecha", descripcion: "Fecha del remito", tipo: "fecha" },
+    { nombre: "Domicilio de entrega", descripcion: "Dirección donde se entrega la mercadería", tipo: "texto" },
+    { nombre: "Transportista", descripcion: "Empresa o persona que transporta", tipo: "texto" },
+    { nombre: "Orden de compra", descripcion: "Número de orden de compra si figura", tipo: "texto" },
+    { nombre: "Factura asociada", descripcion: "Número de factura relacionada si figura", tipo: "texto" },
+    { nombre: "Bultos", descripcion: "Cantidad total de bultos", tipo: "numero" },
+    { nombre: "Firma de recepción", descripcion: "Sí si hay firma o aclaración de quien recibió, No si no hay", tipo: "texto" },
+  ],
+};
+
+export const TIPOS_FIJOS = [TIPO_FACTURA, TIPO_REMITO];
+
+export function tipoDePlantilla(p: PlantillaServidor): TipoElegido {
+  return {
+    clave: `plantilla:${p.id}`,
+    nombre: p.nombre,
+    plantilla: { nombre: p.nombre, tipoDocumento: p.tipoDocumento, descripcion: p.descripcion, fiscal: p.fiscal },
+    campos: p.campos.map(({ nombre, descripcion, tipo }) => ({ nombre, descripcion, tipo })),
+  };
+}
