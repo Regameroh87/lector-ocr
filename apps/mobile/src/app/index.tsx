@@ -10,6 +10,7 @@ import { compartirCsv } from "@/lib/exportar";
 import { fechaCorta, importe, tituloDocumento } from "@/lib/formato";
 import { procesarPendientes } from "@/lib/procesar";
 import { EstadoChip } from "@/ui/EstadoChip";
+import { avisar } from "@/ui/avisos";
 import { c, e } from "@/ui/estilos";
 
 export default function Inicio() {
@@ -31,11 +32,11 @@ export default function Inicio() {
   }
 
   async function exportar() {
-    if (!listos.length) return Alert.alert("Nada para exportar", "Todavía no hay documentos leídos.");
+    if (!listos.length) return avisar("aviso", "Nada para exportar", "Todavía no hay documentos leídos.");
     try {
       await compartirCsv(listos);
     } catch (err) {
-      Alert.alert("No se pudo exportar", err instanceof Error ? err.message : String(err));
+      avisar("error", "No se pudo exportar", err instanceof Error ? err.message : String(err));
     }
   }
 
