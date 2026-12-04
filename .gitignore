@@ -53,3 +53,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# Builds de Android para probar
+*.apk
+*.aab

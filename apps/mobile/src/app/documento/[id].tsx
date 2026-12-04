@@ -2,7 +2,8 @@ import { useAuth } from "@clerk/expo";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { borrarDocumento, uriPagina, useDocumento } from "@/lib/almacen";
+import { actualizarDocumento, borrarDocumento, uriPagina, useDocumento } from "@/lib/almacen";
+import { esRemito, resumir, textoEstado } from "@/lib/control";
 import { compartirCsv } from "@/lib/exportar";
 import { fechaCorta, importe, numeroComprobante } from "@/lib/formato";
 import { reintentar } from "@/lib/procesar";
@@ -41,6 +42,14 @@ export default function DocumentoPantalla() {
   const r = doc.resultado;
   const f = r?.factura;
   const arca = r ? ARCA[r.arca.estado] : null;
+  const control = f && esRemito(doc) && f.items.length > 0 ? resumir(doc) : null;
+
+  function reiniciarControl() {
+    Alert.alert("Empezar de nuevo", "Se borra lo contado en este remito.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Borrar conteo", style: "destructive", onPress: () => actualizarDocumento(doc!.id, { control: undefined }) },
+    ]);
+  }
 
   function borrar() {
     Alert.alert("Borrar documento", "Se borran las fotos y los datos de este teléfono.", [
@@ -118,6 +127,47 @@ export default function DocumentoPantalla() {
               </View>
             )}
 
+            {control && (
+              <View style={[e.tarjeta, { gap: 10, borderColor: control.estado === "ok" ? c.okFondo : control.estado === "con_diferencias" ? c.errorFondo : c.borde }]}>
+                <Text style={e.subtitulo}>Control de recepción</Text>
+                <Text style={[e.texto, { fontWeight: "600", color: control.estado === "ok" ? c.ok : control.estado === "con_diferencias" ? c.error : c.texto }]}>
+                  {textoEstado(control)}
+                </Text>
+                {control.empezado && (
+                  <Text style={e.suave}>
+                    {control.contado} de {control.esperado} unidades escaneadas
+                  </Text>
+                )}
+                {control.empezado &&
+                  control.lineas
+                    .filter((l) => l.estado === "falta" || l.estado === "sobra")
+                    .slice(0, 6)
+                    .map((l) => (
+                      <Text key={l.indice} style={[e.texto, { fontSize: 14 }]} numberOfLines={1}>
+                        {l.estado === "falta" ? "Falta" : "Sobra"} {Math.abs((l.esperado ?? 0) - l.contado)} · {l.descripcion}
+                      </Text>
+                    ))}
+                {control.sinCodigo > 0 && (
+                  <Text style={e.suave}>
+                    {control.sinCodigo === control.lineas.length
+                      ? "El remito no muestra códigos: se cuenta a mano con + y −."
+                      : `${control.sinCodigo} ${control.sinCodigo === 1 ? "producto no tiene" : "productos no tienen"} código en el remito: se cuentan a mano.`}
+                  </Text>
+                )}
+                <Pressable
+                  style={({ pressed }) => [e.boton, { opacity: pressed ? 0.85 : 1 }]}
+                  onPress={() => router.push({ pathname: "/controlar/[id]", params: { id: doc.id } })}
+                >
+                  <Text style={e.botonTexto}>{control.empezado ? "Seguir controlando" : "Controlar mercadería"}</Text>
+                </Pressable>
+                {control.empezado && (
+                  <Pressable onPress={reiniciarControl} hitSlop={6} style={{ alignSelf: "center" }}>
+                    <Text style={e.suave}>Empezar de nuevo</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
             <View style={e.tarjeta}>
               <Text style={[e.subtitulo, { marginBottom: 4 }]}>Comprobante</Text>
               <Dato etiqueta="Número" valor={numeroComprobante(f)} />
@@ -158,7 +208,10 @@ export default function DocumentoPantalla() {
                 {f.items.map((it, i) => (
                   <View key={i} style={{ flexDirection: "row", gap: 10, paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderColor: c.borde }}>
                     <Text style={[e.texto, { width: 44, color: c.suave, fontVariant: ["tabular-nums"] }]}>{it.cantidad ?? ""}</Text>
-                    <Text style={[e.texto, { flex: 1 }]}>{it.descripcion}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={e.texto}>{it.descripcion}</Text>
+                      {it.codigo ? <Text style={e.suave}>{it.codigo}</Text> : null}
+                    </View>
                     {it.subtotal !== null && <Text style={[e.texto, { fontVariant: ["tabular-nums"] }]}>{importe(it.subtotal, f.moneda)}</Text>}
                   </View>
                 ))}

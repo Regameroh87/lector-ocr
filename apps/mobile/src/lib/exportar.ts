@@ -2,6 +2,7 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import type { Documento } from "./almacen";
+import { esRemito, resumir, textoEstado } from "./control";
 import type { Factura } from "./tipos";
 
 const ivaTotal = (f: Factura) => (f.iva.length ? f.iva.reduce((s, a) => s + (a.importe ?? 0), 0) : null);
@@ -24,7 +25,8 @@ const COLUMNAS: [string, (d: Documento, f: Factura) => string | number | null][]
   ["Total", (_, f) => f.total],
   ["CAE", (_, f) => f.cae],
   ["ARCA", (d) => d.resultado?.arca.estado ?? null],
-  ["Ítems", (_, f) => f.items.map((i) => `${i.cantidad ?? ""} ${i.descripcion}`.trim()).join(" | ")],
+  ["Ítems", (_, f) => f.items.map((i) => `${i.cantidad ?? ""} ${i.codigo ? `[${i.codigo}] ` : ""}${i.descripcion}`.trim()).join(" | ")],
+  ["Control de recepción", (d) => (esRemito(d) ? textoEstado(resumir(d)) : null)],
 ];
 
 function celda(v: string | number | null | undefined): string {

@@ -324,7 +324,10 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
               <tbody className="divide-y divide-zinc-100">
                 {f.items.map((it, i) => (
                   <tr key={i}>
-                    <td className="py-1.5 pr-2 text-zinc-800">{it.descripcion}</td>
+                    <td className="py-1.5 pr-2 text-zinc-800">
+                      {it.codigo && <span className="mr-1.5 font-mono text-zinc-500">{it.codigo}</span>}
+                      {it.descripcion}
+                    </td>
                     <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{it.cantidad ?? "—"}</td>
                     <td className="py-1.5 text-right font-mono tabular-nums">{fmtNum(it.subtotal)}</td>
                   </tr>
