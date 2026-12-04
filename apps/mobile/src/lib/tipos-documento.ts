@@ -15,7 +15,7 @@ export const TIPO_REMITO: TipoElegido = {
     nombre: "Remito",
     tipoDocumento: "remito",
     descripcion:
-      "Remito de entrega de mercadería. Los productos y cantidades van en items (sin precios si no figuran). El emisor es quien entrega y el receptor quien recibe.",
+      "Remito de entrega de mercadería. Cada producto va en items con su cantidad y, en codigo, el código del artículo tal como figura en la línea (código de barras, EAN o código interno), sin precios si no figuran. El emisor es quien entrega y el receptor quien recibe.",
     fiscal: false,
   },
   campos: [

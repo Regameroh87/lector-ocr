@@ -19,6 +19,7 @@ export const AlicuotaIva = z.object({
 });
 
 export const Item = z.object({
+  codigo: str.describe("Código del producto tal como figura en la línea (código de barras EAN/UPC, código interno o SKU); null si no hay"),
   descripcion: z.string(),
   cantidad: num,
   precioUnitario: num,

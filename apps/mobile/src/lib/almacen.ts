@@ -1,6 +1,7 @@
 // Documentos escaneados, guardados en el teléfono: un JSON con la lista y las páginas como JPG.
 import { useSyncExternalStore } from "react";
 import { Directory, File, Paths } from "expo-file-system";
+import type { ControlRecepcion } from "./control";
 import type { RespuestaExtraccion, TipoElegido } from "./tipos";
 
 export type EstadoDocumento = "pendiente" | "procesando" | "listo" | "error";
@@ -17,6 +18,8 @@ export interface Documento {
   estado: EstadoDocumento;
   error?: string;
   resultado?: RespuestaExtraccion;
+  /** Control de recepción de un remito (lo escaneado contra lo que dice el remito). */
+  control?: ControlRecepcion;
 }
 
 const carpeta = new Directory(Paths.document, "paginas");

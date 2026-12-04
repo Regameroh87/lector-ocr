@@ -147,10 +147,10 @@ export async function toXLSX(filas: FilaExport[], cfg?: ConfigColumnas | null): 
 
   if (cfg && !cfg.hojaItems) return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
   const items = wb.addWorksheet("Ítems");
-  items.columns = ["Archivo", "Páginas", "Número", "Descripción", "Cantidad", "Precio unitario", "Subtotal"].map((h) => ({ header: h, key: h, width: 16 }));
+  items.columns = ["Archivo", "Páginas", "Número", "Código", "Descripción", "Cantidad", "Precio unitario", "Subtotal"].map((h) => ({ header: h, key: h, width: 16 }));
   for (const r of filas) {
     for (const it of r.factura.items) {
-      items.addRow({ Archivo: r.archivo, Páginas: r.paginas ?? null, Número: r.factura.numero, Descripción: it.descripcion, Cantidad: it.cantidad, "Precio unitario": it.precioUnitario, Subtotal: it.subtotal });
+      items.addRow({ Archivo: r.archivo, Páginas: r.paginas ?? null, Número: r.factura.numero, Código: it.codigo ?? null, Descripción: it.descripcion, Cantidad: it.cantidad, "Precio unitario": it.precioUnitario, Subtotal: it.subtotal });
     }
   }
   items.getRow(1).font = { bold: true };

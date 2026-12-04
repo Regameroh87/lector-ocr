@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { uriPagina, useDocumentos } from "@/lib/almacen";
+import { esRemito, resumir, textoEstado } from "@/lib/control";
 import { compartirCsv } from "@/lib/exportar";
 import { fechaCorta, importe, tituloDocumento } from "@/lib/formato";
 import { procesarPendientes } from "@/lib/procesar";
@@ -76,6 +77,11 @@ export default function Inicio() {
                   {d.tipo.nombre} · {d.paginas.length} {d.paginas.length === 1 ? "pág." : "págs."}
                   {d.resultado?.factura.fechaEmision ? ` · ${fechaCorta(d.resultado.factura.fechaEmision)}` : ""}
                 </Text>
+                {d.control && esRemito(d) && (
+                  <Text style={[e.suave, { color: resumir(d).estado === "ok" ? c.ok : c.error }]} numberOfLines={1}>
+                    {textoEstado(resumir(d))}
+                  </Text>
+                )}
                 {d.resultado?.factura.total != null && (
                   <Text style={[e.texto, { fontVariant: ["tabular-nums"] }]}>{importe(d.resultado.factura.total, d.resultado.factura.moneda)}</Text>
                 )}
