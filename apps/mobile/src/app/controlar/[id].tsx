@@ -3,7 +3,7 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "ex
 import * as Haptics from "expo-haptics";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { actualizarDocumento, useDocumento } from "@/lib/almacen";
 import { CONTROL_VACIO, quitarAjeno, registrarLectura, resumir, sumar, type LineaControl, type ResultadoLectura } from "@/lib/control";
 import { c, e } from "@/ui/estilos";
@@ -108,10 +108,18 @@ export default function Controlar() {
           />
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 }}>
-            <Text style={{ color: "#fff", textAlign: "center" }}>Para leer los códigos de barra hace falta la cámara.</Text>
+            <Text style={{ color: "#fff", textAlign: "center" }}>
+              {permiso && !permiso.canAskAgain
+                ? "Le sacaste el permiso de la cámara a la app. Activalo en Ajustes para leer los códigos de barra."
+                : "Para leer los códigos de barra hace falta la cámara."}
+            </Text>
             {permiso && (
-              <Pressable style={[e.botonSecundario, { paddingHorizontal: 20 }]} onPress={pedirPermiso}>
-                <Text style={e.botonSecundarioTexto}>Permitir cámara</Text>
+              // Si el usuario ya lo negó, el sistema no vuelve a preguntar: hay que mandarlo a Ajustes.
+              <Pressable
+                style={[e.botonSecundario, { paddingHorizontal: 20 }]}
+                onPress={permiso.canAskAgain ? pedirPermiso : () => Linking.openSettings()}
+              >
+                <Text style={e.botonSecundarioTexto}>{permiso.canAskAgain ? "Permitir cámara" : "Abrir Ajustes"}</Text>
               </Pressable>
             )}
           </View>
