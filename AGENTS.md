@@ -23,3 +23,4 @@ Si cambia el esquema o la respuesta de `/api/extract`, se cambia en `packages/co
 
 - `packages/core` no puede usar APIs de Node ni del DOM que no existan en React Native (nada de `Buffer`, `fs`, `document`). Si algo es solo del servidor, va en `apps/web/lib`.
 - Las variables de entorno van en el `.env.local` de cada app (ver sus `.env.example`). No subir `.env.local`, `certs/` ni claves.
+- Git: trabajar siempre directo en `main`. No crear ramas ni abrir PRs (hay un solo desarrollador). Commitear y pushear solo cuando el usuario lo pida.
