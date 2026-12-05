@@ -7,7 +7,7 @@ import { obtenerPlantilla } from "@/lib/db/plantillas";
 import EncabezadoPagina from "../../ui/EncabezadoPagina";
 import EditorPlantilla from "../EditorPlantilla";
 
-export const metadata: Metadata = { title: "Plantilla · Lector OCR" };
+export const metadata: Metadata = { title: "Plantilla · Papelito" };
 
 export default function PaginaPlantilla({ params }: PageProps<"/plantillas/[id]">) {
   return (

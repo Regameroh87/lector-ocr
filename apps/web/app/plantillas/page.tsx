@@ -7,7 +7,7 @@ import { usuarioConAcceso } from "@/lib/auth/acceso";
 import { listarPlantillas } from "@/lib/db/plantillas";
 import { nombreTipo } from "@/lib/plantillas";
 
-export const metadata: Metadata = { title: "Plantillas · Lector OCR" };
+export const metadata: Metadata = { title: "Plantillas · Papelito" };
 
 const botonNueva =
   "inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-2.5 text-[13px] font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900";

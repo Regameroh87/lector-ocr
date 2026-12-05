@@ -361,7 +361,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       <header className="shrink-0 border-b border-zinc-200 bg-white">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
           <div className="mr-auto flex items-baseline gap-3">
-            <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900">Lector OCR</h1>
+            <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900">Papelito</h1>
             {filas.length > 0 && (
               <p className="hidden text-xs tabular-nums text-zinc-500 sm:block" aria-live="polite">
                 {conDatos.length} con datos

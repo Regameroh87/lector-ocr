@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Lector OCR",
+  title: "Papelito",
   description: "Extracción de datos de facturas con verificación en ARCA",
 };
 
