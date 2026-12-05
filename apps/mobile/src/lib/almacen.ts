@@ -4,7 +4,8 @@ import { Directory, File, Paths } from "expo-file-system";
 import type { ControlRecepcion } from "./control";
 import type { RespuestaExtraccion, TipoElegido } from "./tipos";
 
-export type EstadoDocumento = "pendiente" | "procesando" | "listo" | "error";
+/** `escaneado`: solo las fotos; los datos se leen cuando hacen falta (Excel, CSV o "Leer datos"). */
+export type EstadoDocumento = "escaneado" | "pendiente" | "procesando" | "listo" | "error";
 
 export interface Documento {
   id: string;
@@ -105,7 +106,7 @@ export function obtenerDocumentos(): Documento[] {
   return documentos;
 }
 
-function suscribir(f: () => void) {
+export function suscribir(f: () => void) {
   oyentes.add(f);
   return () => oyentes.delete(f);
 }

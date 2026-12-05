@@ -1,14 +1,17 @@
 import { useAuth } from "@clerk/expo";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { actualizarDocumento, borrarDocumento, uriPagina, useDocumento } from "@/lib/almacen";
 import { esRemito, resumir, textoEstado } from "@/lib/control";
-import { compartirCsv } from "@/lib/exportar";
+import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, numeroComprobante } from "@/lib/formato";
-import { reintentar } from "@/lib/procesar";
+import { compartirPdf, imprimir } from "@/lib/pdf";
+import { leer } from "@/lib/procesar";
 import type { EstadoArca } from "@/lib/tipos";
 import { EstadoChip } from "@/ui/EstadoChip";
+import { avisar } from "@/ui/avisos";
 import { c, e } from "@/ui/estilos";
 
 const ARCA: Record<EstadoArca["estado"], { txt: string; color: string; fondo: string } | null> = {
@@ -37,6 +40,7 @@ export default function DocumentoPantalla() {
   const doc = useDocumento(id);
   const { getToken } = useAuth();
   const { width } = useWindowDimensions();
+  const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | null>(null);
 
   if (!doc) return null;
   const r = doc.resultado;
@@ -49,6 +53,25 @@ export default function DocumentoPantalla() {
       { text: "Cancelar", style: "cancel" },
       { text: "Borrar conteo", style: "destructive", onPress: () => actualizarDocumento(doc!.id, { control: undefined }) },
     ]);
+  }
+
+  async function accion(que: "pdf" | "imprimir") {
+    setOcupado(que);
+    try {
+      await (que === "pdf" ? compartirPdf(doc!) : imprimir(doc!));
+    } catch (err) {
+      avisar("error", que === "pdf" ? "No se pudo armar el PDF" : "No se pudo imprimir", err instanceof Error ? err.message : String(err));
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function exportar(formato: Formato) {
+    try {
+      await compartirExport([doc!], formato);
+    } catch (err) {
+      avisar("error", "No se pudo exportar", err instanceof Error ? err.message : String(err));
+    }
   }
 
   function borrar() {
@@ -99,6 +122,28 @@ export default function DocumentoPantalla() {
           {doc.qr && <Text style={e.suave}>QR fiscal leído</Text>}
         </View>
 
+        <View style={e.fila}>
+          <Pressable style={[e.boton, { flex: 1, opacity: ocupado ? 0.6 : 1 }]} onPress={() => accion("pdf")} disabled={!!ocupado}>
+            {ocupado === "pdf" ? <ActivityIndicator color={c.sobrePrimario} style={{ height: 19 }} /> : <Text style={e.botonTexto}>Compartir PDF</Text>}
+          </Pressable>
+          <Pressable style={[e.botonSecundario, { flex: 1, paddingVertical: 14, opacity: ocupado ? 0.6 : 1 }]} onPress={() => accion("imprimir")} disabled={!!ocupado}>
+            {ocupado === "imprimir" ? <ActivityIndicator style={{ height: 19 }} /> : <Text style={e.botonSecundarioTexto}>Imprimir</Text>}
+          </Pressable>
+        </View>
+
+        {doc.estado === "escaneado" && (
+          <View style={[e.tarjeta, { gap: 10 }]}>
+            <Text style={e.suave}>
+              {esRemito(doc)
+                ? "Leé el remito para controlar la mercadería o pasarlo a Excel."
+                : "Los datos (CUIT, importes, CAE) se leen cuando los necesitás: para el Excel, el CSV o verlos acá."}
+            </Text>
+            <Pressable style={e.botonSecundario} onPress={() => leer([doc.id], () => getToken())}>
+              <Text style={e.botonSecundarioTexto}>Leer datos</Text>
+            </Pressable>
+          </View>
+        )}
+
         {(doc.estado === "pendiente" || doc.estado === "procesando") && (
           <View style={[e.tarjeta, e.fila]}>
             <ActivityIndicator />
@@ -109,7 +154,7 @@ export default function DocumentoPantalla() {
         {doc.estado === "error" && (
           <View style={[e.tarjeta, { gap: 10, borderColor: c.errorFondo }]}>
             <Text style={[e.texto, { color: c.error }]}>{doc.error}</Text>
-            <Pressable style={e.botonSecundario} onPress={() => reintentar(doc.id, () => getToken())}>
+            <Pressable style={e.botonSecundario} onPress={() => leer([doc.id], () => getToken())}>
               <Text style={e.botonSecundarioTexto}>Reintentar</Text>
             </Pressable>
           </View>
@@ -220,9 +265,14 @@ export default function DocumentoPantalla() {
 
             {f.notas ? <Text style={e.suave}>{f.notas}</Text> : null}
 
-            <Pressable style={e.botonSecundario} onPress={() => compartirCsv([doc])}>
-              <Text style={e.botonSecundarioTexto}>Exportar a CSV</Text>
-            </Pressable>
+            <View style={e.fila}>
+              <Pressable style={[e.botonSecundario, { flex: 1 }]} onPress={() => exportar("xlsx")}>
+                <Text style={e.botonSecundarioTexto}>Excel</Text>
+              </Pressable>
+              <Pressable style={[e.botonSecundario, { flex: 1 }]} onPress={() => exportar("csv")}>
+                <Text style={e.botonSecundarioTexto}>CSV</Text>
+              </Pressable>
+            </View>
             <Text style={[e.suave, { textAlign: "center", color: c.tenue }]}>
               {r.uso.modelo} · {(r.uso.ms / 1000).toFixed(1)} s
             </Text>
