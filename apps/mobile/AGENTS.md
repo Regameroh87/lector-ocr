@@ -63,6 +63,12 @@ App de escaneo de facturas, tickets y remitos. Es `apps/mobile` del monorepo y e
 - `npm install` siempre desde la raíz. `npx expo run:ios` desde `apps/mobile` (dev build; necesita `LANG=en_US.UTF-8` para CocoaPods). No anda en Expo Go.
 - El simulador no tiene cámara: usar "Elegir fotos".
 
+## Actualizaciones por aire (EAS Update)
+
+- Proyecto de EAS: `@regamero87/lector-ocr-mobile`. Cada perfil de `eas.json` tiene su canal (`development`, `preview`, `production`).
+- Cambios solo de JS o imágenes: `npx eas-cli@latest update --channel preview --message "…"` desde `apps/mobile`. La app la baja al abrirse y la aplica en la próxima apertura.
+- `runtimeVersion` usa la política `fingerprint`: si cambia algo nativo (una librería con código nativo, `app.json`, plugins), la huella cambia y la actualización no le llega a los builds viejos. En ese caso hace falta un build nuevo (`eas build`).
+
 ## Trampas conocidas
 
 - El `fetch` global es `expo/fetch`: en `FormData` no acepta partes `{ uri, name, type }` de React Native (el pedido falla sin llegar al servidor). Adjuntar `new File(uri)` de expo-file-system.
