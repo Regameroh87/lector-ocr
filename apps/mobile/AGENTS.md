@@ -48,7 +48,8 @@ App de escaneo de facturas, tickets y remitos. Es `apps/mobile` del monorepo y e
 
 - Login con Clerk (`@clerk/expo` + `AuthView` nativo), misma instancia y usuarios que la web. Las llamadas llevan `Authorization: Bearer <getToken()>`; el `proxy.ts` de la web las acepta.
 - Escanear es solo escanear: el documento queda en estado `escaneado` (las fotos, sin datos) y se puede compartir en PDF o imprimir. Los datos se leen con el modelo recién cuando hacen falta: "Leer datos" en el documento, o al armar el Excel/CSV desde la lista (lee los elegidos que falten y exporta los que salieron bien).
-- `src/app/escanear.tsx`: elegir tipo (Factura/ticket, Remito o una plantilla del servidor) y modo de separación (por defecto "un solo documento"; `auto` necesita internet); escáner nativo (`react-native-document-scanner-plugin`: VisionKit / ML Kit) o fotos de la galería. Si queda un documento, abre su pantalla.
+- Inicio (`src/app/index.tsx`): "Escanear" abre el escáner nativo directo (`react-native-document-scanner-plugin`: VisionKit / ML Kit) y "Fotos" la galería. No hay pantalla intermedia. Con varias hojas pregunta una vez cómo repartirlas (un documento, una por hoja o separar sola, que usa internet). Si queda un documento, lo abre.
+- El tipo (Factura/ticket por defecto, Remito o una plantilla del servidor, `src/lib/usar-tipos.ts`) se elige en la pantalla del documento, antes de "Leer datos".
 - `src/lib/procesar.ts`: achica páginas (1600 px, JPG 0.7), lee el QR fiscal con `scanFromURLAsync`, separa documentos (`auto` usa `/api/segmentar` + `@lector/core/segmentar`). `leer()` / `leerYEsperar()` extraen de a uno con `/api/extract` (máx. 5 páginas: primeras 3 + últimas 2).
 - `src/lib/pdf.ts`: PDF A4 con una foto por página (`expo-print`, fotos en base64) para compartir o imprimir.
 - `src/lib/almacen.ts`: documentos en `documentos.json` y páginas en `paginas/` (expo-file-system). Nada se guarda en el servidor.

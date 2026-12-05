@@ -9,6 +9,7 @@ import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, numeroComprobante } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
 import { leer } from "@/lib/procesar";
+import { useTipos } from "@/lib/usar-tipos";
 import type { EstadoArca } from "@/lib/tipos";
 import { EstadoChip } from "@/ui/EstadoChip";
 import { avisar } from "@/ui/avisos";
@@ -41,6 +42,7 @@ export default function DocumentoPantalla() {
   const { getToken } = useAuth();
   const { width } = useWindowDimensions();
   const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | null>(null);
+  const tipos = useTipos();
 
   if (!doc) return null;
   const r = doc.resultado;
@@ -133,6 +135,32 @@ export default function DocumentoPantalla() {
 
         {doc.estado === "escaneado" && (
           <View style={[e.tarjeta, { gap: 10 }]}>
+            <Text style={e.subtitulo}>Qué es</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {tipos.map((t) => {
+                const activo = t.clave === doc.tipo.clave;
+                return (
+                  <Pressable
+                    key={t.clave}
+                    onPress={() => actualizarDocumento(doc.id, { tipo: t })}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: activo }}
+                    hitSlop={4}
+                    style={{
+                      minHeight: 40,
+                      justifyContent: "center",
+                      paddingHorizontal: 14,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: activo ? c.primario : c.borde,
+                      backgroundColor: activo ? c.primario : c.tarjeta,
+                    }}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: "500", color: activo ? c.sobrePrimario : c.texto }}>{t.nombre}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
             <Text style={e.suave}>
               {esRemito(doc)
                 ? "Leé el remito para controlar la mercadería o pasarlo a Excel."

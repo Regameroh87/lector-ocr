@@ -23,7 +23,6 @@ function Rutas() {
     <Stack screenOptions={{ contentStyle: { backgroundColor: c.fondo }, headerTintColor: c.texto, headerBackButtonDisplayMode: "minimal" }}>
       <Stack.Protected guard={isAuthFlowComplete}>
         <Stack.Screen name="index" options={{ title: "Documentos", headerBackVisible: false, gestureEnabled: false }} />
-        <Stack.Screen name="escanear" options={{ title: "Escanear", presentation: "modal" }} />
         <Stack.Screen name="documento/[id]" options={{ title: "Documento" }} />
         <Stack.Screen name="controlar/[id]" options={{ title: "Controlar mercadería" }} />
       </Stack.Protected>

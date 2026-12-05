@@ -1,18 +1,38 @@
 import { useAuth } from "@clerk/expo";
+import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { Stack, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from "react-native";
+import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { uriPagina, useDocumentos } from "@/lib/almacen";
 import { esRemito, resumir, textoEstado } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, tituloDocumento } from "@/lib/formato";
-import { leerYEsperar, procesarPendientes } from "@/lib/procesar";
+import { importarEscaneo, leerYEsperar, procesarPendientes, type ModoSeparacion } from "@/lib/procesar";
+import { TIPO_FACTURA } from "@/lib/tipos-documento";
 import { EstadoChip } from "@/ui/EstadoChip";
 import { textoVersion } from "@/ui/Actualizador";
 import { avisar } from "@/ui/avisos";
 import { c, e } from "@/ui/estilos";
+
+/** Con varias hojas, una sola pregunta: cómo se reparten. Si se cierra el cartel, quedan como un documento. */
+function preguntarModo(hojas: number): Promise<ModoSeparacion> {
+  return new Promise((resolve) =>
+    Alert.alert(
+      `Escaneaste ${hojas} hojas`,
+      "Un documento: todas juntas.\nUna por hoja: cada hoja es un documento.\nSeparar sola: la app detecta dónde empieza cada uno (usa internet).",
+      [
+        { text: "Separar sola", onPress: () => resolve("auto") },
+        { text: "Una por hoja", onPress: () => resolve("cada") },
+        { text: "Un documento", onPress: () => resolve("uno") },
+      ],
+      { cancelable: true, onDismiss: () => resolve("uno") },
+    ),
+  );
+}
 
 export default function Inicio() {
   const { getToken, signOut } = useAuth();
@@ -21,6 +41,9 @@ export default function Inicio() {
   // Documentos elegidos para exportar; null cuando no se está eligiendo.
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null);
   const [progreso, setProgreso] = useState<string | null>(null);
+  // Mientras se guardan las hojas recién escaneadas.
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const [abriendoFotos, setAbriendoFotos] = useState(false);
   const elegidos = seleccion ? docs.filter((d) => seleccion.has(d.id)) : [];
 
   // Retomar lo que quedó en cola (p. ej. si se cerró la app a mitad de camino).
@@ -33,6 +56,41 @@ export default function Inicio() {
       { text: "Cancelar", style: "cancel" },
       { text: "Salir", style: "destructive", onPress: () => signOut() },
     ]);
+  }
+
+  async function escanear() {
+    const r = await DocumentScanner.scanDocument({ croppedImageQuality: 90, responseType: ResponseType.ImageFilePath }).catch((err) => {
+      avisar("error", "No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
+      return null;
+    });
+    if (!r || r.status === ScanDocumentResponseStatus.Cancel || !r.scannedImages?.length) return;
+    await importar(r.scannedImages);
+  }
+
+  async function elegirFotos() {
+    // El selector de fotos tarda un momento en aparecer: el botón muestra que se está abriendo.
+    setAbriendoFotos(true);
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, orderedSelection: true, selectionLimit: 40, quality: 1 }).finally(() =>
+      setAbriendoFotos(false),
+    );
+    if (r.canceled || !r.assets.length) return;
+    await importar(r.assets.map((a) => a.uri));
+  }
+
+  /** Guarda las hojas como documento (sin leer datos) y, si queda uno solo, lo abre. */
+  async function importar(imagenes: string[]) {
+    const modo = imagenes.length > 1 ? await preguntarModo(imagenes.length) : "uno";
+    try {
+      setGuardando("Guardando…");
+      const nuevos = await importarEscaneo(imagenes, TIPO_FACTURA, modo, () => getToken(), setGuardando);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (nuevos.length === 1) router.push({ pathname: "/documento/[id]", params: { id: nuevos[0].id } });
+      else avisar("ok", `${nuevos.length} documentos`, "Quedaron en la lista.");
+    } catch (err) {
+      avisar("error", "No se pudieron guardar las hojas", err instanceof Error ? err.message : String(err));
+    } finally {
+      setGuardando(null);
+    }
   }
 
   function alternar(id: string) {
@@ -156,6 +214,11 @@ export default function Inicio() {
               </Pressable>
             </>
           )
+        ) : guardando ? (
+          <View style={[e.tarjeta, e.fila, { justifyContent: "center" }]}>
+            <ActivityIndicator />
+            <Text style={e.texto}>{guardando}</Text>
+          </View>
         ) : (
           <>
             {docs.length > 0 && (
@@ -163,9 +226,19 @@ export default function Inicio() {
                 <Text style={e.botonSecundarioTexto}>Armar Excel o CSV</Text>
               </Pressable>
             )}
-            <Pressable style={({ pressed }) => [e.boton, { opacity: pressed ? 0.85 : 1 }]} onPress={() => router.push("/escanear")}>
-              <Text style={e.botonTexto}>Escanear</Text>
-            </Pressable>
+            <View style={e.fila}>
+              <Pressable
+                style={({ pressed }) => [e.botonSecundario, { flex: 1, paddingVertical: 14, opacity: abriendoFotos ? 0.6 : pressed ? 0.85 : 1 }]}
+                onPress={elegirFotos}
+                disabled={abriendoFotos}
+                accessibilityLabel="Elegir fotos de la galería"
+              >
+                {abriendoFotos ? <ActivityIndicator style={{ height: 19 }} /> : <Text style={e.botonSecundarioTexto}>Fotos</Text>}
+              </Pressable>
+              <Pressable style={({ pressed }) => [e.boton, { flex: 2, opacity: pressed ? 0.85 : 1 }]} onPress={escanear}>
+                <Text style={e.botonTexto}>Escanear</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </View>
