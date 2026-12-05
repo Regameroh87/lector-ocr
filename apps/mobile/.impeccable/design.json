@@ -97,7 +97,7 @@
       "lapiz": {
         "role": "neutral",
         "displayName": "Lápiz",
-        "canonical": "#6b7385",
+        "canonical": "#5f6779",
         "tonalRamp": [
           "#242529",
           "#3d4048",
@@ -162,7 +162,7 @@
       "aviso": {
         "role": "status",
         "displayName": "Ámbar revisar",
-        "canonical": "#9a6a00",
+        "canonical": "#8a5f00",
         "tonalRamp": [
           "#3e2f0f",
           "#735512",
@@ -261,7 +261,7 @@
       "refersTo": "barra-tapa",
       "description": "Tapa azul con el nombre, Salir y la etiqueta blanca de resumen.",
       "html": "<header class=\"ds-tapa\"><div class=\"ds-tapa-fila\"><span class=\"ds-tapa-nombre\">Papelito</span><button class=\"ds-tapa-salir\">Salir</button></div><div class=\"ds-etiqueta\"><div><div class=\"ds-etiqueta-t\">COMPROBANTES</div><div class=\"ds-etiqueta-s\">12 en total · 3 sin leer</div></div><button class=\"ds-etiqueta-a\">Armar Excel</button></div></header>",
-      "css": ".ds-tapa { background: #1f3a93; padding: 0 8px 16px 20px; } .ds-tapa-fila { height: 56px; display: flex; align-items: center; } .ds-tapa-nombre { flex: 1; color: #fff; font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 24px; } .ds-tapa-salir { min-width: 48px; height: 48px; padding: 0 12px; background: none; border: none; color: #dbe4ff; font-family: Roboto, system-ui, sans-serif; font-size: 15px; cursor: pointer; } .ds-etiqueta { margin: 4px 12px 0 0; background: #fff; border-radius: 8px; padding: 10px 6px 10px 14px; display: flex; align-items: center; } .ds-etiqueta > div { flex: 1; } .ds-etiqueta-t { font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .6px; color: #1c2333; } .ds-etiqueta-s { font-family: Roboto, system-ui, sans-serif; font-size: 13px; color: #6b7385; } .ds-etiqueta-a { height: 48px; padding: 0 10px; background: none; border: none; color: #1f3a93; font-family: Roboto, system-ui, sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; } .ds-tapa-salir:focus-visible, .ds-etiqueta-a:focus-visible { outline: 2px solid #1f3a93; outline-offset: 2px; }"
+      "css": ".ds-tapa { background: #1f3a93; padding: 0 8px 16px 20px; } .ds-tapa-fila { height: 56px; display: flex; align-items: center; } .ds-tapa-nombre { flex: 1; color: #fff; font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 24px; } .ds-tapa-salir { min-width: 48px; height: 48px; padding: 0 12px; background: none; border: none; color: #dbe4ff; font-family: Roboto, system-ui, sans-serif; font-size: 15px; cursor: pointer; } .ds-etiqueta { margin: 4px 12px 0 0; background: #fff; border-radius: 8px; padding: 10px 6px 10px 14px; display: flex; align-items: center; } .ds-etiqueta > div { flex: 1; } .ds-etiqueta-t { font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .6px; color: #1c2333; } .ds-etiqueta-s { font-family: Roboto, system-ui, sans-serif; font-size: 13px; color: #5f6779; } .ds-etiqueta-a { height: 48px; padding: 0 10px; background: none; border: none; color: #1f3a93; font-family: Roboto, system-ui, sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; } .ds-tapa-salir:focus-visible, .ds-etiqueta-a:focus-visible { outline: 2px solid #1f3a93; outline-offset: 2px; }"
     },
     {
       "name": "Encabezado de día",
@@ -269,7 +269,7 @@
       "refersTo": "encabezado-dia",
       "description": "Renglón de 64 dp con el día en condensada azul y el subtotal a lápiz.",
       "html": "<div class=\"ds-dia\"><span class=\"ds-margen\"></span><span class=\"ds-dia-t\">HOY · VIERNES 5</span><span class=\"ds-dia-l\">llevamos $ 184.300</span></div>",
-      "css": ".ds-dia { position: relative; height: 64px; display: flex; align-items: flex-end; padding: 0 20px 8px 0; border-bottom: 1px solid #c9d8ee; background: #f6f8fb; } .ds-margen { position: absolute; top: 0; bottom: 0; left: 64px; width: 2px; background: #d6453b; opacity: .75; } .ds-dia-t { flex: 1; padding-left: 76px; font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .7px; color: #1f3a93; } .ds-dia-l { font-family: 'Caveat', cursive; font-weight: 600; font-size: 22px; color: #6b7385; }"
+      "css": ".ds-dia { position: relative; height: 64px; display: flex; align-items: flex-end; padding: 0 20px 8px 0; border-bottom: 1px solid #c9d8ee; background: #f6f8fb; } .ds-margen { position: absolute; top: 0; bottom: 0; left: 64px; width: 2px; background: #d6453b; opacity: .75; } .ds-dia-t { flex: 1; padding-left: 76px; font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .7px; color: #1f3a93; } .ds-dia-l { font-family: 'Caveat', cursive; font-weight: 600; font-size: 22px; color: #5f6779; }"
     },
     {
       "name": "Renglón de comprobante",
@@ -277,7 +277,7 @@
       "refersTo": "renglon-comprobante",
       "description": "Un comprobante por renglón: hora, número, proveedor, importe y estado por forma.",
       "html": "<div class=\"ds-r\" tabindex=\"0\"><span class=\"ds-margen2\"></span><span class=\"ds-r-h\">09:42</span><div class=\"ds-r-c\"><div class=\"ds-r-t\">A 0003-00012345</div><div class=\"ds-r-s\">Ferretería Mitre SRL</div></div><div class=\"ds-r-d\"><div class=\"ds-r-i\">$ 48.200,00</div><div class=\"ds-r-e\">Verificada</div></div></div><div class=\"ds-r\" tabindex=\"0\"><span class=\"ds-margen2\"></span><span class=\"ds-r-h\">10:15</span><div class=\"ds-r-c\"><div class=\"ds-r-t\">B 0001-00000871</div><div class=\"ds-r-s\">Distribuidora Sur</div></div><div class=\"ds-r-d\"><div class=\"ds-r-i ds-revisar\">$ 12.950,00</div><div class=\"ds-r-e ds-r-e-aviso\">Revisar</div></div></div><div class=\"ds-r\" tabindex=\"0\"><span class=\"ds-margen2\"></span><span class=\"ds-r-h\">11:03</span><div class=\"ds-r-c\"><div class=\"ds-r-t ds-r-t-lapiz\">Factura / ticket</div><div class=\"ds-r-s\">2 hojas</div></div><div class=\"ds-r-d\"><span class=\"ds-sinleer\">Sin leer</span></div></div>",
-      "css": ".ds-r { position: relative; min-height: 64px; display: flex; align-items: center; padding-right: 20px; border-bottom: 1px solid #c9d8ee; background: #f6f8fb; font-family: Roboto, system-ui, sans-serif; cursor: pointer; } .ds-r:hover, .ds-r:active { background: #e8eefa; } .ds-r:focus-visible { outline: 2px solid #1f3a93; outline-offset: -2px; } .ds-margen2 { position: absolute; top: 0; bottom: 0; left: 64px; width: 2px; background: #d6453b; opacity: .75; } .ds-r-h { width: 64px; text-align: center; font-size: 12px; color: #6b7385; font-variant-numeric: tabular-nums; } .ds-r-c { flex: 1; min-width: 0; padding: 8px 0 8px 14px; } .ds-r-t { font-size: 16px; font-weight: 500; color: #1c2333; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-r-t-lapiz { color: #6b7385; } .ds-r-s { font-size: 13px; color: #6b7385; } .ds-r-d { text-align: right; padding-left: 8px; } .ds-r-i { font-size: 17px; font-weight: 500; color: #1c2333; font-variant-numeric: tabular-nums; } .ds-revisar { padding-bottom: 6px; background: linear-gradient(#9a6a00,#9a6a00) bottom 3.5px left/100% 1.5px no-repeat, linear-gradient(#9a6a00,#9a6a00) bottom 0 left/100% 1.5px no-repeat; } .ds-r-e { font-size: 12px; font-weight: 500; margin-top: 2px; color: #1f7a4a; } .ds-r-e-aviso { color: #9a6a00; } .ds-sinleer { font-size: 13px; color: #6b7385; text-decoration: underline; }"
+      "css": ".ds-r { position: relative; min-height: 64px; display: flex; align-items: center; padding-right: 20px; border-bottom: 1px solid #c9d8ee; background: #f6f8fb; font-family: Roboto, system-ui, sans-serif; cursor: pointer; } .ds-r:hover, .ds-r:active { background: #e8eefa; } .ds-r:focus-visible { outline: 2px solid #1f3a93; outline-offset: -2px; } .ds-margen2 { position: absolute; top: 0; bottom: 0; left: 64px; width: 2px; background: #d6453b; opacity: .75; } .ds-r-h { width: 64px; text-align: center; font-size: 12px; color: #5f6779; font-variant-numeric: tabular-nums; } .ds-r-c { flex: 1; min-width: 0; padding: 8px 0 8px 14px; } .ds-r-t { font-size: 16px; font-weight: 500; color: #1c2333; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-r-t-lapiz { color: #5f6779; } .ds-r-s { font-size: 13px; color: #5f6779; } .ds-r-d { text-align: right; padding-left: 8px; } .ds-r-i { font-size: 17px; font-weight: 500; color: #1c2333; font-variant-numeric: tabular-nums; } .ds-revisar { padding-bottom: 6px; background: linear-gradient(#8a5f00,#8a5f00) bottom 3.5px left/100% 1.5px no-repeat, linear-gradient(#8a5f00,#8a5f00) bottom 0 left/100% 1.5px no-repeat; } .ds-r-e { font-size: 12px; font-weight: 500; margin-top: 2px; color: #1f7a4a; } .ds-r-e-aviso { color: #8a5f00; } .ds-sinleer { font-size: 13px; color: #5f6779; text-decoration: underline; }"
     },
     {
       "name": "Marca de elección",
@@ -285,7 +285,7 @@
       "refersTo": "marca-eleccion",
       "description": "Círculo de 22 dp en la columna de la hora durante la elección para exportar.",
       "html": "<span class=\"ds-marca\"></span> <span class=\"ds-marca ds-marca-on\"><i></i></span>",
-      "css": ".ds-marca { display: inline-flex; width: 22px; height: 22px; border-radius: 11px; border: 1.5px solid #6b7385; box-sizing: border-box; align-items: center; justify-content: center; vertical-align: middle; } .ds-marca-on { border: none; background: #1f3a93; } .ds-marca-on i { width: 10px; height: 6px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); margin-top: -2px; }"
+      "css": ".ds-marca { display: inline-flex; width: 22px; height: 22px; border-radius: 11px; border: 1.5px solid #5f6779; box-sizing: border-box; align-items: center; justify-content: center; vertical-align: middle; } .ds-marca-on { border: none; background: #1f3a93; } .ds-marca-on i { width: 10px; height: 6px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); margin-top: -2px; }"
     }
   ],
   "narrative": {

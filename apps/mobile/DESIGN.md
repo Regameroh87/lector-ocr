@@ -10,10 +10,10 @@ colors:
   renglon-elegido: "#e8eefa"
   margen: "#d6453b"
   tinta: "#1c2333"
-  lapiz: "#6b7385"
+  lapiz: "#5f6779"
   papel-blanco: "#ffffff"
   ok: "#1f7a4a"
-  aviso: "#9a6a00"
+  aviso: "#8a5f00"
   error: "#b91c1c"
 typography:
   display:
@@ -156,7 +156,7 @@ Una tapa azul saturada contra una hoja fría casi blanca, con una sola línea ro
 
 **La Regla de la Tapa.** El azul ocupa solo los bordes de la pantalla (barra y pie) y el texto de los encabezados. La hoja no lleva bloques azules; la única excepción es la marca de elección llena.
 
-Contraste a mejorar: lápiz sobre hoja da 4,47:1 y ámbar sobre hoja 4,45:1, apenas por debajo de 4,5:1 para el texto de 12-13 dp donde se usan; lápiz sobre el renglón marcado baja a 4,09:1. Los valores quedan registrados como están en el código, no como aprobados.
+Contraste: lápiz (`#5f6779`) da 5,33:1 sobre la hoja y 4,87:1 sobre el renglón marcado; ámbar (`#8a5f00`) da 5,31:1 y 4,85:1; verde 5,01:1 y 4,58:1. Todo el texto de 12-13 dp pasa 4,5:1. El texto sobre la tapa (`sobreTapa` blanco y `sobreTapaSuave` `#dbe4ff`, 7,94:1) y el renglón marcado (`seleccionado`) son tokens de `libreta`, no valores sueltos.
 
 ## Typography
 

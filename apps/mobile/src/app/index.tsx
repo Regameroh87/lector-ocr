@@ -132,15 +132,15 @@ export default function Inicio() {
     <View style={{ flex: 1, backgroundColor: L.hoja }}>
       <View style={{ backgroundColor: L.tapa, paddingTop: insets.top, paddingLeft: 20, paddingRight: 8, paddingBottom: 16 }}>
         <View style={{ height: 56, flexDirection: "row", alignItems: "center" }}>
-          <Text style={{ flex: 1, color: "#fff", fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header">
+          <Text style={{ flex: 1, color: L.sobreTapa, fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header">
             Papelito
           </Text>
           <Pressable onPress={salir} hitSlop={8} style={{ minWidth: 48, height: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}>
-            <Text style={{ color: "#dbe4ff", fontSize: 15 }}>Salir</Text>
+            <Text style={{ color: L.sobreTapaSuave, fontSize: 15 }}>Salir</Text>
           </Pressable>
         </View>
         {docs.length > 0 && (
-          <View style={{ marginRight: 12, marginTop: 4, backgroundColor: "#fff", borderRadius: 8, paddingVertical: 10, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center" }}>
+          <View style={{ marginRight: 12, marginTop: 4, backgroundColor: L.sobreTapa, borderRadius: 8, paddingVertical: 10, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center" }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: L.condensada, fontSize: 15, letterSpacing: 0.6, color: L.tinta }}>COMPROBANTES</Text>
               <Text style={{ fontSize: 13, color: L.lapiz }}>
@@ -194,12 +194,12 @@ export default function Inicio() {
           ) : (
             <>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4 }}>
-                <Text style={{ color: "#dbe4ff", fontSize: 13 }}>
+                <Text style={{ color: L.sobreTapaSuave, fontSize: 13 }}>
                   {elegidos.length} {elegidos.length === 1 ? "elegido" : "elegidos"}
                   {elegidos.some((d) => d.estado !== "listo") ? " · se leen al exportar" : ""}
                 </Text>
                 <Pressable onPress={() => setSeleccion(new Set(elegidos.length === docs.length ? [] : docs.map((d) => d.id)))} hitSlop={12}>
-                  <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>{elegidos.length === docs.length ? "Ninguno" : "Todos"}</Text>
+                  <Text style={{ color: L.sobreTapa, fontSize: 13, fontWeight: "600" }}>{elegidos.length === docs.length ? "Ninguno" : "Todos"}</Text>
                 </Pressable>
               </View>
               <View style={{ flexDirection: "row", gap: 10 }}>
@@ -273,7 +273,7 @@ function Renglon({ doc: d, elegido, deshabilitado, onPress }: { doc: Documento; 
       disabled={deshabilitado}
       accessibilityRole={elegido === null ? "button" : "checkbox"}
       accessibilityState={elegido === null ? undefined : { checked: elegido }}
-      style={({ pressed }) => ({ minHeight: L.renglonAlto, flexDirection: "row", alignItems: "center", paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon, backgroundColor: pressed || elegido ? "#e8eefa" : "transparent" })}
+      style={({ pressed }) => ({ minHeight: L.renglonAlto, flexDirection: "row", alignItems: "center", paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon, backgroundColor: pressed || elegido ? L.seleccionado : "transparent" })}
     >
       <Margen />
       <View style={{ width: L.margenX, alignItems: "center" }}>
@@ -333,13 +333,13 @@ function Boton({ texto, principal, ancho = 1, cargando, etiqueta, onPress }: { t
         borderRadius: 16,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: principal ? "#fff" : "transparent",
+        backgroundColor: principal ? L.sobreTapa : "transparent",
         borderWidth: principal ? 0 : 1.5,
         borderColor: L.tapaBorde,
         opacity: cargando ? 0.6 : pressed ? 0.85 : 1,
       })}
     >
-      {cargando ? <ActivityIndicator color="#fff" /> : <Text style={{ fontSize: 16, fontWeight: "600", color: principal ? L.tapa : "#fff" }}>{texto}</Text>}
+      {cargando ? <ActivityIndicator color={L.sobreTapa} /> : <Text style={{ fontSize: 16, fontWeight: "600", color: principal ? L.tapa : L.sobreTapa }}>{texto}</Text>}
     </Pressable>
   );
 }
@@ -347,8 +347,8 @@ function Boton({ texto, principal, ancho = 1, cargando, etiqueta, onPress }: { t
 function Estado({ texto }: { texto: string }) {
   return (
     <View style={{ height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}>
-      <ActivityIndicator color="#fff" />
-      <Text style={{ color: "#fff", fontSize: 15 }}>{texto}</Text>
+      <ActivityIndicator color={L.sobreTapa} />
+      <Text style={{ color: L.sobreTapa, fontSize: 15 }}>{texto}</Text>
     </View>
   );
 }
@@ -367,7 +367,7 @@ function Marca({ activa }: { activa: boolean }) {
         justifyContent: "center",
       }}
     >
-      {activa && <View style={{ width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: "#fff", transform: [{ rotate: "-45deg" }], marginTop: -2 }} />}
+      {activa && <View style={{ width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: L.sobreTapa, transform: [{ rotate: "-45deg" }], marginTop: -2 }} />}
     </View>
   );
 }
