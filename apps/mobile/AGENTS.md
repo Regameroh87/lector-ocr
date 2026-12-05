@@ -47,11 +47,13 @@ App de escaneo de facturas, tickets y remitos. Es `apps/mobile` del monorepo y e
 ## Cómo funciona
 
 - Login con Clerk (`@clerk/expo` + `AuthView` nativo), misma instancia y usuarios que la web. Las llamadas llevan `Authorization: Bearer <getToken()>`; el `proxy.ts` de la web las acepta.
-- `src/app/escanear.tsx`: elegir tipo (Factura/ticket, Remito o una plantilla del servidor) y modo de separación; escáner nativo (`react-native-document-scanner-plugin`: VisionKit / ML Kit) o fotos de la galería.
-- `src/lib/procesar.ts`: achica páginas (1600 px, JPG 0.7), lee el QR fiscal con `scanFromURLAsync`, separa documentos (`auto` usa `/api/segmentar` + `@lector/core/segmentar`) y extrae de a uno con `/api/extract` (máx. 5 páginas: primeras 3 + últimas 2).
+- Escanear es solo escanear: el documento queda en estado `escaneado` (las fotos, sin datos) y se puede compartir en PDF o imprimir. Los datos se leen con el modelo recién cuando hacen falta: "Leer datos" en el documento, o al armar el Excel/CSV desde la lista (lee los elegidos que falten y exporta los que salieron bien).
+- `src/app/escanear.tsx`: elegir tipo (Factura/ticket, Remito o una plantilla del servidor) y modo de separación (por defecto "un solo documento"; `auto` necesita internet); escáner nativo (`react-native-document-scanner-plugin`: VisionKit / ML Kit) o fotos de la galería. Si queda un documento, abre su pantalla.
+- `src/lib/procesar.ts`: achica páginas (1600 px, JPG 0.7), lee el QR fiscal con `scanFromURLAsync`, separa documentos (`auto` usa `/api/segmentar` + `@lector/core/segmentar`). `leer()` / `leerYEsperar()` extraen de a uno con `/api/extract` (máx. 5 páginas: primeras 3 + últimas 2).
+- `src/lib/pdf.ts`: PDF A4 con una foto por página (`expo-print`, fotos en base64) para compartir o imprimir.
 - `src/lib/almacen.ts`: documentos en `documentos.json` y páginas en `paginas/` (expo-file-system). Nada se guarda en el servidor.
 - `src/lib/tipos-documento.ts`: el Remito es una plantilla fija (no fiscal) con campos propios; se manda como `plantilla` + `campos`.
-- `src/lib/exportar.ts`: CSV con `;` y coma decimal, compartido con expo-sharing.
+- `src/lib/exportar.ts`: Excel (`.xlsx` armado a mano con `fflate`: hoja Comprobantes + hoja Ítems, fechas e importes como números) y CSV con `;` y coma decimal (para importar en sistemas contables). Se comparten con expo-sharing.
 - `@lector/core` (`packages/core`): QR fiscal, separación y los tipos de la respuesta de `/api/extract`, compartidos con la web. `src/lib/tipos.ts` los reexporta.
 
 ## Correr

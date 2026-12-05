@@ -13,9 +13,9 @@ import { Avisos, avisar } from "@/ui/avisos";
 import { c, e } from "@/ui/estilos";
 
 const MODOS: { v: ModoSeparacion; txt: string; ayuda: string }[] = [
-  { v: "auto", txt: "Separar automáticamente", ayuda: "Varias hojas de distintos documentos: la app detecta dónde empieza cada uno." },
   { v: "uno", txt: "Un solo documento", ayuda: "Todas las hojas son del mismo documento." },
   { v: "cada", txt: "Una hoja por documento", ayuda: "Cada hoja es un documento distinto." },
+  { v: "auto", txt: "Separar automáticamente", ayuda: "Varias hojas de distintos documentos: la app detecta dónde empieza cada uno. Necesita internet." },
 ];
 
 function Opcion({ activo, titulo, ayuda, onPress }: { activo: boolean; titulo: string; ayuda?: string; onPress: () => void }) {
@@ -36,7 +36,7 @@ export default function Escanear() {
   const { getToken } = useAuth();
   const [tipos, setTipos] = useState<TipoElegido[]>(TIPOS_FIJOS);
   const [tipo, setTipo] = useState<TipoElegido>(TIPOS_FIJOS[0]);
-  const [modo, setModo] = useState<ModoSeparacion>("auto");
+  const [modo, setModo] = useState<ModoSeparacion>("uno");
   const [progreso, setProgreso] = useState<string | null>(null);
   const [abriendo, setAbriendo] = useState(false);
 
@@ -67,10 +67,12 @@ export default function Escanear() {
   async function importar(imagenes: string[]) {
     try {
       setProgreso("Preparando páginas…");
-      const n = await importarEscaneo(imagenes, tipo, modo, () => getToken(), setProgreso);
+      const docs = await importarEscaneo(imagenes, tipo, modo, () => getToken(), setProgreso);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
-      if (n > 1) setTimeout(() => avisar("ok", `${n} documentos`, "Se separaron y se están leyendo."), 400);
+      // Un documento: directo a compartir, imprimir o leer. Varios: quedan en la lista.
+      if (docs.length === 1) router.push({ pathname: "/documento/[id]", params: { id: docs[0].id } });
+      else setTimeout(() => avisar("ok", `${docs.length} documentos`, "Quedaron en la lista."), 400);
     } catch (err) {
       setProgreso(null);
       avisar("error", "No se pudieron procesar las páginas", err instanceof Error ? err.message : String(err));

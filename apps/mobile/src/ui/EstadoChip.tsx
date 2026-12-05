@@ -3,6 +3,7 @@ import type { Documento } from "@/lib/almacen";
 import { c } from "./estilos";
 
 const ESTILOS = {
+  escaneado: { txt: "Sin leer", fondo: "#f4f4f5", color: c.suave },
   pendiente: { txt: "En cola", fondo: "#f4f4f5", color: c.suave },
   procesando: { txt: "Leyendo", fondo: "#f4f4f5", color: c.suave },
   listo: { txt: "Listo", fondo: c.okFondo, color: c.ok },

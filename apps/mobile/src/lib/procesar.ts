@@ -1,11 +1,12 @@
-// Del escaneo a los datos: comprimir páginas, leer QR, separar documentos y extraer.
+// Del escaneo a los datos: comprimir páginas, leer QR y separar documentos al escanear;
+// extraer los datos recién cuando hacen falta (Excel, CSV o "Leer datos").
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { scanFromURLAsync } from "expo-camera";
 import { parseQrFiscal } from "@lector/core/qr";
 import { agrupar, combinarSenales, necesitaModelo, senalesDeTexto, type SenalesPagina } from "@lector/core/segmentar";
 import { extraer, segmentar, type ObtenerToken } from "./api";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
-import { actualizarDocumento, agregarDocumentos, guardarPagina, nuevoId, obtenerDocumentos, uriPagina, type Documento } from "./almacen";
+import { actualizarDocumento, agregarDocumentos, guardarPagina, nuevoId, obtenerDocumentos, suscribir, uriPagina, type Documento } from "./almacen";
 import type { TipoElegido } from "./tipos";
 
 /** Cómo se reparten las páginas de un escaneo en documentos. */
@@ -48,8 +49,8 @@ async function separarConModelo(paginas: string[], qrs: (string | null)[], getTo
 }
 
 /**
- * Toma las páginas de un escaneo, las guarda y arma los documentos (todavía sin extraer).
- * Devuelve cuántos documentos quedaron.
+ * Toma las páginas de un escaneo, las guarda y arma los documentos, sin leer los datos.
+ * Devuelve los documentos que quedaron.
  */
 export async function importarEscaneo(
   escaneadas: string[],
@@ -57,7 +58,7 @@ export async function importarEscaneo(
   modo: ModoSeparacion,
   getToken: ObtenerToken,
   onProgreso?: (txt: string) => void,
-): Promise<number> {
+): Promise<Documento[]> {
   const lote = nuevoId();
   onProgreso?.("Preparando páginas…");
   const nombres: string[] = [];
@@ -89,11 +90,10 @@ export async function importarEscaneo(
     paginas: g.map((i) => nombres[i]),
     qr: g.map((i) => qrs[i]).find(Boolean) ?? null,
     tipo,
-    estado: "pendiente",
+    estado: "escaneado",
   }));
   agregarDocumentos(docs);
-  procesarPendientes(getToken);
-  return docs.length;
+  return docs;
 }
 
 let corriendo = false;
@@ -119,7 +119,35 @@ export async function procesarPendientes(getToken: ObtenerToken) {
   }
 }
 
-export function reintentar(id: string, getToken: ObtenerToken) {
-  actualizarDocumento(id, { estado: "pendiente", error: undefined });
+/** Manda a leer los documentos que todavía no tienen datos (sin leer o con error). */
+export function leer(ids: string[], getToken: ObtenerToken) {
+  for (const d of obtenerDocumentos())
+    if (ids.includes(d.id) && (d.estado === "escaneado" || d.estado === "error")) actualizarDocumento(d.id, { estado: "pendiente", error: undefined });
   procesarPendientes(getToken);
+}
+
+/**
+ * Lee los que falten y espera a que terminen todos (listos o con error).
+ * `onProgreso` recibe cuántos van y cuántos había que leer.
+ */
+export function leerYEsperar(ids: string[], getToken: ObtenerToken, onProgreso?: (hechos: number, total: number) => void): Promise<Documento[]> {
+  const aLeer = obtenerDocumentos().filter((d) => ids.includes(d.id) && d.estado !== "listo").map((d) => d.id);
+  leer(ids, getToken);
+  return new Promise((resolve) => {
+    const revisar = () => {
+      const docs = obtenerDocumentos().filter((d) => ids.includes(d.id));
+      // Uno borrado mientras se leía cuenta como terminado.
+      const hechos = aLeer.filter((id) => {
+        const d = docs.find((x) => x.id === id);
+        return !d || d.estado === "listo" || d.estado === "error";
+      }).length;
+      onProgreso?.(hechos, aLeer.length);
+      if (hechos < aLeer.length) return false;
+      dejar();
+      resolve(docs);
+      return true;
+    };
+    const dejar = suscribir(() => void revisar());
+    revisar();
+  });
 }

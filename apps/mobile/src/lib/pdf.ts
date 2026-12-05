@@ -1,0 +1,59 @@
+// PDF de las páginas escaneadas, para compartir (WhatsApp, mail, Bluetooth/AirDrop, Archivos…) o imprimir.
+// No necesita los datos leídos: sale de las fotos.
+import { File, Paths } from "expo-file-system";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { uriPagina, type Documento } from "./almacen";
+import { numeroComprobante } from "./formato";
+
+// A4 a 72 ppp.
+const ANCHO = 595;
+const ALTO = 842;
+
+/** HTML con una página por foto. Las fotos van en base64: en iOS el WebView de impresión no abre archivos locales. */
+async function armarHtml(doc: Documento): Promise<string> {
+  const fotos = await Promise.all(doc.paginas.map((nombre) => new File(uriPagina(nombre)).base64()));
+  const paginas = fotos.map((b64) => `<div class="pagina"><img src="data:image/jpeg;base64,${b64}"/></div>`).join("");
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
+    @page { margin: 0; }
+    html, body { margin: 0; padding: 0; }
+    .pagina { width: ${ANCHO}px; height: ${ALTO - 1}px; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; }
+    .pagina:last-child { page-break-after: auto; break-after: auto; }
+    img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  </style></head><body>${paginas}</body></html>`;
+}
+
+/** Nombre del archivo: el número del comprobante si ya se leyó, si no la fecha del escaneo. */
+function nombrePdf(doc: Documento): string {
+  const f = doc.resultado?.factura;
+  const numero = f ? numeroComprobante(f) : null;
+  const d = new Date(doc.creadoEn);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  const fecha = `${dos(d.getDate())}-${dos(d.getMonth() + 1)}-${d.getFullYear()} ${dos(d.getHours())}.${dos(d.getMinutes())}`;
+  const base = numero ? `${doc.tipo.nombre} ${numero}` : `${doc.tipo.nombre} ${fecha}`;
+  return `${base.replace(/[\\/:*?"<>|]/g, "-").trim()}.pdf`;
+}
+
+export async function armarPdf(doc: Documento): Promise<File> {
+  const { uri } = await Print.printToFileAsync({ html: await armarHtml(doc), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+  const destino = new File(Paths.cache, nombrePdf(doc));
+  if (destino.exists) destino.delete();
+  new File(uri).moveSync(destino);
+  return destino;
+}
+
+export async function compartirPdf(doc: Documento) {
+  const pdf = await armarPdf(doc);
+  await Sharing.shareAsync(pdf.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Compartir PDF" });
+}
+
+/** Abre el diálogo de impresión del sistema. Si el usuario lo cierra sin imprimir, no es un error. */
+export async function imprimir(doc: Documento) {
+  try {
+    await Print.printAsync({ html: await armarHtml(doc), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+  } catch (err) {
+    // iOS rechaza la promesa cuando se cierra el diálogo sin imprimir.
+    if (err instanceof Error && /did not complete|cancel/i.test(err.message)) return;
+    throw err;
+  }
+}
