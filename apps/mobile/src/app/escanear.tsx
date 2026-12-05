@@ -3,12 +3,13 @@ import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { listarPlantillas } from "@/lib/api";
 import { importarEscaneo, type ModoSeparacion } from "@/lib/procesar";
 import { TIPOS_FIJOS, tipoDePlantilla } from "@/lib/tipos-documento";
 import type { TipoElegido } from "@/lib/tipos";
+import { Avisos, avisar } from "@/ui/avisos";
 import { c, e } from "@/ui/estilos";
 
 const MODOS: { v: ModoSeparacion; txt: string; ayuda: string }[] = [
@@ -48,7 +49,7 @@ export default function Escanear() {
 
   async function escanear() {
     const r = await DocumentScanner.scanDocument({ croppedImageQuality: 90, responseType: ResponseType.ImageFilePath }).catch((err) => {
-      Alert.alert("No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
+      avisar("error", "No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
       return null;
     });
     if (!r || r.status === ScanDocumentResponseStatus.Cancel || !r.scannedImages?.length) return;
@@ -69,42 +70,52 @@ export default function Escanear() {
       const n = await importarEscaneo(imagenes, tipo, modo, () => getToken(), setProgreso);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
-      if (n > 1) setTimeout(() => Alert.alert(`${n} documentos`, "Se separaron y se están leyendo."), 400);
+      if (n > 1) setTimeout(() => avisar("ok", `${n} documentos`, "Se separaron y se están leyendo."), 400);
     } catch (err) {
       setProgreso(null);
-      Alert.alert("No se pudieron procesar las páginas", err instanceof Error ? err.message : String(err));
+      avisar("error", "No se pudieron procesar las páginas", err instanceof Error ? err.message : String(err));
     }
   }
 
-  if (progreso) {
+  // Los avisos van fuera del if: un error con la pantalla de progreso abierta
+  // tiene que seguir visible cuando vuelve el formulario.
+  return (
+    <>
+      {progreso ? (
+        <View style={[e.pantalla, { justifyContent: "center", alignItems: "center", gap: 12 }]}>
+          <ActivityIndicator size="large" />
+          <Text style={e.suave}>{progreso}</Text>
+        </View>
+      ) : (
+        formulario()
+      )}
+      {/* Esta pantalla es un modal nativo y tapa los avisos del layout raíz. */}
+      <Avisos />
+    </>
+  );
+
+  function formulario() {
     return (
-      <View style={[e.pantalla, { justifyContent: "center", alignItems: "center", gap: 12 }]}>
-        <ActivityIndicator size="large" />
-        <Text style={e.suave}>{progreso}</Text>
+      <View style={e.pantalla}>
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[e.contenido, { paddingBottom: 170 }]}>
+          <Text style={e.subtitulo}>¿Qué vas a escanear?</Text>
+          {tipos.map((t) => (
+            <Opcion key={t.clave} activo={t.clave === tipo.clave} titulo={t.nombre} onPress={() => setTipo(t)} />
+          ))}
+          <Text style={[e.subtitulo, { marginTop: 12 }]}>Si sacás varias hojas</Text>
+          {MODOS.map((m) => (
+            <Opcion key={m.v} activo={m.v === modo} titulo={m.txt} ayuda={m.ayuda} onPress={() => setModo(m.v)} />
+          ))}
+        </ScrollView>
+        <View style={{ position: "absolute", left: 16, right: 16, bottom: 32, gap: 8 }}>
+          <Pressable style={[e.botonSecundario, { opacity: abriendo ? 0.6 : 1 }]} onPress={elegirFotos} disabled={abriendo}>
+            {abriendo ? <ActivityIndicator style={{ height: 19 }} /> : <Text style={e.botonSecundarioTexto}>Elegir fotos</Text>}
+          </Pressable>
+          <Pressable style={({ pressed }) => [e.boton, { opacity: pressed ? 0.85 : 1 }]} onPress={escanear}>
+            <Text style={e.botonTexto}>Abrir cámara</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
-
-  return (
-    <View style={e.pantalla}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[e.contenido, { paddingBottom: 170 }]}>
-        <Text style={e.subtitulo}>¿Qué vas a escanear?</Text>
-        {tipos.map((t) => (
-          <Opcion key={t.clave} activo={t.clave === tipo.clave} titulo={t.nombre} onPress={() => setTipo(t)} />
-        ))}
-        <Text style={[e.subtitulo, { marginTop: 12 }]}>Si sacás varias hojas</Text>
-        {MODOS.map((m) => (
-          <Opcion key={m.v} activo={m.v === modo} titulo={m.txt} ayuda={m.ayuda} onPress={() => setModo(m.v)} />
-        ))}
-      </ScrollView>
-      <View style={{ position: "absolute", left: 16, right: 16, bottom: 32, gap: 8 }}>
-        <Pressable style={[e.botonSecundario, { opacity: abriendo ? 0.6 : 1 }]} onPress={elegirFotos} disabled={abriendo}>
-          {abriendo ? <ActivityIndicator style={{ height: 19 }} /> : <Text style={e.botonSecundarioTexto}>Elegir fotos</Text>}
-        </Pressable>
-        <Pressable style={({ pressed }) => [e.boton, { opacity: pressed ? 0.85 : 1 }]} onPress={escanear}>
-          <Text style={e.botonTexto}>Abrir cámara</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
 }
