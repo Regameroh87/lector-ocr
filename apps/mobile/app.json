@@ -63,6 +63,18 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "476d223c-b46e-4b5b-bb61-2a866ff3f6dd"
+      }
+    },
+    "owner": "regamero87",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/476d223c-b46e-4b5b-bb61-2a866ff3f6dd"
     }
   }
 }
