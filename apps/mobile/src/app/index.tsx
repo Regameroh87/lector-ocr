@@ -10,6 +10,7 @@ import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, tituloDocumento } from "@/lib/formato";
 import { leerYEsperar, procesarPendientes } from "@/lib/procesar";
 import { EstadoChip } from "@/ui/EstadoChip";
+import { textoVersion } from "@/ui/Actualizador";
 import { avisar } from "@/ui/avisos";
 import { c, e } from "@/ui/estilos";
 
@@ -92,6 +93,7 @@ export default function Inicio() {
             </Text>
           </View>
         }
+        ListFooterComponent={<Text style={[e.suave, { textAlign: "center", color: c.tenue, marginTop: 8 }]}>{textoVersion()}</Text>}
         renderItem={({ item: d }) => (
           <Pressable
             onPress={() => (seleccion ? alternar(d.id) : router.push({ pathname: "/documento/[id]", params: { id: d.id } }))}
