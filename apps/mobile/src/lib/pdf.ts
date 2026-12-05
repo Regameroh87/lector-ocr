@@ -14,12 +14,14 @@ const ALTO = 842;
 async function armarHtml(doc: Documento): Promise<string> {
   const fotos = await Promise.all(doc.paginas.map((nombre) => new File(uriPagina(nombre)).base64()));
   const paginas = fotos.map((b64) => `<div class="pagina"><img src="data:image/jpeg;base64,${b64}"/></div>`).join("");
+  // Medidas en mm (no en px): Android y iOS pasan los px a la hoja con escalas distintas
+  // y la foto quedaba corrida y cortada. El margen chico evita que la impresora recorte el borde.
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
-    @page { margin: 0; }
+    @page { size: A4; margin: 0; }
     html, body { margin: 0; padding: 0; }
-    .pagina { width: ${ANCHO}px; height: ${ALTO - 1}px; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; }
+    .pagina { width: 210mm; height: 296mm; padding: 6mm; box-sizing: border-box; page-break-after: always; break-after: page; overflow: hidden; }
     .pagina:last-child { page-break-after: auto; break-after: auto; }
-    img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    img { display: block; width: 100%; height: 100%; object-fit: contain; }
   </style></head><body>${paginas}</body></html>`;
 }
 

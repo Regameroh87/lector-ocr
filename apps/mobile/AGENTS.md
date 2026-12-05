@@ -58,6 +58,10 @@ App de escaneo de facturas, tickets y remitos. Es `apps/mobile` del monorepo y e
 
 ## Correr
 
+- **El dueño usa Android y compila siempre en local (nada de EAS Build en la nube, tarda mucho). No conecta el teléfono: compila un APK y se lo manda por WhatsApp.** No sugerir comandos de iOS, `eas build` sin `--local` ni nada que pida el teléfono conectado.
+  - APK de release (anda solo, API de producción, canal `preview`): `npx expo prebuild --platform android --clean && cd android && ./gradlew assembleRelease`. Queda en `android/app/build/outputs/apk/release/app-release.apk`. Hace falta `--clean` cuando cambian librerías nativas, `app.json` o los íconos.
+  - El APK sale firmado con la clave de debug de la plantilla: sirve para instalarlo a mano, no para Play Store.
+  - Las builds locales no leen `eas.json`: el canal de EAS Update sale de `updates.requestHeaders` en `app.json`.
 - `.env.local`: `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` (la misma de la web) y `EXPO_PUBLIC_API_URL` (por defecto `http://localhost:3000`; en un celular real, la IP de la Mac o la URL de Vercel).
 - Levantar la web: `npm run dev:web` desde la raíz del monorepo.
 - `npm install` siempre desde la raíz. `npx expo run:ios` desde `apps/mobile` (dev build; necesita `LANG=en_US.UTF-8` para CocoaPods). No anda en Expo Go.
