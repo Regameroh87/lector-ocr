@@ -5,6 +5,8 @@
   "dependencies": {
     "@clerk/expo": "^4.18.0",
     "@clerk/expo-native-components": "^1.0.0",
+    "@expo-google-fonts/caveat": "^0.4.2",
+    "@expo-google-fonts/roboto-condensed": "^0.4.2",
     "@expo/ui": "~58.1.0",
     "@lector/core": "*",
     "expo": "~58.1.1",

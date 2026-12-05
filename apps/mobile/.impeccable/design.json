@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T17:29:38+00:00",
+  "title": "Design System: Papelito",
+  "extensions": {
+    "colorMeta": {
+      "tapa": {
+        "role": "primary",
+        "displayName": "Azul tapa de cuaderno",
+        "canonical": "#1f3a93",
+        "tonalRamp": [
+          "#171e36",
+          "#223162",
+          "#2a4293",
+          "#2c51c8",
+          "#5e79d4",
+          "#94a5db",
+          "#c6cde7",
+          "#eef0f6"
+        ]
+      },
+      "margen": {
+        "role": "secondary",
+        "displayName": "Rojo margen",
+        "canonical": "#d6453b",
+        "tonalRamp": [
+          "#361917",
+          "#622722",
+          "#933029",
+          "#c9362c",
+          "#d4655e",
+          "#db9994",
+          "#e7c8c5",
+          "#f6efee"
+        ]
+      },
+      "hoja": {
+        "role": "neutral",
+        "displayName": "Hoja fría",
+        "canonical": "#f6f8fb",
+        "tonalRamp": [
+          "#1d242f",
+          "#303f55",
+          "#3f587d",
+          "#4c71a8",
+          "#7692bc",
+          "#a3b3cc",
+          "#ccd4e0",
+          "#f0f2f5"
+        ]
+      },
+      "renglon": {
+        "role": "neutral",
+        "displayName": "Raya celeste",
+        "canonical": "#c9d8ee",
+        "tonalRamp": [
+          "#1a2433",
+          "#293d5c",
+          "#345688",
+          "#3c6fb9",
+          "#6a90c8",
+          "#9bb2d4",
+          "#c9d4e4",
+          "#eff2f6"
+        ]
+      },
+      "renglon-elegido": {
+        "role": "neutral",
+        "displayName": "Renglón marcado",
+        "canonical": "#e8eefa",
+        "tonalRamp": [
+          "#172135",
+          "#233862",
+          "#2a4d92",
+          "#2d61c7",
+          "#5f86d3",
+          "#95acda",
+          "#c6d1e7",
+          "#eef1f6"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#1c2333",
+        "tonalRamp": [
+          "#1f242d",
+          "#343d51",
+          "#475576",
+          "#586d9d",
+          "#7f8fb3",
+          "#a8b1c7",
+          "#cfd3de",
+          "#f0f2f4"
+        ]
+      },
+      "lapiz": {
+        "role": "neutral",
+        "displayName": "Lápiz",
+        "canonical": "#6b7385",
+        "tonalRamp": [
+          "#242529",
+          "#3d4048",
+          "#565b67",
+          "#6d7587",
+          "#8f95a3",
+          "#b2b5bd",
+          "#d3d5d9",
+          "#f2f2f3"
+        ]
+      },
+      "papel-blanco": {
+        "role": "neutral",
+        "displayName": "Papel blanco",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "tapa-tinta-clara": {
+        "role": "neutral",
+        "displayName": "Celeste sobre tapa",
+        "canonical": "#dbe4ff",
+        "tonalRamp": [
+          "#0f1a3e",
+          "#122a73",
+          "#0d36af",
+          "#033ff2",
+          "#3e6cf4",
+          "#819dee",
+          "#bdc9f0",
+          "#eceff9"
+        ]
+      },
+      "tapa-borde": {
+        "role": "neutral",
+        "displayName": "Borde sobre tapa",
+        "canonical": "rgba(255,255,255,0.55)"
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Verde listo",
+        "canonical": "#1f7a4a",
+        "tonalRamp": [
+          "#183425",
+          "#255f41",
+          "#2e8e5c",
+          "#33c276",
+          "#63cf96",
+          "#97d8b6",
+          "#c7e5d5",
+          "#eef6f2"
+        ]
+      },
+      "aviso": {
+        "role": "status",
+        "displayName": "Ámbar revisar",
+        "canonical": "#9a6a00",
+        "tonalRamp": [
+          "#3e2f0f",
+          "#735512",
+          "#af7d0d",
+          "#f2a703",
+          "#f4bb3e",
+          "#eecc81",
+          "#f0e0bd",
+          "#f9f5ec"
+        ]
+      },
+      "error": {
+        "role": "status",
+        "displayName": "Rojo error",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "#381515",
+          "#661e1e",
+          "#9a2323",
+          "#d32222",
+          "#dc5656",
+          "#df9090",
+          "#e9c3c3",
+          "#f7eeee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "\"Papelito\" en la tapa."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título del estado vacío, en mayúsculas."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Encabezado de día en mayúsculas condensadas."
+      },
+      "lapiz": {
+        "displayName": "Lápiz",
+        "purpose": "Solo el \"llevamos $\" del encabezado de día."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Título del renglón, cifras tabulares."
+      },
+      "body-sm": {
+        "displayName": "Body chico",
+        "purpose": "Proveedor, estados Sin leer / Leyendo, textos secundarios."
+      },
+      "importe": {
+        "displayName": "Importe",
+        "purpose": "Total a la derecha del renglón, cifras tabulares."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Lista / Verificada / Revisar y la hora."
+      },
+      "boton": {
+        "displayName": "Botón",
+        "purpose": "Botones del pie."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "presion",
+        "value": "opacity 0.85 al tocar; 0.6 mientras carga",
+        "purpose": "Única respuesta táctil de los botones del pie; sin animaciones propias. Háptico de éxito al guardar un escaneo."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Botón principal del pie",
+      "kind": "button",
+      "refersTo": "boton-principal",
+      "description": "Acción principal sobre la tapa azul: Escanear, Excel.",
+      "html": "<div class=\"ds-pie\"><button class=\"ds-btn-principal\">Escanear</button></div>",
+      "css": ".ds-pie { background: #1f3a93; padding: 12px 16px; display: flex; } .ds-btn-principal { flex: 1; height: 56px; border: none; border-radius: 16px; background: #ffffff; color: #1f3a93; font-family: Roboto, system-ui, sans-serif; font-size: 16px; font-weight: 600; cursor: pointer; transition: opacity .15s; } .ds-btn-principal:hover, .ds-btn-principal:active { opacity: .85; } .ds-btn-principal:focus-visible { outline: 2px solid #dbe4ff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón secundario del pie",
+      "kind": "button",
+      "refersTo": "boton-secundario",
+      "description": "Acciones secundarias sobre la tapa: Fotos, CSV, Cancelar.",
+      "html": "<div class=\"ds-pie2\"><button class=\"ds-btn-sec\">Fotos</button></div>",
+      "css": ".ds-pie2 { background: #1f3a93; padding: 12px 16px; display: flex; } .ds-btn-sec { flex: 1; height: 56px; border-radius: 16px; background: transparent; border: 1.5px solid rgba(255,255,255,0.55); color: #ffffff; font-family: Roboto, system-ui, sans-serif; font-size: 16px; font-weight: 600; cursor: pointer; transition: opacity .15s; } .ds-btn-sec:hover, .ds-btn-sec:active { opacity: .85; } .ds-btn-sec:focus-visible { outline: 2px solid #dbe4ff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Barra de tapa con etiqueta",
+      "kind": "nav",
+      "refersTo": "barra-tapa",
+      "description": "Tapa azul con el nombre, Salir y la etiqueta blanca de resumen.",
+      "html": "<header class=\"ds-tapa\"><div class=\"ds-tapa-fila\"><span class=\"ds-tapa-nombre\">Papelito</span><button class=\"ds-tapa-salir\">Salir</button></div><div class=\"ds-etiqueta\"><div><div class=\"ds-etiqueta-t\">COMPROBANTES</div><div class=\"ds-etiqueta-s\">12 en total · 3 sin leer</div></div><button class=\"ds-etiqueta-a\">Armar Excel</button></div></header>",
+      "css": ".ds-tapa { background: #1f3a93; padding: 0 8px 16px 20px; } .ds-tapa-fila { height: 56px; display: flex; align-items: center; } .ds-tapa-nombre { flex: 1; color: #fff; font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 24px; } .ds-tapa-salir { min-width: 48px; height: 48px; padding: 0 12px; background: none; border: none; color: #dbe4ff; font-family: Roboto, system-ui, sans-serif; font-size: 15px; cursor: pointer; } .ds-etiqueta { margin: 4px 12px 0 0; background: #fff; border-radius: 8px; padding: 10px 6px 10px 14px; display: flex; align-items: center; } .ds-etiqueta > div { flex: 1; } .ds-etiqueta-t { font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .6px; color: #1c2333; } .ds-etiqueta-s { font-family: Roboto, system-ui, sans-serif; font-size: 13px; color: #6b7385; } .ds-etiqueta-a { height: 48px; padding: 0 10px; background: none; border: none; color: #1f3a93; font-family: Roboto, system-ui, sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; } .ds-tapa-salir:focus-visible, .ds-etiqueta-a:focus-visible { outline: 2px solid #1f3a93; outline-offset: 2px; }"
+    },
+    {
+      "name": "Encabezado de día",
+      "kind": "custom",
+      "refersTo": "encabezado-dia",
+      "description": "Renglón de 64 dp con el día en condensada azul y el subtotal a lápiz.",
+      "html": "<div class=\"ds-dia\"><span class=\"ds-margen\"></span><span class=\"ds-dia-t\">HOY · VIERNES 5</span><span class=\"ds-dia-l\">llevamos $ 184.300</span></div>",
+      "css": ".ds-dia { position: relative; height: 64px; display: flex; align-items: flex-end; padding: 0 20px 8px 0; border-bottom: 1px solid #c9d8ee; background: #f6f8fb; } .ds-margen { position: absolute; top: 0; bottom: 0; left: 64px; width: 2px; background: #d6453b; opacity: .75; } .ds-dia-t { flex: 1; padding-left: 76px; font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .7px; color: #1f3a93; } .ds-dia-l { font-family: 'Caveat', cursive; font-weight: 600; font-size: 22px; color: #6b7385; }"
+    },
+    {
+      "name": "Renglón de comprobante",
+      "kind": "card",
+      "refersTo": "renglon-comprobante",
+      "description": "Un comprobante por renglón: hora, número, proveedor, importe y estado por forma.",
+      "html": "<div class=\"ds-r\" tabindex=\"0\"><span class=\"ds-margen2\"></span><span class=\"ds-r-h\">09:42</span><div class=\"ds-r-c\"><div class=\"ds-r-t\">A 0003-00012345</div><div class=\"ds-r-s\">Ferretería Mitre SRL</div></div><div class=\"ds-r-d\"><div class=\"ds-r-i\">$ 48.200,00</div><div class=\"ds-r-e\">Verificada</div></div></div><div class=\"ds-r\" tabindex=\"0\"><span class=\"ds-margen2\"></span><span class=\"ds-r-h\">10:15</span><div class=\"ds-r-c\"><div class=\"ds-r-t\">B 0001-00000871</div><div class=\"ds-r-s\">Distribuidora Sur</div></div><div class=\"ds-r-d\"><div class=\"ds-r-i ds-revisar\">$ 12.950,00</div><div class=\"ds-r-e ds-r-e-aviso\">Revisar</div></div></div><div class=\"ds-r\" tabindex=\"0\"><span class=\"ds-margen2\"></span><span class=\"ds-r-h\">11:03</span><div class=\"ds-r-c\"><div class=\"ds-r-t ds-r-t-lapiz\">Factura / ticket</div><div class=\"ds-r-s\">2 hojas</div></div><div class=\"ds-r-d\"><span class=\"ds-sinleer\">Sin leer</span></div></div>",
+      "css": ".ds-r { position: relative; min-height: 64px; display: flex; align-items: center; padding-right: 20px; border-bottom: 1px solid #c9d8ee; background: #f6f8fb; font-family: Roboto, system-ui, sans-serif; cursor: pointer; } .ds-r:hover, .ds-r:active { background: #e8eefa; } .ds-r:focus-visible { outline: 2px solid #1f3a93; outline-offset: -2px; } .ds-margen2 { position: absolute; top: 0; bottom: 0; left: 64px; width: 2px; background: #d6453b; opacity: .75; } .ds-r-h { width: 64px; text-align: center; font-size: 12px; color: #6b7385; font-variant-numeric: tabular-nums; } .ds-r-c { flex: 1; min-width: 0; padding: 8px 0 8px 14px; } .ds-r-t { font-size: 16px; font-weight: 500; color: #1c2333; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-r-t-lapiz { color: #6b7385; } .ds-r-s { font-size: 13px; color: #6b7385; } .ds-r-d { text-align: right; padding-left: 8px; } .ds-r-i { font-size: 17px; font-weight: 500; color: #1c2333; font-variant-numeric: tabular-nums; } .ds-revisar { padding-bottom: 6px; background: linear-gradient(#9a6a00,#9a6a00) bottom 3.5px left/100% 1.5px no-repeat, linear-gradient(#9a6a00,#9a6a00) bottom 0 left/100% 1.5px no-repeat; } .ds-r-e { font-size: 12px; font-weight: 500; margin-top: 2px; color: #1f7a4a; } .ds-r-e-aviso { color: #9a6a00; } .ds-sinleer { font-size: 13px; color: #6b7385; text-decoration: underline; }"
+    },
+    {
+      "name": "Marca de elección",
+      "kind": "chip",
+      "refersTo": "marca-eleccion",
+      "description": "Círculo de 22 dp en la columna de la hora durante la elección para exportar.",
+      "html": "<span class=\"ds-marca\"></span> <span class=\"ds-marca ds-marca-on\"><i></i></span>",
+      "css": ".ds-marca { display: inline-flex; width: 22px; height: 22px; border-radius: 11px; border: 1.5px solid #6b7385; box-sizing: border-box; align-items: center; justify-content: center; vertical-align: middle; } .ds-marca-on { border: none; background: #1f3a93; } .ds-marca-on i { width: 10px; height: 6px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); margin-top: -2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La libreta del almacén",
+    "overview": "Cada comprobante es un renglón de la libreta donde el comercio anota lo que entra. La tapa azul del cuaderno enmarca la pantalla arriba y abajo; en el medio está la hoja rayada, con el margen rojo a la izquierda, la hora anotada del lado de afuera del margen y el importe a la derecha. El día es un encabezado en mayúsculas condensadas y, al costado, la suma de lo leído escrita a lápiz.\n\nLa densidad es la de un cuaderno: un renglón por comprobante, alto fijo, sin tarjetas ni sombras. El estado se lee por forma y por color, como lo marcaría alguien a mano: subrayado lo que falta leer, doble raya ámbar lo que hay que revisar, verde lo que está listo. La letra manuscrita aparece una sola vez por día y nunca para datos que se copian.\n\nAlcance actual: solo la pantalla de inicio (`src/app/index.tsx`) lleva este mundo. Documento (`documento/[id].tsx`), Controlar (`controlar/[id].tsx`), los avisos (`ui/avisos.tsx`), `EstadoChip.tsx` y el fondo del `Stack` en `_layout.tsx` siguen con la paleta zinc anterior (`c` / `e` en `estilos.ts`: fondo `#fbfbfa`, tarjetas blancas con borde `#e4e4e7` y radio 12, botón negro). Esas pantallas están pendientes de migrar; este documento describe el destino, no lo que ya ven.",
+    "keyCharacteristics": [
+      "Tapa azul de cuaderno arriba y abajo; hoja rayada en el medio.",
+      "Renglones de 64 dp con margen rojo a 64 dp del borde izquierdo.",
+      "Mayúsculas condensadas para días y títulos; lápiz manuscrito solo para \"llevamos $\".",
+      "Estado por forma (subrayado, doble raya) y color, nunca por pastillas de color.",
+      "Plano: sin sombras, sin tarjetas sobre la hoja."
+    ],
+    "rules": [
+      {
+        "name": "La Regla del Margen Único",
+        "body": "El rojo de margen es una línea, no un acento. Si aparece en un texto, un ícono o un fondo, está mal.",
+        "section": "colors"
+      },
+      {
+        "name": "La Regla de la Tapa",
+        "body": "El azul ocupa solo los bordes de la pantalla (barra y pie) y el texto de los encabezados. La hoja no lleva bloques azules; la única excepción es la marca de elección llena.",
+        "section": "colors"
+      },
+      {
+        "name": "La Regla del Lápiz",
+        "body": "Caveat se usa solo para el subtotal del día. Nunca para importes de un comprobante, números de comprobante, CUIT ni nada que alguien vaya a copiar.",
+        "section": "typography"
+      },
+      {
+        "name": "La Regla de las Cifras Tabulares",
+        "body": "Horas, números de comprobante e importes van con cifras tabulares para que las columnas no bailen.",
+        "section": "typography"
+      },
+      {
+        "name": "La Regla del Papel Plano",
+        "body": "Nada flota sobre la hoja. Si un elemento necesita sombra para separarse, va en la tapa o no va.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** sacar los colores de `libreta` en `src/ui/estilos.ts`; al migrar una pantalla, reemplazar `c` / `e` por esos tokens.",
+      "**Do** alinear todo al renglón de 64 dp y al margen de 64 dp.",
+      "**Do** marcar el estado con forma y color (subrayado, doble raya, color de la palabra), al costado del importe.",
+      "**Do** usar cifras tabulares en horas, números e importes.",
+      "**Do** dejar los objetivos táctiles en 48 dp o más."
+    ],
+    "donts": [
+      "**Don't** usar Caveat para nada que no sea el subtotal del día.",
+      "**Don't** usar el rojo de margen para texto, íconos o estados; el error tiene su propio rojo.",
+      "**Don't** poner tarjetas, sombras ni renglones con esquinas redondeadas sobre la hoja.",
+      "**Don't** pintar bloques azules dentro de la hoja; el azul es tapa, rótulo y la marca de elección.",
+      "**Don't** volver a la lista de tarjetas blancas con borde gris de la paleta zinc anterior en pantallas nuevas."
+    ]
+  }
+}

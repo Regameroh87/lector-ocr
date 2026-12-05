@@ -32,3 +32,22 @@ export const e = StyleSheet.create({
   botonSecundarioTexto: { color: c.texto, fontSize: 15, fontWeight: "500" },
   fila: { flexDirection: "row", alignItems: "center", gap: 10 },
 });
+
+// Libreta del almacén: la pantalla de inicio. Tapa azul de cuaderno, hoja rayada con margen rojo.
+export const libreta = {
+  tapa: "#1f3a93",
+  tapaBorde: "rgba(255,255,255,0.55)",
+  hoja: "#f6f8fb",
+  renglon: "#c9d8ee",
+  margen: "#d6453b",
+  tinta: "#1c2333",
+  lapiz: "#6b7385",
+  ok: "#1f7a4a",
+  aviso: "#9a6a00",
+  error: "#b91c1c",
+  renglonAlto: 64,
+  margenX: 64,
+  // Las fuentes se cargan en el layout raíz; mientras tanto Android usa la del sistema.
+  condensada: "RobotoCondensed_700Bold",
+  lapizFuente: "Caveat_600SemiBold",
+};

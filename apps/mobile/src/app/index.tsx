@@ -1,22 +1,20 @@
 import { useAuth } from "@clerk/expo";
 import * as Haptics from "expo-haptics";
-import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { Stack, router } from "expo-router";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, SectionList, Text, View } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { uriPagina, useDocumentos } from "@/lib/almacen";
+import { useDocumentos, type Documento } from "@/lib/almacen";
 import { esRemito, resumir, textoEstado } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
-import { fechaCorta, importe, tituloDocumento } from "@/lib/formato";
+import { importe, numeroComprobante } from "@/lib/formato";
 import { importarEscaneo, leerYEsperar, procesarPendientes, type ModoSeparacion } from "@/lib/procesar";
 import { TIPO_FACTURA } from "@/lib/tipos-documento";
-import { EstadoChip } from "@/ui/EstadoChip";
 import { textoVersion } from "@/ui/Actualizador";
 import { avisar } from "@/ui/avisos";
-import { c, e } from "@/ui/estilos";
+import { libreta as L } from "@/ui/estilos";
 
 /** Con varias hojas, una sola pregunta: cómo se reparten. Si se cierra el cartel, quedan como un documento. */
 function preguntarModo(hojas: number): Promise<ModoSeparacion> {
@@ -127,121 +125,230 @@ export default function Inicio() {
     }
   }
 
+  const secciones = agruparPorDia(docs);
+  const sinLeer = docs.filter((d) => d.estado === "escaneado").length;
+
   return (
-    <View style={e.pantalla}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable onPress={salir} hitSlop={10}>
-              <Text style={{ fontSize: 16, color: c.suave }}>Salir</Text>
-            </Pressable>
-          ),
-        }}
-      />
-      <FlatList
-        contentInsetAdjustmentBehavior="automatic"
-        data={docs}
+    <View style={{ flex: 1, backgroundColor: L.hoja }}>
+      <View style={{ backgroundColor: L.tapa, paddingTop: insets.top, paddingLeft: 20, paddingRight: 8, paddingBottom: 16 }}>
+        <View style={{ height: 56, flexDirection: "row", alignItems: "center" }}>
+          <Text style={{ flex: 1, color: "#fff", fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header">
+            Papelito
+          </Text>
+          <Pressable onPress={salir} hitSlop={8} style={{ minWidth: 48, height: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}>
+            <Text style={{ color: "#dbe4ff", fontSize: 15 }}>Salir</Text>
+          </Pressable>
+        </View>
+        {docs.length > 0 && (
+          <View style={{ marginRight: 12, marginTop: 4, backgroundColor: "#fff", borderRadius: 8, paddingVertical: 10, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: L.condensada, fontSize: 15, letterSpacing: 0.6, color: L.tinta }}>COMPROBANTES</Text>
+              <Text style={{ fontSize: 13, color: L.lapiz }}>
+                {docs.length} en total{sinLeer ? ` · ${sinLeer} sin leer` : ""}
+              </Text>
+            </View>
+            {!seleccion && (
+              <Pressable onPress={() => setSeleccion(new Set(docs.map((d) => d.id)))} style={{ height: 48, justifyContent: "center", paddingHorizontal: 10 }}>
+                <Text style={{ color: L.tapa, fontSize: 15, fontWeight: "500" }}>Armar Excel</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </View>
+
+      <SectionList
+        sections={secciones}
         keyExtractor={(d) => d.id}
-        contentContainerStyle={[e.contenido, { paddingBottom: seleccion ? 200 : 140 }]}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         ListEmptyComponent={
-          <View style={{ alignItems: "center", paddingTop: 80, gap: 8, paddingHorizontal: 24 }}>
-            <Text style={e.titulo}>Todavía no escaneaste nada</Text>
-            <Text style={[e.suave, { textAlign: "center" }]}>
+          <View style={{ paddingTop: 72, paddingLeft: L.margenX + 16, paddingRight: 24, gap: 8 }}>
+            <Text style={{ fontFamily: L.condensada, fontSize: 18, color: L.tapa }}>TODAVÍA NO ESCANEASTE NADA</Text>
+            <Text style={{ fontSize: 15, color: L.lapiz, lineHeight: 22 }}>
               Escaneá facturas, tickets o remitos para compartirlos en PDF o imprimirlos. Cuando necesites los datos, la app los lee y arma el Excel.
             </Text>
           </View>
         }
-        ListFooterComponent={<Text style={[e.suave, { textAlign: "center", color: c.tenue, marginTop: 8 }]}>{textoVersion()}</Text>}
-        renderItem={({ item: d }) => (
-          <Pressable
-            onPress={() => (seleccion ? alternar(d.id) : router.push({ pathname: "/documento/[id]", params: { id: d.id } }))}
-            disabled={!!progreso}
-            accessibilityRole={seleccion ? "checkbox" : "button"}
-            accessibilityState={seleccion ? { checked: seleccion.has(d.id) } : undefined}
-            style={({ pressed }) => [e.tarjeta, e.fila, { opacity: pressed ? 0.7 : 1, padding: 10 }, seleccion?.has(d.id) && { borderColor: c.primario }]}
-          >
-              {seleccion && <Marca activa={seleccion.has(d.id)} />}
-              <Image source={{ uri: uriPagina(d.paginas[0]) }} style={{ width: 52, height: 68, borderRadius: 6, backgroundColor: "#f4f4f5" }} contentFit="cover" />
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={[e.texto, { fontWeight: "600" }]} numberOfLines={1}>
-                  {tituloDocumento(d)}
-                </Text>
-                <Text style={e.suave} numberOfLines={1}>
-                  {d.tipo.nombre} · {d.paginas.length} {d.paginas.length === 1 ? "pág." : "págs."}
-                  {d.resultado?.factura.fechaEmision ? ` · ${fechaCorta(d.resultado.factura.fechaEmision)}` : ""}
-                </Text>
-                {d.control && esRemito(d) && (
-                  <Text style={[e.suave, { color: resumir(d).estado === "ok" ? c.ok : c.error }]} numberOfLines={1}>
-                    {textoEstado(resumir(d))}
-                  </Text>
-                )}
-                {d.resultado?.factura.total != null && (
-                  <Text style={[e.texto, { fontVariant: ["tabular-nums"] }]}>{importe(d.resultado.factura.total, d.resultado.factura.moneda)}</Text>
-                )}
-              </View>
-              <EstadoChip doc={d} />
-          </Pressable>
+        renderSectionHeader={({ section }) => (
+          <View style={{ height: L.renglonAlto, flexDirection: "row", alignItems: "flex-end", paddingBottom: 8, paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon }}>
+            <Margen />
+            <Text style={{ flex: 1, paddingLeft: L.margenX + 12, fontFamily: L.condensada, fontSize: 14, letterSpacing: 0.7, color: L.tapa }}>{section.titulo}</Text>
+            {section.llevamos > 0 && <Text style={{ fontFamily: L.lapizFuente, fontSize: 22, color: L.lapiz }}>llevamos {importe(section.llevamos)}</Text>}
+          </View>
         )}
+        renderItem={({ item: d }) => (
+          <Renglon
+            doc={d}
+            elegido={seleccion ? seleccion.has(d.id) : null}
+            deshabilitado={!!progreso}
+            onPress={() => (seleccion ? alternar(d.id) : router.push({ pathname: "/documento/[id]", params: { id: d.id } }))}
+          />
+        )}
+        ListFooterComponent={docs.length ? <Text style={{ textAlign: "center", color: L.lapiz, fontSize: 12, marginTop: 16 }}>{textoVersion()}</Text> : undefined}
       />
-      <View style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 12, gap: 8 }}>
+
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: L.tapa, paddingTop: 12, paddingHorizontal: 16, paddingBottom: insets.bottom + 12, gap: 8 }}>
         {seleccion ? (
           progreso ? (
-            <View style={[e.tarjeta, e.fila, { justifyContent: "center" }]}>
-              <ActivityIndicator />
-              <Text style={e.texto}>{progreso}</Text>
-            </View>
+            <Estado texto={progreso} />
           ) : (
             <>
-              <View style={[e.fila, { justifyContent: "space-between", paddingHorizontal: 4 }]}>
-                <Text style={e.suave}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4 }}>
+                <Text style={{ color: "#dbe4ff", fontSize: 13 }}>
                   {elegidos.length} {elegidos.length === 1 ? "elegido" : "elegidos"}
                   {elegidos.some((d) => d.estado !== "listo") ? " · se leen al exportar" : ""}
                 </Text>
-                <Pressable onPress={() => setSeleccion(new Set(elegidos.length === docs.length ? [] : docs.map((d) => d.id)))} hitSlop={8}>
-                  <Text style={[e.suave, { color: c.texto, fontWeight: "600" }]}>{elegidos.length === docs.length ? "Ninguno" : "Todos"}</Text>
+                <Pressable onPress={() => setSeleccion(new Set(elegidos.length === docs.length ? [] : docs.map((d) => d.id)))} hitSlop={12}>
+                  <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>{elegidos.length === docs.length ? "Ninguno" : "Todos"}</Text>
                 </Pressable>
               </View>
-              <View style={e.fila}>
-                <Pressable style={({ pressed }) => [e.boton, { flex: 1, opacity: pressed ? 0.85 : 1 }]} onPress={() => exportar("xlsx")}>
-                  <Text style={e.botonTexto}>Excel</Text>
-                </Pressable>
-                <Pressable style={[e.botonSecundario, { flex: 1, paddingVertical: 14 }]} onPress={() => exportar("csv")}>
-                  <Text style={e.botonSecundarioTexto}>CSV</Text>
-                </Pressable>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <Boton texto="Cancelar" onPress={() => setSeleccion(null)} />
+                <Boton texto="CSV" onPress={() => exportar("csv")} />
+                <Boton texto="Excel" principal onPress={() => exportar("xlsx")} />
               </View>
-              <Pressable style={{ alignItems: "center", paddingVertical: 6 }} onPress={() => setSeleccion(null)} hitSlop={6}>
-                <Text style={e.suave}>Cancelar</Text>
-              </Pressable>
             </>
           )
         ) : guardando ? (
-          <View style={[e.tarjeta, e.fila, { justifyContent: "center" }]}>
-            <ActivityIndicator />
-            <Text style={e.texto}>{guardando}</Text>
-          </View>
+          <Estado texto={guardando} />
         ) : (
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Boton texto="Fotos" cargando={abriendoFotos} onPress={elegirFotos} etiqueta="Elegir fotos de la galería" />
+            <Boton texto="Escanear" principal ancho={2} onPress={escanear} />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+interface Seccion {
+  titulo: string;
+  llevamos: number;
+  data: Documento[];
+}
+
+const DIAS = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+
+/** Un encabezado por día de escaneo; "llevamos" suma los totales en pesos de lo que ya se leyó ese día. */
+function agruparPorDia(docs: Documento[]): Seccion[] {
+  const hoy = new Date();
+  const secciones: Seccion[] = [];
+  for (const d of docs) {
+    const f = new Date(d.creadoEn);
+    const titulo =
+      f.toDateString() === hoy.toDateString()
+        ? `HOY · ${DIAS[f.getDay()]} ${f.getDate()}`
+        : `${DIAS[f.getDay()]} ${f.getDate()}/${f.getMonth() + 1}`;
+    let s = secciones[secciones.length - 1];
+    if (!s || s.titulo !== titulo) secciones.push((s = { titulo, llevamos: 0, data: [] }));
+    const fac = d.resultado?.factura;
+    if (fac?.total != null && (!fac.moneda || fac.moneda === "ARS")) s.llevamos += fac.total;
+    s.data.push(d);
+  }
+  return secciones;
+}
+
+/** La línea roja del margen, de punta a punta de cada renglón. */
+function Margen() {
+  return <View pointerEvents="none" style={{ position: "absolute", top: 0, bottom: 0, left: L.margenX, width: 2, backgroundColor: L.margen, opacity: 0.75 }} />;
+}
+
+function hora(iso: string): string {
+  const f = new Date(iso);
+  return `${String(f.getHours()).padStart(2, "0")}:${String(f.getMinutes()).padStart(2, "0")}`;
+}
+
+function Renglon({ doc: d, elegido, deshabilitado, onPress }: { doc: Documento; elegido: boolean | null; deshabilitado: boolean; onPress: () => void }) {
+  const f = d.resultado?.factura;
+  const numero = f ? numeroComprobante(f) : null;
+  const titulo = numero ?? (f?.emisor.razonSocial || d.tipo.nombre);
+  const debajo = numero ? f?.emisor.razonSocial || d.tipo.nombre : `${d.tipo.nombre === titulo ? "" : d.tipo.nombre + " · "}${d.paginas.length} ${d.paginas.length === 1 ? "hoja" : "hojas"}`;
+  const revisar = d.estado === "listo" && d.resultado?.advertencias.some((a) => a.nivel === "error");
+  const control = d.control && esRemito(d) ? resumir(d) : null;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={deshabilitado}
+      accessibilityRole={elegido === null ? "button" : "checkbox"}
+      accessibilityState={elegido === null ? undefined : { checked: elegido }}
+      style={({ pressed }) => ({ minHeight: L.renglonAlto, flexDirection: "row", alignItems: "center", paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon, backgroundColor: pressed || elegido ? "#e8eefa" : "transparent" })}
+    >
+      <Margen />
+      <View style={{ width: L.margenX, alignItems: "center" }}>
+        {elegido === null ? <Text style={{ fontSize: 12, color: L.lapiz, fontVariant: ["tabular-nums"] }}>{hora(d.creadoEn)}</Text> : <Marca activa={elegido} />}
+      </View>
+      <View style={{ flex: 1, paddingLeft: 14, paddingVertical: 8, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "500", color: d.estado === "listo" ? L.tinta : L.lapiz, fontVariant: ["tabular-nums"] }}>
+          {titulo}
+        </Text>
+        <Text numberOfLines={1} style={{ fontSize: 13, color: L.lapiz }}>
+          {debajo}
+        </Text>
+      </View>
+      <View style={{ alignItems: "flex-end", paddingLeft: 8 }}>
+        {d.estado === "escaneado" && <Text style={{ fontSize: 13, color: L.lapiz, textDecorationLine: "underline" }}>Sin leer</Text>}
+        {(d.estado === "pendiente" || d.estado === "procesando") && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <ActivityIndicator size="small" color={L.lapiz} />
+            <Text style={{ fontSize: 13, color: L.lapiz }}>Leyendo</Text>
+          </View>
+        )}
+        {d.estado === "error" && <Text style={{ fontSize: 13, fontWeight: "500", color: L.error }}>No se pudo leer</Text>}
+        {d.estado === "listo" && (
           <>
-            {docs.length > 0 && (
-              <Pressable style={e.botonSecundario} onPress={() => setSeleccion(new Set(docs.map((d) => d.id)))}>
-                <Text style={e.botonSecundarioTexto}>Armar Excel o CSV</Text>
-              </Pressable>
+            {f?.total != null && (
+              <View>
+                <Text style={{ fontSize: 17, fontWeight: "500", color: L.tinta, fontVariant: ["tabular-nums"] }}>{importe(f.total, f.moneda)}</Text>
+                {revisar && (
+                  <View style={{ marginTop: 1, gap: 2 }}>
+                    <View style={{ height: 1.5, backgroundColor: L.aviso }} />
+                    <View style={{ height: 1.5, backgroundColor: L.aviso }} />
+                  </View>
+                )}
+              </View>
             )}
-            <View style={e.fila}>
-              <Pressable
-                style={({ pressed }) => [e.botonSecundario, { flex: 1, paddingVertical: 14, opacity: abriendoFotos ? 0.6 : pressed ? 0.85 : 1 }]}
-                onPress={elegirFotos}
-                disabled={abriendoFotos}
-                accessibilityLabel="Elegir fotos de la galería"
-              >
-                {abriendoFotos ? <ActivityIndicator style={{ height: 19 }} /> : <Text style={e.botonSecundarioTexto}>Fotos</Text>}
-              </Pressable>
-              <Pressable style={({ pressed }) => [e.boton, { flex: 2, opacity: pressed ? 0.85 : 1 }]} onPress={escanear}>
-                <Text style={e.botonTexto}>Escanear</Text>
-              </Pressable>
-            </View>
+            <Text style={{ fontSize: 12, fontWeight: "500", marginTop: 2, color: revisar ? L.aviso : control && control.estado !== "ok" && control.empezado ? L.error : L.ok }}>
+              {revisar ? "Revisar" : control?.empezado ? textoEstado(control) : d.resultado?.arca.estado === "valido" ? "Verificada" : "Lista"}
+            </Text>
           </>
         )}
       </View>
+    </Pressable>
+  );
+}
+
+/** Botón del pie, sobre la tapa azul: el principal es blanco, los demás con borde. */
+function Boton({ texto, principal, ancho = 1, cargando, etiqueta, onPress }: { texto: string; principal?: boolean; ancho?: number; cargando?: boolean; etiqueta?: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={cargando}
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta ?? texto}
+      style={({ pressed }) => ({
+        flex: ancho,
+        height: 56,
+        borderRadius: 16,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: principal ? "#fff" : "transparent",
+        borderWidth: principal ? 0 : 1.5,
+        borderColor: L.tapaBorde,
+        opacity: cargando ? 0.6 : pressed ? 0.85 : 1,
+      })}
+    >
+      {cargando ? <ActivityIndicator color="#fff" /> : <Text style={{ fontSize: 16, fontWeight: "600", color: principal ? L.tapa : "#fff" }}>{texto}</Text>}
+    </Pressable>
+  );
+}
+
+function Estado({ texto }: { texto: string }) {
+  return (
+    <View style={{ height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}>
+      <ActivityIndicator color="#fff" />
+      <Text style={{ color: "#fff", fontSize: 15 }}>{texto}</Text>
     </View>
   );
 }
@@ -254,13 +361,13 @@ function Marca({ activa }: { activa: boolean }) {
         height: 22,
         borderRadius: 11,
         borderWidth: activa ? 0 : 1.5,
-        borderColor: c.tenue,
-        backgroundColor: activa ? c.primario : "transparent",
+        borderColor: L.lapiz,
+        backgroundColor: activa ? L.tapa : "transparent",
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      {activa && <Text style={{ color: c.sobrePrimario, fontSize: 13, fontWeight: "700" }}>✓</Text>}
+      {activa && <View style={{ width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: "#fff", transform: [{ rotate: "-45deg" }], marginTop: -2 }} />}
     </View>
   );
 }
