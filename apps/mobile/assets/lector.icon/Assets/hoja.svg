@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g transform="rotate(-6 512 512) translate(512 512) scale(1.12) translate(-512 -512)">
+    <!-- Hoja de la libreta: cabe en la zona segura del ícono adaptativo (círculo de ~680 px) -->
+    <defs><clipPath id="h"><rect x="322" y="262" width="380" height="500" rx="28"/></clipPath></defs>
+    <rect x="322" y="262" width="380" height="500" rx="28" fill="#f6f8fb"/>
+    <g clip-path="url(#h)">
+    <g stroke="#c9d8ee" stroke-width="12" stroke-linecap="butt">
+      <line x1="322" y1="370" x2="702" y2="370"/>
+      <line x1="322" y1="450" x2="702" y2="450"/>
+      <line x1="322" y1="530" x2="702" y2="530"/>
+      <line x1="322" y1="610" x2="702" y2="610"/>
+      <line x1="322" y1="690" x2="702" y2="690"/>
+    </g>
+    <line x1="402" y1="262" x2="402" y2="762" stroke="#d6453b" stroke-width="12"/>
+    </g>
+    <!-- Renglones escritos en tinta, el último con el importe -->
+    <g stroke="#1c2333" stroke-width="22" stroke-linecap="round">
+      <line x1="440" y1="342" x2="610" y2="342"/>
+      <line x1="440" y1="422" x2="660" y2="422"/>
+      <line x1="440" y1="502" x2="560" y2="502"/>
+      <line x1="580" y1="662" x2="662" y2="662"/>
+    </g>
+  </g>
+</svg>
