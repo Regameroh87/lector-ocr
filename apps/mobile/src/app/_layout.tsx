@@ -3,6 +3,7 @@ import { useAuthViewState } from "@clerk/expo/native-components";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { Stack } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
+import { Actualizador } from "@/ui/Actualizador";
 import { Avisos } from "@/ui/avisos";
 import { c } from "@/ui/estilos";
 
@@ -38,6 +39,7 @@ export default function RootLayout() {
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <Rutas />
       <Avisos />
+      <Actualizador />
     </ClerkProvider>
   );
 }
