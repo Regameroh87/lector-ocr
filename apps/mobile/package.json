@@ -48,7 +48,7 @@
   },
   "scripts": {
     "start": "expo start",
-    "start:prod": "EXPO_PUBLIC_API_URL=https://lector-ocr.vercel.app expo start",
+    "dev": "EXPO_PUBLIC_API_URL=https://lector-ocr.vercel.app expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",

@@ -1,4 +1,6 @@
-# Lector OCR (monorepo)
+# Papelito (monorepo)
+
+La app se llama **Papelito** (antes Lector OCR). Ese es el nombre que ve el usuario en la web y en el teléfono. Los identificadores internos (`lector-ocr`, `@lector/core`, `com.lectorocr.mobile`, el esquema `lectorocr` y el dominio de Vercel) quedan como están: cambiarlos rompe los builds y las instalaciones.
 
 Extracción de datos de facturas, tickets, remitos y otros comprobantes argentinos. Toda la interfaz, los mensajes y los comentarios van en **español rioplatense**.
 

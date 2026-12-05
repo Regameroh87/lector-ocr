@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "dev:web": "npm run dev -w web",
-    "dev:mobile": "npm run start -w mobile",
+    "dev:mobile": "npm run dev -w mobile",
     "ios": "npm run ios -w mobile",
     "test": "npm test -w web",
     "typecheck": "npm run typecheck --workspaces --if-present",

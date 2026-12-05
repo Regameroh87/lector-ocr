@@ -8,7 +8,7 @@ import { leerAdmins, leerPermitidos, resolverAcceso, type OrigenAcceso } from "@
 import { BotonAccion, CopiarLink, FormInvitar } from "./Controles";
 import { cambiarAcceso, revocarInvitacion } from "./acciones";
 
-export const metadata: Metadata = { title: "Usuarios · Lector OCR" };
+export const metadata: Metadata = { title: "Usuarios · Papelito" };
 
 export default function Admin() {
   return (

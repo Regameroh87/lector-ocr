@@ -1,5 +1,5 @@
-// URL de la app web (apps/web). En el simulador de iOS, localhost apunta a la Mac.
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// URL de la app web (apps/web). Para usar la web local desde el simulador de iOS: EXPO_PUBLIC_API_URL=http://localhost:3000.
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "https://lector-ocr.vercel.app").replace(/\/$/, "");
 
 // Modelo de visión (tiene que estar en apps/web/lib/models.ts).
 export const MODELO = process.env.EXPO_PUBLIC_MODELO ?? "openai/gpt-6-luna";

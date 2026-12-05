@@ -1,11 +1,11 @@
-// El build de development (debug) se instala como otra app: identificador `.dev` y nombre "Lector OCR Dev".
+// El build de development (debug) se instala como otra app: identificador `.dev` y nombre "Papelito Dev".
 // Así conviven en el mismo teléfono el preview y el de development.
 const fs = require("fs");
 const path = require("path");
 const { withAppBuildGradle, withDangerousMod } = require("expo/config-plugins");
 
 const SUFIJO = ".dev";
-const NOMBRE = "Lector OCR Dev";
+const NOMBRE = "Papelito Dev";
 
 function conSufijo(config) {
   return withAppBuildGradle(config, (cfg) => {
