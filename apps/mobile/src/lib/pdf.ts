@@ -70,15 +70,16 @@ export const puedeAlivianar = true;
 async function fotosPara(hojas: string[], peso: Peso): Promise<string[]> {
   const uris = hojas.map(uriPagina);
   if (peso === "normal") return uris;
-  return Promise.all(
-    uris.map(async (uri) => {
-      const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
-      const k = LIVIANO.maxLado / Math.max(width, height);
-      const ctx = ImageManipulator.manipulate(uri);
-      if (k < 1) ctx.resize({ width: Math.round(width * k) });
-      return (await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: LIVIANO.calidad / 100 })).uri;
-    }),
-  );
+  // De a una: con un documento largo, todas las hojas abiertas a la vez no entran en la memoria.
+  const livianas: string[] = [];
+  for (const uri of uris) {
+    const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
+    const k = LIVIANO.maxLado / Math.max(width, height);
+    const ctx = ImageManipulator.manipulate(uri);
+    if (k < 1) ctx.resize({ width: Math.round(width * k) });
+    livianas.push((await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: LIVIANO.calidad / 100 })).uri);
+  }
+  return livianas;
 }
 
 /** El original si existe y sigue siendo el de las hojas (un PDF importado que no se tocó). */

@@ -6,10 +6,14 @@
 //   quedó mal, se acomoda desde el documento (se guarda la foto entera).
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { paginasDePdf } from "../../modules/hojas";
+import { paginasDePdfHasta } from "../../modules/hojas";
 import { TIPOS_CONVERTIBLES } from "./convertir";
 
+/** Hojas por vez con la cámara o la galería: cada foto se endereza y se filtra, uno o dos segundos por hoja. */
 export const MAX_HOJAS = 40;
+/** Hojas por vez de PDF: convertir una página es mucho más liviano (sin enderezar ni filtrar) y una
+ * sentencia o un expediente pasan fácil de 100 hojas. */
+export const MAX_HOJAS_PDF = 300;
 
 /** Un archivo elegido o compartido. */
 export interface Archivo {
@@ -53,7 +57,7 @@ export async function elegirArchivos(): Promise<Archivo[]> {
   return r.canceled ? [] : r.assets.map((a) => ({ uri: a.uri, nombre: a.name, mime: a.mimeType ?? null }));
 }
 
-export { paginasDePdf };
+export { paginasDePdfHasta };
 
 /**
  * Adónde van las hojas: documentos nuevos (en una carpeta, y con `clase` si se escaneó desde el chip

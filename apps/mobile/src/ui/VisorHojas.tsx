@@ -46,6 +46,10 @@ export function VisorHojas({
         // Acercada, el dedo mueve la hoja y no pasa a la siguiente.
         scrollEnabled={!acercada}
         showsHorizontalScrollIndicator={false}
+        // Solo la hoja que se ve y sus vecinas: cada una pesa en memoria.
+        windowSize={3}
+        initialNumToRender={1}
+        maxToRenderPerBatch={1}
         initialScrollIndex={Math.min(indice, paginas.length - 1)}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onMomentumScrollEnd={(e) => {

@@ -13,8 +13,9 @@ import {
   esImagen,
   esPdf,
   MAX_HOJAS,
+  MAX_HOJAS_PDF,
   nombreDeArchivo,
-  paginasDePdf,
+  paginasDePdfHasta,
   sinExtension,
   type Archivo,
   type Destino,
@@ -230,6 +231,8 @@ export function useEntrada() {
       // De a uno: si uno no abre (roto, o con contraseña que no se sabe), los demás entran igual.
       const pdfs: Archivo[] = [];
       const paginas: string[][] = [];
+      // Cuántas páginas tiene cada PDF entero (las que pasan del tope ni se convierten).
+      const totales: number[] = [];
       const abiertosConClave = new Set<string>();
       const sinSoporte: string[] = [];
       const rotos: string[] = [];
@@ -239,7 +242,12 @@ export function useEntrada() {
         let clave: string | undefined;
         for (;;) {
           try {
-            paginas.push(await paginasDePdf(p.uri, clave));
+            const quedan = MAX_HOJAS_PDF - paginas.flat().length;
+            const r = await paginasDePdfHasta(p.uri, clave, quedan, (hechas, de) =>
+              setOcupado(de > 1 ? `Abriendo PDF… página ${hechas} de ${de}` : "Abriendo PDF…"),
+            );
+            paginas.push(r.paginas);
+            totales.push(r.total);
             pdfs.push(p);
             if (clave) abiertosConClave.add(p.uri);
             break;
@@ -279,11 +287,8 @@ export function useEntrada() {
         if (imagenes.length) await guardarFotos(imagenes, destino);
         return;
       }
-      let hojas = paginas.flat();
-      if (hojas.length > MAX_HOJAS) {
-        avisar("aviso", `Se tomaron las primeras ${MAX_HOJAS} hojas`);
-        hojas = hojas.slice(0, MAX_HOJAS);
-      }
+      const hojas = paginas.flat();
+      if (totales.some((t, k) => t > paginas[k].length)) avisar("aviso", `Se tomaron las primeras ${MAX_HOJAS_PDF} hojas`);
       let grupos: Grupo[];
       const juntos =
         destino.tipo === "nuevo" && pdfs.length > 1
@@ -301,13 +306,13 @@ export function useEntrada() {
         return;
       }
       if (juntos || pdfs.length === 1) {
-        grupos = [{ hojas: hojas.map((_, i) => i), nombre: nombreDeArchivo(pdfs[0].nombre), original: pdfs.length === 1 && hojas.length === paginas[0].length && !abiertosConClave.has(pdfs[0].uri) ? pdfs[0].uri : undefined }];
+        grupos = [{ hojas: hojas.map((_, i) => i), nombre: nombreDeArchivo(pdfs[0].nombre), original: pdfs.length === 1 && hojas.length === totales[0] && !abiertosConClave.has(pdfs[0].uri) ? pdfs[0].uri : undefined }];
       } else {
         let desde = 0;
         grupos = [];
         pdfs.forEach((p, k) => {
           const n = Math.min(paginas[k].length, hojas.length - desde);
-          if (n > 0) grupos.push({ hojas: Array.from({ length: n }, (_, i) => desde + i), nombre: nombreDeArchivo(p.nombre), original: n === paginas[k].length && !abiertosConClave.has(p.uri) ? p.uri : undefined });
+          if (n > 0) grupos.push({ hojas: Array.from({ length: n }, (_, i) => desde + i), nombre: nombreDeArchivo(p.nombre), original: n === totales[k] && !abiertosConClave.has(p.uri) ? p.uri : undefined });
           desde += n;
         });
       }

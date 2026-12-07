@@ -12,6 +12,7 @@ export type Esquinas = number[];
 
 interface HojasNativo {
   paginasDePdf(uri: string, ancho: number, clave?: string): Promise<string[]>;
+  paginasDePdfTramo?(uri: string, ancho: number, clave: string | null, desde: number, hasta: number): Promise<{ paginas: string[]; total: number }>;
   detectarBordes(uri: string): Promise<{ puntos: Esquinas; confianza: number }>;
   procesar(uri: string, puntos: Esquinas | null, filtro: Filtro): Promise<string>;
   leerTexto(uri: string): Promise<string>;
@@ -46,10 +47,47 @@ export const CamaraHojas: ComponentType<CamaraHojasProps> | null = camaraEnVivo 
 
 export const ESQUINAS_TODA: Esquinas = [0, 0, 1, 0, 1, 1, 0, 1];
 
-/** Cada página del PDF como JPG (en la caché), en orden. `clave`: la contraseña, si la tiene. */
-export function paginasDePdf(uri: string, clave?: string, ancho = 1600): Promise<string[]> {
+/** Cada página del PDF como JPG (en la caché), en orden. `clave`: la contraseña, si la tiene.
+ * 2400 px de ancho: lo mismo que una hoja escaneada, para que el zoom del visor lea la letra chica. */
+export function paginasDePdf(uri: string, clave?: string, ancho = 2400): Promise<string[]> {
   // Sin clave, dos argumentos: así sigue andando con un APK compilado antes de que existiera.
   return clave ? Hojas.paginasDePdf(uri, ancho, clave) : Hojas.paginasDePdf(uri, ancho);
+}
+
+/** De a cuántas páginas se convierte un PDF largo: cada tramo avisa el avance. */
+const TRAMO = 10;
+
+/**
+ * Las primeras `maximo` páginas del PDF como JPG, de a tramos, avisando cuántas van (`onAvance`).
+ * Las que pasan del máximo ni se convierten. `total`: cuántas páginas tiene el PDF entero.
+ */
+export async function paginasDePdfHasta(
+  uri: string,
+  clave: string | undefined,
+  maximo: number,
+  onAvance?: (hechas: number, de: number) => void,
+  ancho = 2400,
+): Promise<{ paginas: string[]; total: number }> {
+  if (typeof Hojas.paginasDePdfTramo !== "function") {
+    // Un APK compilado antes de que existiera: convierte todas de una y se cortan acá.
+    const todas = await paginasDePdf(uri, clave, ancho);
+    return { paginas: todas.slice(0, Math.max(0, maximo)), total: todas.length };
+  }
+  const paginas: string[] = [];
+  let total = Infinity;
+  for (let desde = 0; desde < Math.min(total, maximo); desde += TRAMO) {
+    const r = await Hojas.paginasDePdfTramo(uri, ancho, clave ?? null, desde, Math.min(desde + TRAMO, maximo));
+    total = r.total;
+    paginas.push(...r.paginas);
+    onAvance?.(Math.min(desde + TRAMO, total, maximo), Math.min(total, maximo));
+  }
+  if (total === Infinity) total = (await Hojas.paginasDePdfTramo(uri, ancho, clave ?? null, 0, 0)).total;
+  return { paginas, total };
+}
+
+/** Si la hoja es una página de PDF recién convertida por este módulo (un JPG de 2400 px, lista para guardar). */
+export function esPaginaDePdf(uri: string): boolean {
+  return /\/pdf-\d+-\d+\.jpg$/.test(uri);
 }
 
 /**

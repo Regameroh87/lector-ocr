@@ -60,25 +60,19 @@ class HojasModule : Module() {
 
     // `clave`: la contraseña, si el PDF la tiene (los resúmenes de tarjeta suelen venir con el DNI).
     AsyncFunction("paginasDePdf") { uri: String, ancho: Int, clave: String? ->
-      val salida = mutableListOf<String>()
-      val lote = System.currentTimeMillis()
+      abrirDescriptor(uri).use { fd ->
+        abrirPdf(fd, clave).use { renderer -> paginas(renderer, 0, renderer.pageCount, ancho) }
+      }
+    }
+
+    // Un tramo de páginas [desde, hasta) y cuántas tiene el PDF en total: así JS muestra el avance
+    // ("página 37 de 120") y no convierte las páginas que después no van a entrar.
+    AsyncFunction("paginasDePdfTramo") { uri: String, ancho: Int, clave: String?, desde: Int, hasta: Int ->
       abrirDescriptor(uri).use { fd ->
         abrirPdf(fd, clave).use { renderer ->
-          for (i in 0 until renderer.pageCount) {
-            renderer.openPage(i).use { page ->
-              val escala = ancho.toFloat() / page.width
-              // Tope de alto para tickets muy largos: no más de 4 veces el ancho.
-              val alto = min((page.height * escala).roundToInt(), ancho * 4).coerceAtLeast(1)
-              val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
-              bmp.eraseColor(Color.WHITE) // el PDF viene con fondo transparente
-              page.render(bmp, null, Matrix().apply { setScale(escala, escala) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-              salida.add(guardar(bmp, "pdf-$lote-${i + 1}"))
-              bmp.recycle()
-            }
-          }
+          mapOf("paginas" to paginas(renderer, desde, hasta, ancho), "total" to renderer.pageCount)
         }
       }
-      salida
     }
 
     AsyncFunction("detectarBordes") { uri: String ->
@@ -209,6 +203,25 @@ class HojasModule : Module() {
     val chica = Bitmap.createScaledBitmap(original, (original.width * k).roundToInt(), (original.height * k).roundToInt(), true)
     original.recycle()
     return chica.copy(Bitmap.Config.ARGB_8888, true).also { chica.recycle() }
+  }
+
+  /** Las páginas [desde, hasta) como JPG en la caché, de a una: cada bitmap se suelta apenas se guarda. */
+  private fun paginas(renderer: PdfRenderer, desde: Int, hasta: Int, ancho: Int): List<String> {
+    val salida = mutableListOf<String>()
+    val lote = System.currentTimeMillis()
+    for (i in max(0, desde) until min(hasta, renderer.pageCount)) {
+      renderer.openPage(i).use { page ->
+        val escala = ancho.toFloat() / page.width
+        // Tope de alto para tickets muy largos: no más de 4 veces el ancho.
+        val alto = min((page.height * escala).roundToInt(), ancho * 4).coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(Color.WHITE) // el PDF viene con fondo transparente
+        page.render(bmp, null, Matrix().apply { setScale(escala, escala) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        salida.add(guardar(bmp, "pdf-$lote-${i + 1}"))
+        bmp.recycle()
+      }
+    }
+    return salida
   }
 
   private fun guardar(bmp: Bitmap, nombre: String): String {

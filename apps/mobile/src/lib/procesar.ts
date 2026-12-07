@@ -8,7 +8,7 @@ import { extraer, segmentar, type ObtenerToken } from "./api";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
 import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, ponerFuente, separarDocumento, suscribir, uriPagina, type Documento } from "./almacen";
 import { claseDeTexto, type Clase } from "@lector/core/clasificar";
-import { detectarBordes, leerTexto, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
+import { detectarBordes, esPaginaDePdf, leerTexto, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "./tipos-documento";
 import type { TipoElegido } from "./tipos";
 
@@ -28,6 +28,39 @@ export async function achicar(uri: string, ancho: number, calidad: number): Prom
   const img = await ctx.renderAsync();
   const r = await img.saveAsync({ format: SaveFormat.JPEG, compress: calidad });
   return r.uri;
+}
+
+/** Ancho con que se guarda cada hoja: alcanza para leer la letra chica de un ticket con el zoom del visor. */
+const ANCHO_HOJA = 2400;
+/** Ancho de la copia que se manda a leer: al modelo le sobra con esto y la subida queda liviana. */
+const ANCHO_SUBIDA = 1600;
+
+/**
+ * La hoja lista para guardar. Si ya es un JPG de hasta 2400 px (lo que sale de enderezar, de un PDF o
+ * del escáner) se guarda tal cual: volver a comprimirla solo le saca detalle. Si es más grande, se achica.
+ */
+async function paraGuardar(uri: string): Promise<string> {
+  // Las páginas de PDF ya salen a 2400 px en JPG: no hace falta abrirlas para medirlas (con 100 hojas se nota).
+  if (esPaginaDePdf(uri)) return uri;
+  const { width } = await ImageManipulator.manipulate(uri).renderAsync();
+  if (/\.jpe?g$/i.test(uri) && width <= ANCHO_HOJA) return uri;
+  return achicar(uri, Math.min(width, ANCHO_HOJA), 0.9);
+}
+
+/** La copia de la hoja que se sube a leer: achicada si hace falta, sin tocar la guardada. */
+async function paraSubir(uri: string): Promise<string> {
+  const { width } = await ImageManipulator.manipulate(uri).renderAsync();
+  return width <= ANCHO_SUBIDA ? uri : achicar(uri, ANCHO_SUBIDA, 0.7);
+}
+
+/** El QR fiscal de cada hoja, de a una: con un PDF largo, todas a la vez no entran en la memoria del teléfono. */
+async function leerQrs(uris: string[], onHoja?: (hecha: number) => void): Promise<(string | null)[]> {
+  const qrs: (string | null)[] = [];
+  for (const uri of uris) {
+    qrs.push(await leerQr(uri));
+    onHoja?.(qrs.length);
+  }
+  return qrs;
 }
 
 /** Texto del QR fiscal de ARCA en la imagen, o null. */
@@ -53,7 +86,9 @@ function paginasParaExtraer(paginas: string[]): string[] {
  * esas hojas siguen al comprobante de la hoja anterior.
  */
 async function separarConModelo(paginas: string[], qrs: (string | null)[], getToken: ObtenerToken): Promise<number[][]> {
-  const textos = await Promise.all(paginas.map((p) => leerTexto(p)));
+  // De a una: con un PDF largo, todas a la vez no entran en la memoria del teléfono.
+  const textos: string[] = [];
+  for (const p of paginas) textos.push(await leerTexto(p));
   const senales: SenalesPagina[] = qrs.map((qr, i) => senalesDeTexto(textos[i], qr ? parseQrFiscal(qr) : null));
   const faltan = senales.flatMap((s, i) => (necesitaModelo(s) ? [i] : []));
   const conCuenta = faltan.length > 0 && !!(await getToken().catch(() => null));
@@ -109,13 +144,13 @@ async function anotarFuentes(nombres: string[], fuentes?: (FotoPreparada | null)
 }
 
 /**
- * Hojas nuevas para sumar a un documento que ya existe: achicadas y guardadas. Devuelve los nombres.
+ * Hojas nuevas para sumar a un documento que ya existe: guardadas (achicadas si vienen muy grandes). Devuelve los nombres.
  * `fuentes`: de qué foto salió cada una (en el mismo orden), para poder volver a acomodarla.
  */
 export async function guardarHojas(imagenes: string[], fuentes?: (FotoPreparada | null)[]): Promise<string[]> {
   const lote = nuevoId();
   const nombres: string[] = [];
-  for (let i = 0; i < imagenes.length; i++) nombres.push(await guardarPagina(await achicar(imagenes[i], 1600, 0.7), `${lote}-${i + 1}.jpg`));
+  for (let i = 0; i < imagenes.length; i++) nombres.push(await guardarPagina(await paraGuardar(imagenes[i]), `${lote}-${i + 1}.jpg`));
   await anotarFuentes(nombres, fuentes);
   return nombres;
 }
@@ -163,13 +198,13 @@ export async function importarHojas(
   onProgreso?.("Preparando páginas…");
   const nombres: string[] = [];
   for (let i = 0; i < escaneadas.length; i++) {
-    const chica = await achicar(escaneadas[i], 1600, 0.7);
-    nombres.push(await guardarPagina(chica, `${lote}-${i + 1}.jpg`));
+    if (escaneadas.length > 10) onProgreso?.(`Guardando hojas… ${i + 1} de ${escaneadas.length}`);
+    nombres.push(await guardarPagina(await paraGuardar(escaneadas[i]), `${lote}-${i + 1}.jpg`));
   }
   await anotarFuentes(nombres, fuentes);
   const paginas = nombres.map(uriPagina);
   onProgreso?.("Buscando códigos QR…");
-  const qrs = await Promise.all(paginas.map(leerQr));
+  const qrs = await leerQrs(paginas, (hecha) => paginas.length > 10 && onProgreso?.(`Buscando códigos QR… hoja ${hecha} de ${paginas.length}`));
 
   let grupos: Grupo[];
   if (typeof reparto !== "string") grupos = reparto;
@@ -228,7 +263,7 @@ export async function separarGuardado(id: string, modo: "cada" | "auto" | string
   const doc = obtenerDocumentos().find((d) => d.id === id);
   if (!doc || doc.paginas.length < 2) return [];
   const uris = doc.paginas.map(uriPagina);
-  const qrs = await Promise.all(uris.map(leerQr));
+  const qrs = await leerQrs(uris);
   let grupos: number[][];
   if (Array.isArray(modo)) grupos = modo.map((g) => g.map((n) => doc.paginas.indexOf(n)).filter((i) => i >= 0));
   else if (modo === "cada") grupos = doc.paginas.map((_, i) => [i]);
@@ -270,7 +305,8 @@ export async function procesarPendientes(getToken: ObtenerToken) {
       if (!doc) break;
       actualizarDocumento(doc.id, { estado: "procesando", error: undefined });
       try {
-        const resultado = await extraer(paginasParaExtraer(doc.paginas).map(uriPagina), doc.tipo, doc.qr, getToken);
+        const subir = await Promise.all(paginasParaExtraer(doc.paginas).map((p) => paraSubir(uriPagina(p))));
+        const resultado = await extraer(subir, doc.tipo, doc.qr, getToken);
         actualizarDocumento(doc.id, { estado: "listo", resultado });
       } catch (e) {
         actualizarDocumento(doc.id, { estado: "error", error: e instanceof Error ? e.message : String(e) });

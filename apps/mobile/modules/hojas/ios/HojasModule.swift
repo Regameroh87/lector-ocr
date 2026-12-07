@@ -15,31 +15,15 @@ public class HojasModule: Module {
 
     // `clave`: la contraseña, si el PDF la tiene (los resúmenes de tarjeta suelen venir con el DNI).
     AsyncFunction("paginasDePdf") { (uri: String, ancho: Int, clave: String?) -> [String] in
-      guard let url = URL(string: uri), let pdf = PDFDocument(url: url) else {
-        throw Exception(name: "PdfInvalido", description: "No se pudo abrir el PDF")
-      }
-      if pdf.isLocked && !(clave.map { pdf.unlock(withPassword: $0) } ?? false) {
-        throw Exception(name: "ERR_PDF_CLAVE", description: clave == nil ? "El PDF tiene contraseña" : "La contraseña no es correcta", code: "ERR_PDF_CLAVE")
-      }
-      let lote = Int(Date().timeIntervalSince1970 * 1000)
-      var salida: [String] = []
-      for i in 0..<pdf.pageCount {
-        guard let pagina = pdf.page(at: i) else { continue }
-        let caja = pagina.bounds(for: .mediaBox)
-        let escala = CGFloat(ancho) / caja.width
-        let tam = CGSize(width: CGFloat(ancho), height: min(caja.height * escala, CGFloat(ancho * 4)))
-        let formato = UIGraphicsImageRendererFormat()
-        formato.scale = 1
-        let imagen = UIGraphicsImageRenderer(size: tam, format: formato).image { ctx in
-          UIColor.white.setFill()
-          ctx.fill(CGRect(origin: .zero, size: tam))
-          ctx.cgContext.translateBy(x: 0, y: caja.height * escala)
-          ctx.cgContext.scaleBy(x: escala, y: -escala)
-          pagina.draw(with: .mediaBox, to: ctx.cgContext)
-        }
-        salida.append(try self.guardar(imagen, "pdf-\(lote)-\(i + 1)"))
-      }
-      return salida
+      let pdf = try self.abrirPdf(uri, clave)
+      return try self.paginas(pdf, 0, pdf.pageCount, ancho)
+    }
+
+    // Un tramo de páginas [desde, hasta) y cuántas tiene el PDF en total: así JS muestra el avance
+    // ("página 37 de 120") y no convierte las páginas que después no van a entrar.
+    AsyncFunction("paginasDePdfTramo") { (uri: String, ancho: Int, clave: String?, desde: Int, hasta: Int) -> [String: Any] in
+      let pdf = try self.abrirPdf(uri, clave)
+      return ["paginas": try self.paginas(pdf, desde, hasta, ancho), "total": pdf.pageCount]
     }
 
     AsyncFunction("detectarBordes") { (uri: String) -> [String: Any] in
@@ -96,6 +80,45 @@ public class HojasModule: Module {
   private func cargar(_ uri: String) -> CIImage? {
     guard let url = URL(string: uri) else { return nil }
     return CIImage(contentsOf: url, options: [.applyOrientationProperty: true])
+  }
+
+  private func abrirPdf(_ uri: String, _ clave: String?) throws -> PDFDocument {
+    guard let url = URL(string: uri), let pdf = PDFDocument(url: url) else {
+      throw Exception(name: "PdfInvalido", description: "No se pudo abrir el PDF")
+    }
+    if pdf.isLocked && !(clave.map { pdf.unlock(withPassword: $0) } ?? false) {
+      throw Exception(name: "ERR_PDF_CLAVE", description: clave == nil ? "El PDF tiene contraseña" : "La contraseña no es correcta", code: "ERR_PDF_CLAVE")
+    }
+    return pdf
+  }
+
+  /// Las páginas [desde, hasta) como JPG en la caché. Cada una se suelta de la memoria apenas se guarda
+  /// (autoreleasepool): sin eso, un PDF de 100 hojas juntaba todas las imágenes hasta el final y la app se cerraba.
+  private func paginas(_ pdf: PDFDocument, _ desde: Int, _ hasta: Int, _ ancho: Int) throws -> [String] {
+    let inicio = max(0, desde)
+    let fin = min(hasta, pdf.pageCount)
+    guard inicio < fin else { return [] }
+    let lote = Int(Date().timeIntervalSince1970 * 1000)
+    var salida: [String] = []
+    for i in inicio..<fin {
+      try autoreleasepool {
+        guard let pagina = pdf.page(at: i) else { return }
+        let caja = pagina.bounds(for: .mediaBox)
+        let escala = CGFloat(ancho) / caja.width
+        let tam = CGSize(width: CGFloat(ancho), height: min(caja.height * escala, CGFloat(ancho * 4)))
+        let formato = UIGraphicsImageRendererFormat()
+        formato.scale = 1
+        let imagen = UIGraphicsImageRenderer(size: tam, format: formato).image { ctx in
+          UIColor.white.setFill()
+          ctx.fill(CGRect(origin: .zero, size: tam))
+          ctx.cgContext.translateBy(x: 0, y: caja.height * escala)
+          ctx.cgContext.scaleBy(x: escala, y: -escala)
+          pagina.draw(with: .mediaBox, to: ctx.cgContext)
+        }
+        salida.append(try self.guardar(imagen, "pdf-\(lote)-\(i + 1)"))
+      }
+    }
+    return salida
   }
 
   private func guardar(_ imagen: UIImage, _ nombre: String) throws -> String {
