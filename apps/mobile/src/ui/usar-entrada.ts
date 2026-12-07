@@ -15,13 +15,13 @@ import { avisar } from "./avisos";
 import { elegir, pedirTexto, type Opcion } from "./dialogos";
 import { errorDeClave } from "../../modules/hojas";
 
-/** Con varias hojas, una sola pregunta: cómo se reparten. "Separar sola" usa el servidor: solo con cuenta. Si se cierra, van juntas. */
+/** Con varias hojas, una sola pregunta: cómo se reparten. "Separar sola" lee las hojas en el teléfono (y con cuenta, las dudosas en el servidor). Si se cierra, van juntas. */
 async function preguntarModo(hojas: number, conCuenta: boolean): Promise<ModoSeparacion> {
   const opciones: Opcion<ModoSeparacion>[] = [
     { texto: "Un documento", detalle: "Todas las hojas juntas", icono: "archivo", valor: "uno" },
     { texto: "Una por hoja", detalle: "Cada hoja es un documento aparte", icono: "fotos", valor: "cada" },
   ];
-  if (conCuenta) opciones.push({ texto: "Separar sola", detalle: "Papelito ve dónde empieza cada comprobante (usa internet)", icono: "leer", valor: "auto" });
+  opciones.push({ texto: "Separar sola", detalle: conCuenta ? "Papelito lee las hojas y ve dónde empieza cada comprobante" : "Papelito lee las hojas en el teléfono y ve dónde empieza cada comprobante", icono: "leer", valor: "auto" });
   return (await elegir(`Son ${hojas} hojas`, opciones)) ?? "uno";
 }
 

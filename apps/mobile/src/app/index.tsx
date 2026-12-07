@@ -13,8 +13,9 @@ import { esRemito, resumir, textoEstado, tipoSugerido, tonoControl } from "@/lib
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdfs } from "@/lib/pdf";
+import { preguntarSeparacion } from "@/ui/separar";
 import { elegirPeso } from "@/ui/compartir";
-import { leerYEsperar, procesarPendientes } from "@/lib/procesar";
+import { leerYEsperar, procesarPendientes, separarGuardado } from "@/lib/procesar";
 import { esFactura, seLee } from "@/lib/tipos-documento";
 import { mostrarDiagnostico, textoVersion } from "@/ui/Actualizador";
 import { avisar } from "@/ui/avisos";
@@ -290,13 +291,38 @@ export default function Inicio() {
     }
   }
 
+  /** Un solo documento de varias hojas elegido: se separa sin entrar (o se entra a elegir las hojas). */
+  async function separarElegido() {
+    const d = elegidos[0];
+    if (elegidos.length !== 1 || d.paginas.length < 2) return;
+    const como = await preguntarSeparacion(d.paginas.length, !!isSignedIn);
+    if (!como) return;
+    if (como === "elegir") {
+      setSeleccion(null);
+      return router.push({ pathname: "/documento/[id]", params: { id: d.id, elegir: "1" } });
+    }
+    try {
+      setProgreso("Separando…");
+      const partes = await separarGuardado(d.id, como, titulo(d), () => getToken());
+      setSeleccion(null);
+      if (partes.length > 1) avisar("ok", `Quedaron ${partes.length} documentos`, "Están juntos en la lista.");
+      else avisar("aviso", "No hubo nada que separar", "Papelito vio un solo comprobante en estas hojas.");
+    } catch (err) {
+      avisar("error", "No se pudo separar", err instanceof Error ? err.message : String(err));
+    } finally {
+      setProgreso(null);
+    }
+  }
+
   async function unir() {
     if (elegidos.length < 2) return avisar("aviso", "Elegí al menos dos documentos");
     // En el orden de la lista de arriba hacia abajo queda lo más nuevo primero: se unen del más viejo al más nuevo.
     // En el orden en que se eligieron (el Set lo guarda). Por día o con Todos se agregan del más viejo al más nuevo.
     const visiblesIds = new Set(elegidos.map((d) => d.id));
     const ids = [...(seleccion ?? [])].filter((id) => visiblesIds.has(id));
-    const propuesto = `Unido ${nombreAutomatico(new Date().toISOString()).replace("Escaneo ", "")}`;
+    // El nombre del primero que se eligió (el que encabeza el documento unido); se puede cambiar.
+    const primero = elegidos.find((d) => d.id === ids[0]);
+    const propuesto = primero ? titulo(primero) : nombreAutomatico(new Date().toISOString());
     const nombre = await pedirTexto(`Unir ${ids.length} documentos`, propuesto, "Unir", "Quedan en uno solo, con las hojas en el orden en que los elegiste. Los de antes desaparecen y los datos leídos se borran.");
     if (!nombre) return;
     const nuevo = unirDocumentos(ids, nombre);
@@ -544,7 +570,12 @@ export default function Inicio() {
           <View style={{ flexDirection: "row" }}>
             <AccionTapa icono="compartir" texto="Compartir" etiqueta="Compartir los elegidos en PDF" deshabilitado={!elegidos.length} onPress={compartirElegidos} />
             <AccionTapa icono="mover" texto="Mover" etiqueta="Mover a carpeta" deshabilitado={!elegidos.length} onPress={mover} />
-            <AccionTapa icono="archivo" texto="Unir" etiqueta="Unir en un documento" deshabilitado={elegidos.length < 2} onPress={unir} />
+            {/* Un solo documento de varias hojas: en lugar de Unir, Separar. */}
+            {elegidos.length === 1 && elegidos[0].paginas.length > 1 ? (
+              <AccionTapa icono="fotos" texto="Separar" etiqueta="Separar en varios documentos" onPress={separarElegido} />
+            ) : (
+              <AccionTapa icono="archivo" texto="Unir" etiqueta="Unir en un documento" deshabilitado={elegidos.length < 2} onPress={unir} />
+            )}
             {/* Mientras caen los bollos el botón queda como estaba: es donde aterrizan. */}
             <Animated.View ref={botonBorrar} style={estiloBorrar}>
               <AccionTapa icono="borrar" texto="Borrar" etiqueta="Borrar los elegidos" deshabilitado={!elegidos.length && !bollos} onPress={borrarElegidos} />

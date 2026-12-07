@@ -46,10 +46,18 @@ function paginasParaExtraer(paginas: string[]): string[] {
   return [...paginas.slice(0, 3), ...paginas.slice(-2)];
 }
 
+/**
+ * Dónde empieza cada comprobante. Primero, en el teléfono y gratis: el QR fiscal y el texto impreso
+ * de cada hoja (OCR de ML Kit / Vision): número de comprobante, CAE, ORIGINAL/DUPLICADO, "Pág. 1/2".
+ * Solo las hojas que siguen sin pistas van al modelo del servidor, y solo con cuenta; sin cuenta,
+ * esas hojas siguen al comprobante de la hoja anterior.
+ */
 async function separarConModelo(paginas: string[], qrs: (string | null)[], getToken: ObtenerToken): Promise<number[][]> {
-  const senales: SenalesPagina[] = qrs.map((qr) => senalesDeTexto("", qr ? parseQrFiscal(qr) : null));
+  const textos = await Promise.all(paginas.map((p) => leerTexto(p)));
+  const senales: SenalesPagina[] = qrs.map((qr, i) => senalesDeTexto(textos[i], qr ? parseQrFiscal(qr) : null));
   const faltan = senales.flatMap((s, i) => (necesitaModelo(s) ? [i] : []));
-  for (let k = 0; k < faltan.length; k += MAX_PAGINAS_SEGMENTAR) {
+  const conCuenta = faltan.length > 0 && !!(await getToken().catch(() => null));
+  for (let k = 0; conCuenta && k < faltan.length; k += MAX_PAGINAS_SEGMENTAR) {
     const tanda = faltan.slice(k, k + MAX_PAGINAS_SEGMENTAR);
     const minis = await Promise.all(tanda.map((i) => achicar(paginas[i], 1000, 0.6)));
     const r = await segmentar(minis, getToken);
@@ -178,6 +186,17 @@ export async function separarGuardado(id: string, modo: "cada" | "auto" | string
   else {
     try {
       grupos = await separarConModelo(uris, qrs, getToken);
+      // Separando algo ya guardado no se tira ninguna hoja (agrupar descarta los DUPLICADO):
+      // cada hoja que quedó afuera vuelve al comprobante de la hoja anterior.
+      const usadas = new Set(grupos.flat());
+      doc.paginas.forEach((_, i) => {
+        if (usadas.has(i)) return;
+        const g = grupos.find((x) => x.includes(i - 1)) ?? grupos[0];
+        if (g) g.push(i);
+        else grupos.push([i]);
+        g?.sort((a, b) => a - b);
+        usadas.add(i);
+      });
     } catch (e) {
       console.warn("[separar]", e);
       grupos = doc.paginas.map((_, i) => [i]);

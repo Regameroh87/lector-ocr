@@ -19,6 +19,7 @@ import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
 import { AccionHoja, BotonEncabezado, colorControl, BotonTapa, Dato, EstadoTapa, Icono, Pie, Renglon, Rotulo, useColchonPie } from "@/ui/libreta";
 import { preguntarDuda, useEntrada } from "@/ui/usar-entrada";
+import { preguntarSeparacion } from "@/ui/separar";
 import { Esquina, volarAvion } from "@/ui/origami";
 
 /** Lo que dijo ARCA, como palabra en su color (no como pastilla). */
@@ -50,13 +51,14 @@ function Campo({ etiqueta, valor, onPress }: { etiqueta: string; valor: string; 
 }
 
 export default function DocumentoPantalla() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, elegir: elegirAlAbrir } = useLocalSearchParams<{ id: string; elegir?: string }>();
   const doc = useDocumento(id);
   const { getToken, isSignedIn } = useAuth();
   const { width } = useWindowDimensions();
   const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | "separar" | null>(null);
   // Modo elegir hojas (sacar varias o mover una): null cuando no se está eligiendo.
-  const [elegidas, setElegidas] = useState<Set<string> | null>(null);
+  // Desde la lista ("Separar" → "Elegir hojas") se abre ya eligiendo.
+  const [elegidas, setElegidas] = useState<Set<string> | null>(elegirAlAbrir ? new Set() : null);
   const tipos = useTipos();
   const carpetas = useCarpetas();
   const entrada = useEntrada();
@@ -122,18 +124,9 @@ export default function DocumentoPantalla() {
   /** Un documento de varias hojas en varios documentos: una por hoja, separado solo, o eligiendo las hojas. */
   async function separar() {
     const n = doc!.paginas.length;
-    const como = await elegir(
-      `Separar ${n} hojas`,
-      [
-        { texto: "Una por hoja", detalle: `Quedan ${n} documentos`, icono: "fotos", valor: "cada" as const },
-        { texto: "Separar sola", detalle: isSignedIn ? "Papelito ve dónde empieza cada comprobante (usa internet)" : "Necesita tu cuenta: ve dónde empieza cada comprobante", icono: "leer", valor: "auto" as const },
-        { texto: "Elegir hojas", detalle: "Las que elijas pasan a otro documento", icono: "todos", valor: "elegir" as const },
-      ],
-      "Los datos leídos se borran: cada parte es otro papel.",
-    );
+    const como = await preguntarSeparacion(n, !!isSignedIn);
     if (!como) return;
     if (como === "elegir") return setElegidas(new Set());
-    if (como === "auto" && !isSignedIn) return router.push("/ingresar");
     await partir(como);
   }
 
