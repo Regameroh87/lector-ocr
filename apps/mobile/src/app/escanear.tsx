@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnUI } from "react-native-worklets";
 import { CamaraHojas, type CamaraHojasRef, type Esquinas } from "../../modules/hojas";
-import { MAX_HOJAS, revisarFotos, type Destino } from "@/lib/entrada";
+import { lugarEnRevision, MAX_HOJAS, revisarFotos, sumarARevision, type Destino } from "@/lib/entrada";
 import { confirmar } from "@/ui/dialogos";
 import { avisar } from "@/ui/avisos";
 import { libreta as L } from "@/ui/estilos";
@@ -30,8 +30,10 @@ const APath = Animated.createAnimatedComponent(Path);
 export default function Escanear() {
   const insets = useSafeAreaInsets();
   const navegacion = useNavigation();
-  const { destino: crudo } = useLocalSearchParams<{ destino?: string }>();
+  // `sumar`: se abrió desde Revisar para agregar hojas; las fotos van a esa revisión y se vuelve a ella.
+  const { destino: crudo, sumar } = useLocalSearchParams<{ destino?: string; sumar?: string }>();
   const destino: Destino = crudo ? JSON.parse(crudo) : { tipo: "nuevo", carpeta: null };
+  const [maximo] = useState(() => (sumar ? lugarEnRevision() : MAX_HOJAS));
   const [permiso, pedirPermiso] = useCameraPermissions();
   const camara = useRef<CameraView>(null);
   const enVivo = useRef<CamaraHojasRef>(null);
@@ -63,11 +65,15 @@ export default function Escanear() {
 
   // Con Listo se deja de proteger la salida y, ya sin la pregunta, Revisar toma el lugar de la cámara.
   useEffect(() => {
-    if (saliendo) revisarFotos(fotos, destino, true);
+    if (!saliendo) return;
+    if (sumar) {
+      sumarARevision(fotos);
+      router.back();
+    } else revisarFotos(fotos, destino, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saliendo]);
 
-  const lleno = fotos.length >= MAX_HOJAS;
+  const lleno = fotos.length >= maximo;
 
   async function sacar() {
     if ((!camara.current && !enVivo.current) || sacando || lleno) return;
@@ -144,7 +150,7 @@ export default function Escanear() {
   }
 
   const ayuda = lleno
-    ? `Llegaste a ${MAX_HOJAS} hojas. Tocá Listo.`
+    ? `Llegaste a ${MAX_HOJAS} hojas en total. Tocá Listo.`
     : encontrada
       ? "Hoja encontrada. Tocá el botón."
       : fotos.length === 0

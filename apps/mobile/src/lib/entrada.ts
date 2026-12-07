@@ -44,8 +44,9 @@ export function nombreDeArchivo(nombre: string): string | undefined {
   return base;
 }
 
-export async function elegirFotos(): Promise<string[]> {
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, orderedSelection: true, selectionLimit: MAX_HOJAS, quality: 1 });
+/** `limite`: cuántas se pueden elegir (al sumar a una revisión, las que faltan para el máximo). */
+export async function elegirFotos(limite = MAX_HOJAS): Promise<string[]> {
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, orderedSelection: true, selectionLimit: limite, quality: 1 });
   return r.canceled ? [] : r.assets.map((a) => a.uri);
 }
 
@@ -131,38 +132,60 @@ export async function rehacer(id: string) {
   }
 }
 
+function hojasNuevas(fotos: string[]): HojaRevision[] {
+  const marca = Date.now().toString(36);
+  return fotos.map((base, i) => ({ id: `${marca}-${i}`, base, esquinas: null, confianza: 1, filtro: null, resultado: null, estado: "procesando" }));
+}
+
+/**
+ * Prepara las hojas de a una: endereza la foto, busca los bordes y le pone el filtro.
+ * `recortadas`: ya vienen recortadas (el escáner del iPhone); no se les buscan bordes.
+ */
+async function preparar(hojas: HojaRevision[], recortadas: boolean) {
+  for (const h of hojas) {
+    if (!revision?.hojas.some((x) => x.id === h.id)) continue; // la sacaron o se cerró la revisión
+    try {
+      const base = await achicar(h.base, 2400, 0.92); // aplica la rotación de la foto (EXIF)
+      if (recortadas) cambiarHoja(h.id, { base });
+      else {
+        const { puntos, confianza } = await detectarBordes(base);
+        cambiarHoja(h.id, { base, esquinas: puntos, confianza });
+      }
+      await rehacer(h.id);
+    } catch (e) {
+      console.warn("[revision]", e);
+      cambiarHoja(h.id, { estado: "error" });
+    }
+  }
+}
+
 /**
  * Abre la pantalla de revisión con estas fotos y las va procesando de a una.
  * `reemplazar`: Revisar ocupa el lugar de la pantalla actual (la cámara), así "atrás" no vuelve a ella.
  */
 export function revisarFotos(fotos: string[], destino: Destino, reemplazar = false) {
-  const hojas: HojaRevision[] = fotos.slice(0, MAX_HOJAS).map((base, i) => ({
-    id: `${Date.now().toString(36)}-${i}`,
-    base,
-    esquinas: null,
-    confianza: 1,
-    filtro: null,
-    resultado: null,
-    estado: "procesando",
-  }));
+  const hojas = hojasNuevas(fotos.slice(0, MAX_HOJAS));
   revision = { hojas, filtro: "fotocopia", destino };
   avisarCambio();
   if (reemplazar) router.replace("/revisar");
   else router.push("/revisar");
-  void (async () => {
-    for (const h of hojas) {
-      if (!revision?.hojas.some((x) => x.id === h.id)) continue; // la sacaron o se cerró la revisión
-      try {
-        const base = await achicar(h.base, 2400, 0.92); // aplica la rotación de la foto (EXIF)
-        const { puntos, confianza } = await detectarBordes(base);
-        cambiarHoja(h.id, { base, esquinas: puntos, confianza });
-        await rehacer(h.id);
-      } catch (e) {
-        console.warn("[revision]", e);
-        cambiarHoja(h.id, { estado: "error" });
-      }
-    }
-  })();
+  void preparar(hojas, false);
+}
+
+/** Cuántas hojas más entran en la revisión abierta. */
+export function lugarEnRevision(): number {
+  return revision ? Math.max(0, MAX_HOJAS - revision.hojas.length) : 0;
+}
+
+/** Suma fotos al final de la revisión abierta (las que entren hasta el máximo). Devuelve cuántas quedaron afuera. */
+export function sumarARevision(fotos: string[], recortadas = false): number {
+  if (!revision) return 0;
+  const entran = fotos.slice(0, lugarEnRevision());
+  const hojas = hojasNuevas(entran);
+  revision = { ...revision, hojas: [...revision.hojas, ...hojas] };
+  avisarCambio();
+  void preparar(hojas, recortadas);
+  return fotos.length - entran.length;
 }
 
 /**

@@ -2,10 +2,10 @@
 // Acá se ven todas juntas, se corrigen las dudosas (⚠), se ordenan y se guardan.
 import { Stack, router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { cambiarFiltroGeneral, cerrarRevision, moverHoja, obtenerRevision, sacarHoja, sacarHojas, useRevision } from "@/lib/entrada";
+import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { cambiarFiltroGeneral, cerrarRevision, MAX_HOJAS, moverHoja, obtenerRevision, useRevision } from "@/lib/entrada";
 import { SelectorFiltro } from "@/ui/SelectorFiltro";
-import { useEntrada } from "@/ui/usar-entrada";
+import { sacarDeRevision, useEntrada } from "@/ui/usar-entrada";
 import { libreta as L } from "@/ui/estilos";
 import { AccionRotulo, Miniatura, PieEleccion } from "@/ui/Miniatura";
 import { AccionHoja, BotonTapa, EstadoTapa, Icono, Pie, Renglon, Rotulo, useColchonPie } from "@/ui/libreta";
@@ -19,7 +19,7 @@ export default function Revisar() {
   const revision = useRevision();
   const { width } = useWindowDimensions();
   const colchon = useColchonPie(3);
-  const { guardar, ocupado } = useEntrada();
+  const { guardar, ocupado, sumarFotos } = useEntrada();
   const [guardando, setGuardando] = useState(false);
   // Modo elegir varias (para sacarlas o mover una): null cuando no se está eligiendo.
   const [elegidas, setElegidas] = useState<Set<string> | null>(null);
@@ -29,8 +29,15 @@ export default function Revisar() {
     if (obtenerRevision()) cerrarRevision();
   }, []);
 
+  // Se sacaron todas las hojas (ya se confirmó el descarte): no queda nada que revisar, se vuelve.
+  const vacia = revision?.hojas.length === 0;
+  useEffect(() => {
+    if (vacia) router.back();
+  }, [vacia]);
+
   // Sin revisión abierta (ya se guardó o se descartó) no hay nada que mostrar: se vuelve.
   if (!revision) return <SinRevision />;
+  if (vacia) return null;
   const { hojas, filtro, destino } = revision;
   const procesando = hojas.some((h) => h.estado === "procesando");
   const dudosas = hojas.filter((h) => h.estado === "lista" && h.confianza < DUDOSA).length;
@@ -47,10 +54,8 @@ export default function Revisar() {
     });
   }
 
-  function sacarElegidas() {
-    if (!elegidas) return;
-    sacarHojas(elegidas);
-    setElegidas(null);
+  async function sacarElegidas() {
+    if (elegidas && (await sacarDeRevision(elegidas))) setElegidas(null);
   }
 
   const unaElegida = elegidas?.size === 1 ? hojas.findIndex((h) => elegidas.has(h.id)) : -1;
@@ -77,22 +82,8 @@ export default function Revisar() {
     <View style={{ flex: 1, backgroundColor: L.hoja }}>
       <Stack.Screen options={{ title: `Revisar ${hojas.length} ${hojas.length === 1 ? "hoja" : "hojas"}` }} />
       <ScrollView contentContainerStyle={{ paddingBottom: colchon }}>
-        <Rotulo texto="Cómo quedaron" derecha={hojas.length > 0 && <AccionRotulo texto={elegidas ? "Listo" : "Elegir"} onPress={() => setElegidas(elegidas ? null : new Set())} />} />
-        {hojas.length === 0 ? (
-          <>
-            <Renglon>
-              <Text style={{ fontSize: 15, color: L.lapiz }}>Sacaste todas las hojas. No queda nada para guardar.</Text>
-            </Renglon>
-            <AccionHoja
-              icono="cerrar"
-              texto="Volver sin guardar"
-              onPress={() => {
-                cerrarRevision();
-                router.back();
-              }}
-            />
-          </>
-        ) : dudosas > 0 ? (
+        <Rotulo texto="Cómo quedaron" derecha={<AccionRotulo texto={elegidas ? "Listo" : "Elegir"} onPress={() => setElegidas(elegidas ? null : new Set())} />} />
+        {dudosas > 0 ? (
           <Renglon afuera={<Icono nombre="aviso" color={L.aviso} />}>
             <Text style={{ fontSize: 15, color: L.aviso }}>
               {dudosas === 1 ? "En 1 hoja" : `En ${dudosas} hojas`} no encontré bien los bordes. Tocala para acomodar las esquinas.
@@ -117,7 +108,7 @@ export default function Revisar() {
                 elegida={elegidas?.has(h.id)}
                 onPress={() => (elegidas ? alternar(h.id) : h.estado !== "procesando" && router.push({ pathname: "/hoja", params: { revision: h.id } }))}
                 onLongPress={() => (elegidas ? undefined : setElegidas(new Set([h.id])))}
-                onSacar={() => sacarHoja(h.id)}
+                onSacar={() => void sacarDeRevision(new Set([h.id]))}
               >
                 {h.estado === "procesando" && (
                   <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(246,248,251,0.6)" }}>
@@ -133,6 +124,19 @@ export default function Revisar() {
               </Miniatura>
             );
           })}
+          {/* Como "Agregar hoja" en un documento: el lugar de la próxima hoja, al final. */}
+          {!elegidas && hojas.length < MAX_HOJAS && (
+            <Pressable
+              onPress={sumarFotos}
+              disabled={guardando || !!ocupado}
+              accessibilityRole="button"
+              accessibilityLabel="Agregar hojas"
+              style={({ pressed }) => ({ width: ancho, aspectRatio: 0.72, borderWidth: 1.5, borderStyle: "dashed", borderColor: L.tapa, alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: pressed ? L.seleccionado : "transparent" })}
+            >
+              <Icono nombre="mas" color={L.tapa} tam={28} />
+              <Text style={{ fontSize: 14, fontWeight: "600", color: L.tapa, textAlign: "center", paddingHorizontal: 6 }}>Agregar hojas</Text>
+            </Pressable>
+          )}
         </View>
       </ScrollView>
 

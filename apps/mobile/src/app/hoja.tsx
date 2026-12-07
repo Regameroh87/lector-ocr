@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { detectarBordes, ESQUINAS_TODA, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
 import { cambiarPaginas, obtenerDocumentos, uriPagina } from "@/lib/almacen";
-import { editarHoja, filtroDe, obtenerRevision, sacarHoja } from "@/lib/entrada";
+import { editarHoja, filtroDe, obtenerRevision } from "@/lib/entrada";
 import { girar, guardarHojas } from "@/lib/procesar";
 import { avisar } from "@/ui/avisos";
 import { confirmar } from "@/ui/dialogos";
 import { EditorEsquinas } from "@/ui/EditorEsquinas";
 import { SelectorFiltro } from "@/ui/SelectorFiltro";
+import { sacarDeRevision } from "@/ui/usar-entrada";
 import { libreta as L } from "@/ui/estilos";
 import { BotonEncabezado, BotonTapa, Pie } from "@/ui/libreta";
 
@@ -89,8 +90,9 @@ export default function HojaPantalla() {
 
   async function sacar() {
     if (enRevision) {
-      sacarHoja(enRevision.id);
-      return router.back();
+      // Si es la última pregunta antes; al quedar vacía, Revisar también se cierra.
+      if (await sacarDeRevision(new Set([enRevision.id]))) router.back();
+      return;
     }
     if (!doc || !nombrePagina) return;
     if (doc.paginas.length === 1) return avisar("aviso", "Es la única hoja", "Para sacarla, borrá el documento.");

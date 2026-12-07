@@ -7,12 +7,28 @@ import { useState } from "react";
 import { Platform } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { actualizarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
-import { elegirArchivos, elegirFotos, esImagen, esPdf, MAX_HOJAS, nombreDeArchivo, paginasDePdf, revisarFotos, sinExtension, type Archivo, type Destino } from "@/lib/entrada";
+import {
+  elegirArchivos,
+  elegirFotos,
+  esImagen,
+  esPdf,
+  lugarEnRevision,
+  MAX_HOJAS,
+  nombreDeArchivo,
+  obtenerRevision,
+  paginasDePdf,
+  revisarFotos,
+  sacarHojas,
+  sinExtension,
+  sumarARevision,
+  type Archivo,
+  type Destino,
+} from "@/lib/entrada";
 import { aPdf, claseDe } from "@/lib/convertir";
 import { guardarHojas, importarHojas, type Duda, type Grupo, type ModoSeparacion } from "@/lib/procesar";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
 import { avisar } from "./avisos";
-import { elegir, pedirTexto, type Opcion } from "./dialogos";
+import { confirmar, elegir, pedirTexto, type Opcion } from "./dialogos";
 import { errorDeClave } from "../../modules/hojas";
 
 /** Con varias hojas, una sola pregunta: cómo se reparten. "Separar sola" lee las hojas en el teléfono (y con cuenta, las dudosas en el servidor). Si se cierra, van juntas. */
@@ -48,6 +64,24 @@ export async function preguntarDuda({ elegida, clase }: Duda, cuantos: number, s
     ],
     texto,
   );
+}
+
+/**
+ * Saca hojas de la revisión. Si son todas, no queda nada para guardar: se pregunta y, con Descartar,
+ * la revisión se cierra (Revisar vuelve sola al quedar vacía). Devuelve si se sacaron.
+ */
+export async function sacarDeRevision(ids: Set<string>): Promise<boolean> {
+  const hojas = obtenerRevision()?.hojas ?? [];
+  if (hojas.length && hojas.every((h) => ids.has(h.id))) {
+    const si = await confirmar({ titulo: "¿Descartar las fotos?", texto: "Sacaste todas: no queda nada para guardar.", boton: "Descartar", peligro: true });
+    if (!si) return false;
+  }
+  sacarHojas(ids);
+  return true;
+}
+
+function avisarLasQueNoEntraron(afuera: number) {
+  if (afuera > 0) avisar("aviso", afuera === 1 ? "Una foto quedó afuera" : `${afuera} fotos quedaron afuera`, `Entran hasta ${MAX_HOJAS} hojas por vez.`);
 }
 
 export function useEntrada() {
@@ -285,6 +319,31 @@ export function useEntrada() {
 
   const importarDe = (de: "fotos" | "archivo", destino: Destino) => (de === "fotos" ? importarFotos(destino) : importarArchivos(destino));
 
+  /** "Agregar hojas" en Revisar: más fotos, de la cámara o de la galería, al final de las que ya están. */
+  async function sumarFotos() {
+    if (!lugarEnRevision()) return avisar("aviso", `Ya hay ${MAX_HOJAS} hojas`, "Es el máximo por vez. Guardá estas y seguí después.");
+    const de = await elegir("Agregar hojas", [
+      { texto: "Escanear", detalle: "Con la cámara: sacás la foto cuando quieras", icono: "escanear", valor: "escanear" as const },
+      { texto: "Fotos de la galería", detalle: "Se recortan solas y quedan como fotocopia", icono: "fotos", valor: "fotos" as const },
+    ]);
+    if (de === "escanear") {
+      // Android: la cámara de Papelito, que al tocar Listo suma las fotos y vuelve a Revisar.
+      if (Platform.OS === "android") return router.push({ pathname: "/escanear", params: { sumar: "1" } });
+      const r = await DocumentScanner.scanDocument({ croppedImageQuality: 90, responseType: ResponseType.ImageFilePath }).catch((err) => {
+        avisar("error", "No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
+        return null;
+      });
+      if (r?.status === ScanDocumentResponseStatus.Success && r.scannedImages?.length) avisarLasQueNoEntraron(sumarARevision(r.scannedImages, true));
+    } else if (de === "fotos") {
+      try {
+        const fotos = await elegirFotos(lugarEnRevision());
+        if (fotos.length) avisarLasQueNoEntraron(sumarARevision(fotos));
+      } catch (err) {
+        avisar("error", "No se pudo abrir la galería", err instanceof Error ? err.message : String(err));
+      }
+    }
+  }
+
   /** El menú de Importar: fotos de la galería o un archivo. */
   async function importar(destino: Destino) {
     const de = await elegir("Importar", [
@@ -295,5 +354,5 @@ export function useEntrada() {
     else if (de === "archivo") await importarArchivos(destino);
   }
 
-  return { ocupado, escanear, importar, importarDe, recibirArchivos, guardar };
+  return { ocupado, escanear, importar, importarDe, recibirArchivos, guardar, sumarFotos };
 }
