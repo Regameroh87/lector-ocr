@@ -6,6 +6,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { uriOriginal, uriPagina, type Documento } from "./almacen";
 import { titulo } from "./formato";
+import { escribirPdf } from "./pdf-a-mano";
 import { armarPdfAjustado, compartirVarios, pdfAjustado, puedeCompartirVarios } from "../../modules/hojas";
 
 // A4 a 72 ppp.
@@ -63,7 +64,7 @@ const PROPORCION_LIVIANA = 0.45;
 export const puedeAlivianar = true;
 
 /**
- * Las fotos de las hojas para un PDF armado con expo-print (iPhone, APK viejo). Liviano: cada una
+ * Las fotos de las hojas para el PDF armado en JS (iPhone, APK viejo). Liviano: cada una
  * achicada a 1200 px de lado largo (nunca agrandada) y recomprimida, igual que en Android.
  */
 async function fotosPara(hojas: string[], peso: Peso): Promise<string[]> {
@@ -104,31 +105,18 @@ export function textoPeso(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 
-/** El PDF original si se importó y no se tocaron las hojas; si no, uno armado con las fotos. */
+/**
+ * El PDF original si se importó y no se tocaron las hojas; si no, uno armado con las fotos, cada
+ * página del tamaño de su foto (una factura apaisada no queda chiquita en un A4 parado). En Android
+ * lo arma el módulo nativo; en iPhone (o un APK viejo), el mismo PDF escrito en JS.
+ */
 export async function armarPdf(doc: Documento, nombre = nombrePdf(doc), peso: Peso = "normal"): Promise<File> {
   const destino = new File(Paths.cache, nombre);
   if (destino.exists) destino.delete();
-  if (peso === "liviano" && pdfAjustado) {
-    await armarPdfAjustado(doc.paginas.map(uriPagina), destino.uri, LIVIANO);
-    return destino;
-  }
-  if (peso === "liviano") {
-    const { uri } = await imprimirAArchivo({ html: await armarHtml(await fotosPara(doc.paginas, peso)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-    new File(uri).moveSync(destino);
-    return destino;
-  }
-  const original = originalDe(doc);
-  if (original) {
-    await original.copy(destino);
-    return destino;
-  }
-  // Cada página del tamaño de su foto: una factura apaisada no queda chiquita en un A4 parado.
-  if (pdfAjustado) {
-    await armarPdfAjustado(doc.paginas.map(uriPagina), destino.uri);
-    return destino;
-  }
-  const { uri } = await imprimirAArchivo({ html: await armarHtml(doc.paginas.map(uriPagina)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-  new File(uri).moveSync(destino);
+  const original = peso === "normal" ? originalDe(doc) : null;
+  if (original) await original.copy(destino);
+  else if (pdfAjustado) await armarPdfAjustado(doc.paginas.map(uriPagina), destino.uri, peso === "liviano" ? LIVIANO : undefined);
+  else await escribirPdf(await fotosPara(doc.paginas, peso), destino);
   return destino;
 }
 
@@ -155,9 +143,7 @@ export async function compartirPdfs(docs: Documento[], avance?: (hechos: number,
   if (!puedeCompartirVarios) {
     avance?.(0, 1);
     const destino = new File(Paths.cache, `${docs.length} documentos.pdf`);
-    if (destino.exists) destino.delete();
-    const { uri } = await imprimirAArchivo({ html: await armarHtml(await fotosPara(docs.flatMap((d) => d.paginas), peso)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-    new File(uri).moveSync(destino);
+    await escribirPdf(await fotosPara(docs.flatMap((d) => d.paginas), peso), destino);
     return Sharing.shareAsync(destino.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Compartir PDF" });
   }
   const usados = new Set<string>();
