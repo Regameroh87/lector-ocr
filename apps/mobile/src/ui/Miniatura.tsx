@@ -110,6 +110,7 @@ export function PieEleccion({
   onCancelar,
   onSacar,
   onMover,
+  onSeparar,
   puedeAntes,
   puedeDespues,
   nota,
@@ -120,6 +121,8 @@ export function PieEleccion({
   onCancelar: () => void;
   onSacar: () => void;
   onMover?: (delta: -1 | 1) => void;
+  /** Pasar las hojas elegidas a un documento nuevo. */
+  onSeparar?: () => void;
   puedeAntes?: boolean;
   puedeDespues?: boolean;
   nota?: string | null;
@@ -139,6 +142,11 @@ export function PieEleccion({
         <View style={{ flexDirection: "row", gap: 10 }}>
           <BotonTapa texto="Antes" icono="izquierda" etiqueta="Mover la hoja antes" deshabilitado={!puedeAntes} onPress={() => onMover(-1)} />
           <BotonTapa texto="Después" icono="derecha" etiqueta="Mover la hoja después" deshabilitado={!puedeDespues} onPress={() => onMover(1)} />
+        </View>
+      )}
+      {onSeparar && cantidad > 0 && !todas && (
+        <View style={{ flexDirection: "row" }}>
+          <BotonTapa texto={cantidad > 1 ? `Pasar ${cantidad} hojas a otro documento` : "Pasar a otro documento"} icono="archivo" etiqueta="Separar las hojas elegidas en un documento nuevo" onPress={onSeparar} />
         </View>
       )}
       <View style={{ flexDirection: "row", gap: 10 }}>

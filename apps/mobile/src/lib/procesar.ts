@@ -6,7 +6,7 @@ import { parseQrFiscal } from "@lector/core/qr";
 import { agrupar, combinarSenales, necesitaModelo, senalesDeTexto, type SenalesPagina } from "@lector/core/segmentar";
 import { extraer, segmentar, type ObtenerToken } from "./api";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
-import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, suscribir, uriPagina, type Documento } from "./almacen";
+import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, separarDocumento, suscribir, uriPagina, type Documento } from "./almacen";
 import { claseDeTexto, type Clase } from "@lector/core/clasificar";
 import { leerTexto } from "../../modules/hojas";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "./tipos-documento";
@@ -160,6 +160,34 @@ export async function importarHojas(
   }
   agregarDocumentos(docs);
   return { docs, sospechas };
+}
+
+/**
+ * Separa un documento guardado: una hoja por documento, en los grupos que diga el servidor ("auto",
+ * con cuenta) o en los grupos dados (hojas por nombre). Vuelve a buscar el QR fiscal de cada parte.
+ * Devuelve los documentos que quedaron (el primero es el mismo documento).
+ */
+export async function separarGuardado(id: string, modo: "cada" | "auto" | string[][], nombreBase: string, getToken: ObtenerToken): Promise<Documento[]> {
+  const doc = obtenerDocumentos().find((d) => d.id === id);
+  if (!doc || doc.paginas.length < 2) return [];
+  const uris = doc.paginas.map(uriPagina);
+  const qrs = await Promise.all(uris.map(leerQr));
+  let grupos: number[][];
+  if (Array.isArray(modo)) grupos = modo.map((g) => g.map((n) => doc.paginas.indexOf(n)).filter((i) => i >= 0));
+  else if (modo === "cada") grupos = doc.paginas.map((_, i) => [i]);
+  else {
+    try {
+      grupos = await separarConModelo(uris, qrs, getToken);
+    } catch (e) {
+      console.warn("[separar]", e);
+      grupos = doc.paginas.map((_, i) => [i]);
+    }
+  }
+  return separarDocumento(
+    id,
+    grupos.map((g) => ({ paginas: g.map((i) => doc.paginas[i]), qr: g.map((i) => qrs[i]).find(Boolean) ?? null })),
+    nombreBase,
+  );
 }
 
 let corriendo = false;

@@ -248,6 +248,14 @@ export function useEntrada() {
               { texto: "En uno solo", detalle: "Todas las hojas en un documento", icono: "tabla", valor: "uno" },
             ])) === "uno"
           : false;
+      // Un PDF de varias hojas puede traer varios comprobantes: se pregunta como con las fotos.
+      const modoPdf = destino.tipo === "nuevo" && pdfs.length === 1 && hojas.length > 1 ? await preguntarModo(hojas.length, !!isSignedIn) : "uno";
+      if (modoPdf !== "uno") {
+        const base = nombreDeArchivo(pdfs[0].nombre);
+        await guardar(hojas, destino, modoPdf === "cada" ? hojas.map((_, i) => ({ hojas: [i], nombre: base ? `${base} (${i + 1})` : undefined })) : "auto");
+        if (imagenes.length) revisarFotos(imagenes, destino);
+        return;
+      }
       if (juntos || pdfs.length === 1) {
         grupos = [{ hojas: hojas.map((_, i) => i), nombre: nombreDeArchivo(pdfs[0].nombre), original: pdfs.length === 1 && hojas.length === paginas[0].length && !abiertosConClave.has(pdfs[0].uri) ? pdfs[0].uri : undefined }];
       } else {

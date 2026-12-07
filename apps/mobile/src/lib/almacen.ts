@@ -148,6 +148,32 @@ export function cambiarPaginas(id: string, paginas: string[]) {
 }
 
 /**
+ * Separa un documento en varios. `partes`: las hojas de cada uno (nombres) y su QR fiscal, en orden.
+ * La primera parte queda en el mismo documento; las demás pasan a documentos nuevos del mismo tipo,
+ * carpeta y hora. Los datos leídos y el PDF original se descartan (cada parte es otro papel); las
+ * hojas se reusan, no se copian. Cada parte lleva el nombre de antes con "(1)", "(2)"…
+ */
+export function separarDocumento(id: string, partes: { paginas: string[]; qr: string | null }[], nombreBase: string): Documento[] {
+  const doc = documentos.find((d) => d.id === id);
+  const validas = partes.filter((p) => p.paginas.length);
+  if (!doc || validas.length < 2) return [];
+  if (doc.original) borrarArchivo(uriOriginal(doc.original));
+  const limpio = { original: undefined, resultado: undefined, error: undefined, control: undefined, tipoConfirmado: undefined, estado: "escaneado" as const };
+  const resultado = validas.map((p, k): Documento => ({
+    ...doc,
+    ...limpio,
+    id: k === 0 ? doc.id : nuevoId(),
+    nombre: `${nombreBase} (${k + 1})`,
+    paginas: p.paginas,
+    qr: p.qr,
+  }));
+  const i = documentos.findIndex((d) => d.id === id);
+  documentos = [...documentos.slice(0, i), ...resultado, ...documentos.slice(i + 1)];
+  guardar();
+  return resultado;
+}
+
+/**
  * Junta varios documentos en uno nuevo, con las hojas en el orden de `ids`.
  * Los datos leídos se descartan (es otro documento); las hojas se reusan, no se copian.
  */

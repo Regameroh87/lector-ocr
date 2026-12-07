@@ -8,7 +8,7 @@ import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
 import { elegirPeso } from "@/ui/compartir";
-import { dudaDeDocumento, leer } from "@/lib/procesar";
+import { dudaDeDocumento, leer, separarGuardado } from "@/lib/procesar";
 import { esFactura, seLee, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
 import { useTipos } from "@/lib/usar-tipos";
 import type { EstadoArca } from "@/lib/tipos";
@@ -17,7 +17,7 @@ import { AccionRotulo, Miniatura, PieEleccion } from "@/ui/Miniatura";
 import { moverACarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
-import { AccionHoja, BotonEncabezado, colorControl, BotonTapa, Dato, Icono, Pie, Renglon, Rotulo, useColchonPie } from "@/ui/libreta";
+import { AccionHoja, BotonEncabezado, colorControl, BotonTapa, Dato, EstadoTapa, Icono, Pie, Renglon, Rotulo, useColchonPie } from "@/ui/libreta";
 import { preguntarDuda, useEntrada } from "@/ui/usar-entrada";
 import { Esquina, volarAvion } from "@/ui/origami";
 
@@ -54,7 +54,7 @@ export default function DocumentoPantalla() {
   const doc = useDocumento(id);
   const { getToken, isSignedIn } = useAuth();
   const { width } = useWindowDimensions();
-  const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | null>(null);
+  const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | "separar" | null>(null);
   // Modo elegir hojas (sacar varias o mover una): null cuando no se está eligiendo.
   const [elegidas, setElegidas] = useState<Set<string> | null>(null);
   const tipos = useTipos();
@@ -76,6 +76,7 @@ export default function DocumentoPantalla() {
       { texto: "Renombrar", valor: "renombrar" as const },
       { texto: "Mover a carpeta", valor: "mover" as const },
       { texto: "Cambiar tipo", valor: "tipo" as const },
+      ...(doc!.paginas.length > 1 ? [{ texto: "Separar hojas", valor: "separar" as const }] : []),
       { texto: "Borrar documento", valor: "borrar" as const, peligro: true },
     ]);
     if (que === "renombrar") {
@@ -83,6 +84,7 @@ export default function DocumentoPantalla() {
       if (nombre) actualizarDocumento(doc!.id, { nombre });
     } else if (que === "mover") await moverACarpeta([doc!.id]);
     else if (que === "tipo") await cambiarTipo();
+    else if (que === "separar") await separar();
     else if (que === "borrar") await borrar();
   }
 
@@ -115,6 +117,38 @@ export default function DocumentoPantalla() {
       else n.add(nombre);
       return n;
     });
+  }
+
+  /** Un documento de varias hojas en varios documentos: una por hoja, separado solo, o eligiendo las hojas. */
+  async function separar() {
+    const n = doc!.paginas.length;
+    const como = await elegir(
+      `Separar ${n} hojas`,
+      [
+        { texto: "Una por hoja", detalle: `Quedan ${n} documentos`, icono: "fotos", valor: "cada" as const },
+        { texto: "Separar sola", detalle: isSignedIn ? "Papelito ve dónde empieza cada comprobante (usa internet)" : "Necesita tu cuenta: ve dónde empieza cada comprobante", icono: "leer", valor: "auto" as const },
+        { texto: "Elegir hojas", detalle: "Las que elijas pasan a otro documento", icono: "todos", valor: "elegir" as const },
+      ],
+      "Los datos leídos se borran: cada parte es otro papel.",
+    );
+    if (!como) return;
+    if (como === "elegir") return setElegidas(new Set());
+    if (como === "auto" && !isSignedIn) return router.push("/ingresar");
+    await partir(como);
+  }
+
+  async function partir(modo: "cada" | "auto" | string[][]) {
+    setOcupado("separar");
+    try {
+      const partes = await separarGuardado(doc!.id, modo, titulo(doc!), () => getToken());
+      setElegidas(null);
+      if (partes.length > 1) avisar("ok", `Quedaron ${partes.length} documentos`, "Los nuevos están en la lista, al lado de este.");
+      else avisar("aviso", "No hubo nada que separar", "Papelito vio un solo comprobante en estas hojas.");
+    } catch (err) {
+      avisar("error", "No se pudo separar", err instanceof Error ? err.message : String(err));
+    } finally {
+      setOcupado(null);
+    }
   }
 
   async function sacarUna(i: number) {
@@ -395,7 +429,9 @@ export default function DocumentoPantalla() {
       </ScrollView>
 
       <Pie>
-        {elegidas ? (
+        {ocupado === "separar" ? (
+          <EstadoTapa texto="Separando…" />
+        ) : elegidas ? (
           <PieEleccion
             cantidad={elegidas.size}
             total={doc.paginas.length}
@@ -403,6 +439,7 @@ export default function DocumentoPantalla() {
             onCancelar={() => setElegidas(null)}
             onSacar={sacarElegidas}
             onMover={moverElegida}
+            onSeparar={() => partir([doc.paginas.filter((p) => !elegidas.has(p)), doc.paginas.filter((p) => elegidas.has(p))])}
             puedeAntes={doc.paginas.findIndex((p) => elegidas.has(p)) > 0}
             puedeDespues={(() => {
               const i = doc.paginas.findIndex((p) => elegidas.has(p));
