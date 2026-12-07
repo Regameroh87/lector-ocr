@@ -13,6 +13,7 @@ import { esRemito, resumir, textoEstado, tipoSugerido, tonoControl } from "@/lib
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdfs } from "@/lib/pdf";
+import { elegirPeso } from "@/ui/compartir";
 import { leerYEsperar, procesarPendientes } from "@/lib/procesar";
 import { esFactura, seLee } from "@/lib/tipos-documento";
 import { mostrarDiagnostico, textoVersion } from "@/ui/Actualizador";
@@ -269,12 +270,18 @@ export default function Inicio() {
   async function compartirElegidos() {
     const n = elegidos.length;
     if (!n) return avisar("aviso", "No elegiste ningún documento");
+    const peso = await elegirPeso(elegidos);
+    if (!peso) return;
     try {
       setProgreso(n === 1 ? "Armando el PDF…" : `Armando 1 de ${n} PDF…`);
-      await compartirPdfs(elegidos, (hechos, total) => {
-        setProgreso(total === 1 ? "Armando el PDF…" : `Armando ${hechos + 1} de ${total} PDF…`);
-        setAvance(total > 1 ? { hechos, total } : null);
-      });
+      await compartirPdfs(
+        elegidos,
+        (hechos, total) => {
+          setProgreso(total === 1 ? "Armando el PDF…" : `Armando ${hechos + 1} de ${total} PDF…`);
+          setAvance(total > 1 ? { hechos, total } : null);
+        },
+        peso,
+      );
     } catch (err) {
       avisar("error", "No se pudieron compartir", err instanceof Error ? err.message : String(err));
     } finally {

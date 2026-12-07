@@ -17,7 +17,7 @@ interface HojasNativo {
   leerTexto(uri: string): Promise<string>;
   camaraEnVivo?: boolean;
   compartirVarios?(uris: string[], tipo: string, titulo: string): Promise<void>;
-  armarPdf?(uris: string[], destino: string): Promise<string>;
+  armarPdf?(uris: string[], destino: string, maxLado: number | null, calidad: number | null): Promise<string>;
 }
 
 const Hojas = requireNativeModule<HojasNativo>("Hojas");
@@ -93,7 +93,10 @@ export function compartirVarios(uris: string[], tipo: string, titulo: string): P
 /** Si este APK arma el PDF él mismo, con cada página del tamaño de su foto (Android, APK nuevo). */
 export const pdfAjustado = Platform.OS === "android" && typeof Hojas.armarPdf === "function";
 
-/** Una página por foto, del tamaño de la foto. `destino`: el archivo .pdf a escribir. */
-export function armarPdfAjustado(fotos: string[], destino: string): Promise<string> {
-  return Hojas.armarPdf!(fotos, destino);
+/**
+ * Una página por foto, del tamaño de la foto. `destino`: el archivo .pdf a escribir. Sin `achicar`,
+ * cada foto va tal cual; con él, se achica a `maxLado` px y se recomprime con `calidad` (0 a 100).
+ */
+export function armarPdfAjustado(fotos: string[], destino: string, achicar?: { maxLado: number; calidad: number }): Promise<string> {
+  return Hojas.armarPdf!(fotos, destino, achicar?.maxLado ?? null, achicar?.calidad ?? null);
 }

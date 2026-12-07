@@ -7,6 +7,7 @@ import { esRemito, resumir, textoEstado, tipoSugerido } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
+import { elegirPeso } from "@/ui/compartir";
 import { dudaDeDocumento, leer } from "@/lib/procesar";
 import { esFactura, seLee, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
 import { useTipos } from "@/lib/usar-tipos";
@@ -160,9 +161,11 @@ export default function DocumentoPantalla() {
   }
 
   async function accion(que: "pdf" | "imprimir") {
+    const peso = que === "pdf" ? await elegirPeso([doc!]) : null;
+    if (que === "pdf" && !peso) return;
     setOcupado(que);
     try {
-      await (que === "pdf" ? compartirPdf(doc!) : imprimir(doc!));
+      await (que === "pdf" ? compartirPdf(doc!, peso!) : imprimir(doc!));
     } catch (err) {
       avisar("error", que === "pdf" ? "No se pudo armar el PDF" : "No se pudo imprimir", err instanceof Error ? err.message : String(err));
     } finally {

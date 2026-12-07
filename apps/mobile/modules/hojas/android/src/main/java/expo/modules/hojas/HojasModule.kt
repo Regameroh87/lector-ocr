@@ -9,7 +9,6 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.pdf.LoadParams
-import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
@@ -22,8 +21,12 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import android.media.ExifInterface
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -87,27 +90,14 @@ class HojasModule : Module() {
 
     // PDF con una página por foto, cada página del tamaño de su foto (una factura apaisada sale
     // apaisada, un ticket sale largo): sin márgenes blancos. El lado largo mide lo que un A4 (842 pt).
-    AsyncFunction("armarPdf") { uris: List<String>, destino: String ->
-      val pdf = PdfDocument()
-      try {
-        uris.forEachIndexed { i, uri ->
-          val bmp = cargar(uri, 2200)
-          val k = 842f / max(bmp.width, bmp.height)
-          val ancho = (bmp.width * k).roundToInt().coerceAtLeast(1)
-          val alto = (bmp.height * k).roundToInt().coerceAtLeast(1)
-          val pagina = pdf.startPage(PdfDocument.PageInfo.Builder(ancho, alto, i + 1).create())
-          val pincel = Paint(Paint.FILTER_BITMAP_FLAG)
-          pagina.canvas.drawBitmap(bmp, Matrix().apply { setScale(ancho.toFloat() / bmp.width, alto.toFloat() / bmp.height) }, pincel)
-          pdf.finishPage(pagina)
-          bmp.recycle()
-        }
-        val archivo = File(Uri.parse(destino).path ?: destino)
-        archivo.parentFile?.mkdirs()
-        FileOutputStream(archivo).use { pdf.writeTo(it) }
-        Uri.fromFile(archivo).toString()
-      } finally {
-        pdf.close()
-      }
+    // El JPG de cada hoja va adentro tal cual (pesa lo mismo que la foto); con `maxLado` o `calidad`
+    // se achica antes: es el "comprimir".
+    AsyncFunction("armarPdf") { uris: List<String>, destino: String, maxLado: Int?, calidad: Int? ->
+      val paginas = uris.map { jpgDe(it, maxLado, calidad) }
+      val archivo = File(Uri.parse(destino).path ?: destino)
+      archivo.parentFile?.mkdirs()
+      escribirPdf(paginas, archivo)
+      Uri.fromFile(archivo).toString()
     }
 
     // Varios archivos de una (WhatsApp, mail…): expo-sharing manda de a uno. Usa el FileProvider de
@@ -182,6 +172,29 @@ class HojasModule : Module() {
     }
 
   /** Carga la imagen (ya con la rotación aplicada desde JS) con el lado largo hasta `maxLado`. */
+  /** El JPG de una hoja para el PDF: el archivo tal cual si se puede, o achicado y recomprimido. */
+  private fun jpgDe(uri: String, maxLado: Int?, calidad: Int?): Jpg {
+    val ruta = Uri.parse(uri).path ?: uri
+    if (maxLado == null && calidad == null) {
+      val bytes = File(ruta).readBytes()
+      val sof = leerSof(bytes)
+      val giro = try {
+        ExifInterface(ruta).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+      } catch (_: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+      }
+      // Gris o color y derecho: va tal cual. CMYK o girado por EXIF (el PDF no lo lee): se rehace.
+      val derecho = giro == ExifInterface.ORIENTATION_NORMAL || giro == ExifInterface.ORIENTATION_UNDEFINED
+      if (sof != null && (sof.componentes == 1 || sof.componentes == 3) && derecho) return Jpg(bytes, sof.ancho, sof.alto, sof.componentes)
+    }
+    val bmp = cargar(uri, maxLado ?: 2400)
+    val salida = ByteArrayOutputStream()
+    bmp.compress(Bitmap.CompressFormat.JPEG, calidad ?: 90, salida)
+    val jpg = Jpg(salida.toByteArray(), bmp.width, bmp.height, 3)
+    bmp.recycle()
+    return jpg
+  }
+
   private fun cargar(uri: String, maxLado: Int): Bitmap {
     val ruta = Uri.parse(uri).path ?: uri
     val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -401,3 +414,59 @@ internal fun detectarPapel(bmp: Bitmap): Map<String, Any> {
 }
 
 internal fun luminancia(c: Int): Int = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
+
+internal class Jpg(val bytes: ByteArray, val ancho: Int, val alto: Int, val componentes: Int)
+
+/** Medidas y canales de un JPG, leídos del encabezado (SOF), sin abrir la imagen. null si no es un JPG. */
+internal fun leerSof(b: ByteArray): Jpg? {
+  fun u(i: Int) = b[i].toInt() and 0xFF
+  if (b.size < 4 || u(0) != 0xFF || u(1) != 0xD8) return null
+  var i = 2
+  while (i + 9 < b.size) {
+    if (u(i) != 0xFF) { i++; continue }
+    val m = u(i + 1)
+    if (m == 0xFF || m == 0x01 || m in 0xD0..0xD8) { i++; continue }
+    if (m in 0xC0..0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+      return Jpg(b, (u(i + 7) shl 8) or u(i + 8), (u(i + 5) shl 8) or u(i + 6), u(i + 9))
+    }
+    i += 2 + ((u(i + 2) shl 8) or u(i + 3))
+  }
+  return null
+}
+
+/**
+ * Un PDF chico escrito a mano: una página por JPG, del tamaño del JPG (lado largo 842 pt), con la
+ * imagen adentro sin volver a comprimirla (DCTDecode). PdfDocument de Android la guardaba sin
+ * comprimir y una hoja de 190 KB terminaba en un PDF de 1 MB.
+ */
+internal fun escribirPdf(paginas: List<Jpg>, archivo: File) {
+  BufferedOutputStream(FileOutputStream(archivo)).use { out ->
+    var pos = 0L
+    val lugares = LongArray(2 + 3 * paginas.size)
+    fun w(t: String) { val b = t.toByteArray(Charsets.ISO_8859_1); out.write(b); pos += b.size }
+    fun obj(n: Int) { lugares[n - 1] = pos; w("$n 0 obj\n") }
+    fun num(v: Double) = String.format(Locale.US, "%.2f", v)
+    w("%PDF-1.4\n")
+    out.write(byteArrayOf(0x25, 0xE2.toByte(), 0xE3.toByte(), 0xCF.toByte(), 0xD3.toByte(), 0x0A)); pos += 6
+    obj(1); w("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+    obj(2); w("<< /Type /Pages /Count ${paginas.size} /Kids [${paginas.indices.joinToString(" ") { "${3 + 3 * it} 0 R" }}] >>\nendobj\n")
+    paginas.forEachIndexed { i, p ->
+      val k = 842.0 / max(p.ancho, p.alto)
+      val ancho = num(p.ancho * k)
+      val alto = num(p.alto * k)
+      obj(3 + 3 * i)
+      w("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $ancho $alto] /Resources << /XObject << /Im0 ${5 + 3 * i} 0 R >> >> /Contents ${4 + 3 * i} 0 R >>\nendobj\n")
+      val dibujo = "q $ancho 0 0 $alto 0 0 cm /Im0 Do Q"
+      obj(4 + 3 * i); w("<< /Length ${dibujo.length} >>\nstream\n$dibujo\nendstream\nendobj\n")
+      obj(5 + 3 * i)
+      val color = if (p.componentes == 1) "/DeviceGray" else "/DeviceRGB"
+      w("<< /Type /XObject /Subtype /Image /Width ${p.ancho} /Height ${p.alto} /ColorSpace $color /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.size} >>\nstream\n")
+      out.write(p.bytes); pos += p.bytes.size
+      w("\nendstream\nendobj\n")
+    }
+    val xref = pos
+    w("xref\n0 ${lugares.size + 1}\n0000000000 65535 f \n")
+    lugares.forEach { w(String.format(Locale.US, "%010d 00000 n \n", it)) }
+    w("trailer\n<< /Size ${lugares.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
+  }
+}

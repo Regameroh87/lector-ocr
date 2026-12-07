@@ -1,6 +1,7 @@
 // PDF de las páginas escaneadas, para compartir (WhatsApp, mail, Bluetooth/AirDrop, Archivos…) o imprimir.
 // No necesita los datos leídos: sale de las fotos.
 import { File, Paths } from "expo-file-system";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { uriOriginal, uriPagina, type Documento } from "./almacen";
@@ -32,8 +33,8 @@ export async function imprimirAArchivo(opciones: Print.FilePrintOptions): Promis
 }
 
 /** HTML con una página por foto. Las fotos van en base64: en iOS el WebView de impresión no abre archivos locales. */
-async function armarHtml(hojas: string[]): Promise<string> {
-  const fotos = await Promise.all(hojas.map((nombre) => new File(uriPagina(nombre)).base64()));
+async function armarHtml(fotosUri: string[]): Promise<string> {
+  const fotos = await Promise.all(fotosUri.map((uri) => new File(uri).base64()));
   const paginas = fotos.map((b64) => `<div class="pagina"><img src="data:image/jpeg;base64,${b64}"/></div>`).join("");
   // Medidas en mm (no en px): Android y iOS pasan los px a la hoja con escalas distintas
   // y la foto quedaba corrida y cortada. El margen chico evita que la impresora recorte el borde.
@@ -51,12 +52,73 @@ function nombrePdf(doc: Documento): string {
   return `${titulo(doc).replace(/[\\/:*?"<>|]/g, "-").trim()}.pdf`;
 }
 
+/**
+ * "normal": cada hoja como está guardada (o el PDF original). "liviano": las hojas achicadas y más
+ * comprimidas, para mandar por WhatsApp. Solo se puede elegir donde el PDF lo arma la app (Android).
+ */
+export type Peso = "normal" | "liviano";
+const LIVIANO = { maxLado: 1200, calidad: 55 };
+/** Cuánto pesa más o menos una hoja liviana al lado de la guardada (medido en el teléfono). */
+const PROPORCION_LIVIANA = 0.45;
+export const puedeAlivianar = true;
+
+/**
+ * Las fotos de las hojas para un PDF armado con expo-print (iPhone, APK viejo). Liviano: cada una
+ * achicada a 1200 px de lado largo (nunca agrandada) y recomprimida, igual que en Android.
+ */
+async function fotosPara(hojas: string[], peso: Peso): Promise<string[]> {
+  const uris = hojas.map(uriPagina);
+  if (peso === "normal") return uris;
+  return Promise.all(
+    uris.map(async (uri) => {
+      const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
+      const k = LIVIANO.maxLado / Math.max(width, height);
+      const ctx = ImageManipulator.manipulate(uri);
+      if (k < 1) ctx.resize({ width: Math.round(width * k) });
+      return (await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: LIVIANO.calidad / 100 })).uri;
+    }),
+  );
+}
+
+/** El original si existe y sigue siendo el de las hojas (un PDF importado que no se tocó). */
+function originalDe(doc: Documento): File | null {
+  const original = doc.original ? new File(uriOriginal(doc.original)) : null;
+  return original?.exists ? original : null;
+}
+
+/** Lo que va a pesar compartir estos documentos, en bytes: normal y liviano (aproximado). */
+export function pesos(docs: Documento[]): { normal: number; liviano: number } {
+  let normal = 0;
+  let liviano = 0;
+  for (const d of docs) {
+    const hojas = d.paginas.reduce((t, nombre) => t + (new File(uriPagina(nombre)).size ?? 0), 0);
+    normal += originalDe(d)?.size ?? hojas;
+    liviano += hojas * PROPORCION_LIVIANA;
+  }
+  return { normal, liviano };
+}
+
+/** 183 KB, 1,4 MB. */
+export function textoPeso(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
 /** El PDF original si se importó y no se tocaron las hojas; si no, uno armado con las fotos. */
-export async function armarPdf(doc: Documento, nombre = nombrePdf(doc)): Promise<File> {
+export async function armarPdf(doc: Documento, nombre = nombrePdf(doc), peso: Peso = "normal"): Promise<File> {
   const destino = new File(Paths.cache, nombre);
   if (destino.exists) destino.delete();
-  const original = doc.original ? new File(uriOriginal(doc.original)) : null;
-  if (original?.exists) {
+  if (peso === "liviano" && pdfAjustado) {
+    await armarPdfAjustado(doc.paginas.map(uriPagina), destino.uri, LIVIANO);
+    return destino;
+  }
+  if (peso === "liviano") {
+    const { uri } = await imprimirAArchivo({ html: await armarHtml(await fotosPara(doc.paginas, peso)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    new File(uri).moveSync(destino);
+    return destino;
+  }
+  const original = originalDe(doc);
+  if (original) {
     await original.copy(destino);
     return destino;
   }
@@ -65,13 +127,13 @@ export async function armarPdf(doc: Documento, nombre = nombrePdf(doc)): Promise
     await armarPdfAjustado(doc.paginas.map(uriPagina), destino.uri);
     return destino;
   }
-  const { uri } = await imprimirAArchivo({ html: await armarHtml(doc.paginas), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+  const { uri } = await imprimirAArchivo({ html: await armarHtml(doc.paginas.map(uriPagina)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
   new File(uri).moveSync(destino);
   return destino;
 }
 
-export async function compartirPdf(doc: Documento) {
-  const pdf = await armarPdf(doc);
+export async function compartirPdf(doc: Documento, peso: Peso = "normal") {
+  const pdf = await armarPdf(doc, nombrePdf(doc), peso);
   await Sharing.shareAsync(pdf.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Compartir PDF" });
 }
 
@@ -88,13 +150,13 @@ function nombreUnico(nombre: string, usados: Set<string>): string {
  * Varios documentos de una: un PDF por documento, todos en el mismo envío (WhatsApp, mail…).
  * Un teléfono que no sabe mandar varios archivos juntos (iPhone, APK viejo) recibe uno solo con todas las hojas.
  */
-export async function compartirPdfs(docs: Documento[], avance?: (hechos: number, total: number) => void) {
-  if (docs.length === 1) return compartirPdf(docs[0]);
+export async function compartirPdfs(docs: Documento[], avance?: (hechos: number, total: number) => void, peso: Peso = "normal") {
+  if (docs.length === 1) return compartirPdf(docs[0], peso);
   if (!puedeCompartirVarios) {
     avance?.(0, 1);
     const destino = new File(Paths.cache, `${docs.length} documentos.pdf`);
     if (destino.exists) destino.delete();
-    const { uri } = await imprimirAArchivo({ html: await armarHtml(docs.flatMap((d) => d.paginas)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const { uri } = await imprimirAArchivo({ html: await armarHtml(await fotosPara(docs.flatMap((d) => d.paginas), peso)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
     new File(uri).moveSync(destino);
     return Sharing.shareAsync(destino.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Compartir PDF" });
   }
@@ -102,7 +164,7 @@ export async function compartirPdfs(docs: Documento[], avance?: (hechos: number,
   const archivos: string[] = [];
   for (const [i, d] of docs.entries()) {
     avance?.(i, docs.length);
-    archivos.push((await armarPdf(d, nombreUnico(nombrePdf(d), usados))).uri);
+    archivos.push((await armarPdf(d, nombreUnico(nombrePdf(d), usados), peso)).uri);
   }
   await compartirVarios(archivos, "application/pdf", `Compartir ${docs.length} PDF`);
 }
@@ -112,7 +174,7 @@ export async function imprimir(doc: Documento) {
   try {
     const original = doc.original ? new File(uriOriginal(doc.original)) : null;
     if (original?.exists) await Print.printAsync({ uri: original.uri });
-    else await Print.printAsync({ html: await armarHtml(doc.paginas), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    else await Print.printAsync({ html: await armarHtml(doc.paginas.map(uriPagina)), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
   } catch (err) {
     // iOS rechaza la promesa cuando se cierra el diálogo sin imprimir.
     if (err instanceof Error && /did not complete|cancel/i.test(err.message)) return;
