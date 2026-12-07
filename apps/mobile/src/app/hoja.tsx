@@ -33,7 +33,10 @@ export default function HojaPantalla() {
   const [esquinas, setEsquinas] = useState<Esquinas>(enRevision?.esquinas ?? ESQUINAS_TODA);
   // Una hoja guardada ya tiene su filtro: por defecto no se le aplica otro.
   const [filtro, setFiltro] = useState<Filtro>(enRevision ? filtroDe(enRevision) : "original");
-  const [girada, setGirada] = useState(false);
+  // La foto como llegó y cuánto se giró: cada giro sale de esta, así se comprime una sola vez
+  // por más vueltas que le den (girar la ya girada iba perdiendo calidad en cada toque).
+  const [original] = useState(base);
+  const [giro, setGiro] = useState(0);
   const [ocupado, setOcupado] = useState(false);
   // Cómo queda la foto con cada filtro, para verlo antes de tocar Listo (clave: filtro y foto).
   const [vistas, setVistas] = useState<Record<string, string>>({});
@@ -58,9 +61,10 @@ export default function HojaPantalla() {
   async function rotar() {
     setOcupado(true);
     try {
-      setBase(await girar(base!));
+      const nuevo = (giro + 90) % 360;
+      setBase(nuevo === 0 ? original : await girar(original!, nuevo));
       setEsquinas(girarEsquinas(esquinas));
-      setGirada(true);
+      setGiro(nuevo);
     } catch (err) {
       avisar("error", "No se pudo girar la hoja", err instanceof Error ? err.message : String(err));
     } finally {
@@ -103,7 +107,7 @@ export default function HojaPantalla() {
       return router.back();
     }
     if (!doc || !nombrePagina) return router.back();
-    if (toda && filtro === "original" && !girada) return router.back();
+    if (toda && filtro === "original" && giro === 0) return router.back();
     setOcupado(true);
     try {
       const resultado = await procesarHoja(base!, toda ? null : esquinas, filtro);

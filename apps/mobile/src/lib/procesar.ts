@@ -267,10 +267,10 @@ export function leerYEsperar(ids: string[], getToken: ObtenerToken, onProgreso?:
   });
 }
 
-/** Gira la imagen 90° a la derecha. Devuelve un JPG nuevo. */
-export async function girar(uri: string): Promise<string> {
+/** Gira la imagen a la derecha (90, 180 o 270 grados). Devuelve un JPG nuevo. */
+export async function girar(uri: string, grados = 90): Promise<string> {
   const ctx = ImageManipulator.manipulate(uri);
-  ctx.rotate(90);
+  ctx.rotate(grados);
   const img = await ctx.renderAsync();
   const r = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
   return r.uri;
