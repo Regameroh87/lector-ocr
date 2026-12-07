@@ -247,7 +247,7 @@ Renglón de 64 dp con el texto apoyado abajo (8 dp de aire), raya celeste debajo
 En modo exportar, la hora se reemplaza por un círculo de 22 dp: vacío con contorno lápiz de 1,5 dp, o lleno de azul tapa con un tilde blanco dibujado con bordes (no es un glifo).
 
 ### Barra de tapa
-Fondo azul tapa, "Papelito" en condensada blanca a la izquierda, "Salir" en celeste a la derecha, y debajo el buscador y los chips cuando hay documentos. En las demás pantallas, el encabezado (`encabezadoTapa`) es la misma tapa con el título en condensada blanca de 20 dp. La barra de estado va en claro.
+Fondo azul tapa, la marca (el barquito quieto, `MarcaBarquito` de 28 dp, 10 dp de aire) y "Papelito" en condensada blanca a la izquierda, "Salir" en celeste a la derecha, y debajo el buscador y los chips cuando hay documentos. En las demás pantallas, el encabezado (`encabezadoTapa`) es la misma tapa con el título en condensada blanca de 20 dp. La barra de estado va en claro.
 
 ## Do's and Don'ts
 

@@ -22,7 +22,7 @@ import { moverACarpeta, nuevaCarpeta, opcionesCarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
 import { BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
-import { BOLLO_MS, Bollo, Esquina, volarAvion, type PiezaBollo } from "@/ui/origami";
+import { BOLLO_MS, Bollo, Esquina, MarcaBarquito, volarAvion, type PiezaBollo } from "@/ui/origami";
 import { useEntrada } from "@/ui/usar-entrada";
 
 /** Qué se muestra: todo, un tipo o una carpeta del usuario. */
@@ -389,7 +389,8 @@ export default function Inicio() {
             </Pressable>
           </View>
         ) : (
-        <View style={{ height: 56, flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 8 }}>
+        <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 20, paddingRight: 8 }}>
+          <MarcaBarquito />
           <Text style={{ flex: 1, color: L.sobreTapa, fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header">
             Papelito
           </Text>

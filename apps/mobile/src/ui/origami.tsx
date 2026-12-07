@@ -20,7 +20,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, Line, Path, Pattern, Polygon, Rect } from "react-native-svg";
+import Svg, { ClipPath, Defs, G as Grupo, Line, Path, Pattern, Polygon, Rect } from "react-native-svg";
 import { libreta as L } from "./estilos";
 
 const APath = Animated.createAnimatedComponent(Path);
@@ -173,6 +173,33 @@ export function Barquito({ tam = 160 }: { tam?: number }) {
         <APath animatedProps={casco} stroke="#b9c6dc" fill="none" />
       </Svg>
     </Animated.View>
+  );
+}
+
+// ---- Marca ----
+
+/**
+ * El logo de la tapa, al lado de "Papelito": el barquito de los "cargando", quieto.
+ * Casco rayado como la hoja, un pedacito de margen rojo y la vela del lado de adentro del papel.
+ */
+export function MarcaBarquito({ tam = 28 }: { tam?: number }) {
+  const casco = useIdSvg("casco");
+  return (
+    <Svg width={tam} height={tam} viewBox="0 0 32 32" accessible={false}>
+      <Defs>
+        <ClipPath id={casco}>
+          <Path d="M2.5 17.5h27l-5.5 9H8z" />
+        </ClipPath>
+      </Defs>
+      <Path d="M2.5 17.5h27l-5.5 9H8z" fill={L.hoja} />
+      <Grupo clipPath={`url(#${casco})`}>
+        <Path d="M0 21h32M0 24.5h32" stroke={L.renglon} strokeWidth={1.1} />
+        <Path d="M7 17v10" stroke={L.margen} strokeWidth={1.4} />
+      </Grupo>
+      <Path d="M9.5 17.5 16 4.5l6.5 13z" fill={L.sobreTapaSuave} />
+      <Path d="M16 4.5v13" stroke={L.renglon} strokeWidth={0.9} />
+      <Path d="M5 29.5h22" stroke="rgba(255,255,255,0.45)" strokeWidth={1.4} strokeLinecap="round" />
+    </Svg>
   );
 }
 
