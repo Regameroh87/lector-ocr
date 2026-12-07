@@ -157,6 +157,9 @@ export function HojaZoom({ uri, numero, activa, onAcercada }: { uri: string; num
               source={{ uri }}
               style={{ flex: 1 }}
               contentFit="contain"
+              // Por defecto expo-image decodifica la foto al tamaño de la vista; al acercar se estiraría ese
+              // bitmap chico. Así se decodifica entera y el zoom usa todos los píxeles de la hoja.
+              allowDownscaling={false}
               // Sin fundido: la hoja tiene que estar ahí apenas se abre o se pasa.
               transition={0}
               onLoad={(e) => {

@@ -1,18 +1,16 @@
-// Una hoja grande: acomodar las esquinas, girarla, cambiarle el filtro o sacarla.
-// Sirve para una foto en revisión (`?revision=<id>`) y para una hoja de un documento guardado
-// (`?doc=<id>&pagina=<n>`); en ese caso se trabaja sobre la hoja ya guardada.
+// Una hoja de un documento (`?doc=<id>&pagina=<n>`) grande: acomodar las esquinas, girarla, cambiarle
+// el filtro o sacarla. Si la hoja salió de una foto, se trabaja sobre la foto entera (se recorta de nuevo
+// sin perder nada); si no (un PDF, el escáner del iPhone), sobre la hoja como está guardada.
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { detectarBordes, ESQUINAS_TODA, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
-import { cambiarPaginas, obtenerDocumentos, uriPagina } from "@/lib/almacen";
-import { editarHoja, filtroDe, obtenerRevision } from "@/lib/entrada";
+import { cambiarPaginas, fuenteDe, obtenerDocumentos, uriFoto, uriPagina } from "@/lib/almacen";
 import { girar, guardarHojas } from "@/lib/procesar";
 import { avisar } from "@/ui/avisos";
 import { confirmar } from "@/ui/dialogos";
 import { EditorEsquinas } from "@/ui/EditorEsquinas";
 import { SelectorFiltro } from "@/ui/SelectorFiltro";
-import { sacarDeRevision } from "@/ui/usar-entrada";
 import { libreta as L } from "@/ui/estilos";
 import { BotonEncabezado, BotonTapa, Pie } from "@/ui/libreta";
 
@@ -23,17 +21,18 @@ function girarEsquinas(q: Esquinas): Esquinas {
 }
 
 export default function HojaPantalla() {
-  const params = useLocalSearchParams<{ revision?: string; doc?: string; pagina?: string }>();
+  const params = useLocalSearchParams<{ doc?: string; pagina?: string }>();
 
-  const enRevision = params.revision ? obtenerRevision()?.hojas.find((h) => h.id === params.revision) : undefined;
   const doc = params.doc ? obtenerDocumentos().find((d) => d.id === params.doc) : undefined;
   const indice = Number(params.pagina ?? 0);
   const nombrePagina = doc?.paginas[indice];
+  // La foto de la que salió la hoja, con sus puntas y su filtro (si salió de una foto).
+  const [fuente] = useState(() => (nombrePagina ? fuenteDe(nombrePagina) : undefined));
 
-  const [base, setBase] = useState<string | null>(enRevision?.base ?? (nombrePagina ? uriPagina(nombrePagina) : null));
-  const [esquinas, setEsquinas] = useState<Esquinas>(enRevision?.esquinas ?? ESQUINAS_TODA);
-  // Una hoja guardada ya tiene su filtro: por defecto no se le aplica otro.
-  const [filtro, setFiltro] = useState<Filtro>(enRevision ? filtroDe(enRevision) : "original");
+  const [base, setBase] = useState<string | null>(fuente ? uriFoto(fuente.foto) : nombrePagina ? uriPagina(nombrePagina) : null);
+  const [esquinas, setEsquinas] = useState<Esquinas>(fuente?.esquinas ?? ESQUINAS_TODA);
+  // Una hoja guardada sin su foto ya tiene el filtro puesto: por defecto no se le aplica otro.
+  const [filtro, setFiltro] = useState<Filtro>(fuente?.filtro ?? "original");
   // La foto como llegó y cuánto se giró: cada giro sale de esta, así se comprime una sola vez
   // por más vueltas que le den (girar la ya girada iba perdiendo calidad en cada toque).
   const [original] = useState(base);
@@ -89,11 +88,6 @@ export default function HojaPantalla() {
   }
 
   async function sacar() {
-    if (enRevision) {
-      // Si es la última pregunta antes; al quedar vacía, Revisar también se cierra.
-      if (await sacarDeRevision(new Set([enRevision.id]))) router.back();
-      return;
-    }
     if (!doc || !nombrePagina) return;
     if (doc.paginas.length === 1) return avisar("aviso", "Es la única hoja", "Para sacarla, borrá el documento.");
     if (!(await confirmar({ titulo: "Sacar esta hoja", texto: "Se borra del documento.", boton: "Sacar", peligro: true }))) return;
@@ -103,17 +97,18 @@ export default function HojaPantalla() {
 
   async function listo() {
     const toda = esquinas.every((v, i) => v === ESQUINAS_TODA[i]);
-    if (enRevision) {
-      // La revisión rehace la hoja sola; se puede volver ya.
-      void editarHoja(enRevision.id, { base: base!, esquinas: toda ? null : esquinas, filtro, confianza: 1 });
-      return router.back();
-    }
+    const puntas = toda ? null : esquinas;
     if (!doc || !nombrePagina) return router.back();
-    if (toda && filtro === "original" && giro === 0) return router.back();
+    // Sin cambios no se rehace nada. Una hoja marcada por los bordes sí: con Listo queda como mirada.
+    const igual = fuente
+      ? giro === 0 && filtro === fuente.filtro && JSON.stringify(puntas) === JSON.stringify(fuente.esquinas) && fuente.confianza >= 0.6
+      : toda && filtro === "original" && giro === 0;
+    if (igual) return router.back();
     setOcupado(true);
     try {
-      const resultado = await procesarHoja(base!, toda ? null : esquinas, filtro);
-      const [nueva] = await guardarHojas([resultado]);
+      const resultado = await procesarHoja(base!, puntas, filtro);
+      // La foto (girada si se giró) queda como fuente de la hoja nueva: se puede volver a acomodar.
+      const [nueva] = await guardarHojas([resultado], [{ resultado, base: base!, esquinas: puntas, filtro, confianza: 1 }]);
       cambiarPaginas(doc.id, doc.paginas.map((p, i) => (i === indice ? nueva : p)));
       router.back();
     } catch (err) {
@@ -149,7 +144,7 @@ export default function HojaPantalla() {
           <BotonTapa texto="Hoja entera" icono="entera" etiqueta="Usar la hoja entera, sin recortar" onPress={() => setEsquinas(ESQUINAS_TODA)} deshabilitado={ocupado} />
         </View>
         <SelectorFiltro valor={filtro} onCambio={setFiltro} />
-        {!enRevision && filtro !== "original" && (
+        {!fuente && filtro !== "original" && (
           <Text style={{ color: L.sobreTapaSuave, fontSize: 13, textAlign: "center" }}>El filtro se aplica sobre la hoja como está guardada.</Text>
         )}
         <BotonTapa texto="Listo" icono="listo" principal cargando={ocupado} onPress={listo} />

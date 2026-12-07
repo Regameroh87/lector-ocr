@@ -117,7 +117,7 @@ Cada comprobante es un renglón de la libreta donde el comercio anota lo que ent
 
 La densidad es la de un cuaderno: un renglón por comprobante, alto fijo, sin tarjetas ni sombras. El estado se lee por forma y por color, como lo marcaría alguien a mano: subrayado lo que falta leer, doble raya ámbar lo que hay que revisar, verde lo que está listo. La letra manuscrita aparece una sola vez por día y nunca para datos que se copian.
 
-Alcance: todas las pantallas llevan este mundo (inicio, documento, revisar hojas, acomodar hoja, controlar mercadería, los diálogos, los avisos y "Actualizando Papelito…"). La paleta zinc anterior (`c` / `e`) se sacó de `estilos.ts`. Las piezas comunes están en `src/ui/libreta.tsx`: `Rotulo`, `Renglon`, `Dato`, `AccionHoja`, `Pie`, `BotonTapa`, `ChipTapa`, `EstadoTapa`, `Marca`, `Icono`, `BotonEncabezado`, `encabezadoTapa` y `colorControl`. Una pantalla nueva se arma con esas piezas, no con estilos sueltos.
+Alcance: todas las pantallas llevan este mundo (inicio, documento, acomodar hoja, controlar mercadería, los diálogos, los avisos y "Actualizando Papelito…"). La paleta zinc anterior (`c` / `e`) se sacó de `estilos.ts`. Las piezas comunes están en `src/ui/libreta.tsx`: `Rotulo`, `Renglon`, `Dato`, `AccionHoja`, `Pie`, `BotonTapa`, `ChipTapa`, `EstadoTapa`, `Marca`, `Icono`, `BotonEncabezado`, `encabezadoTapa` y `colorControl`. Una pantalla nueva se arma con esas piezas, no con estilos sueltos.
 
 Decisiones del dueño que cambiaron el inicio original: no se muestra "llevamos $" (lo gastado queda para más adelante) y la etiqueta blanca "COMPROBANTES / Armar Excel" se cambió por el buscador y los chips de filtro (Todos · Facturas · Remitos · carpetas); el Excel se arma desde el modo "Elegir".
 

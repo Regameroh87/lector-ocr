@@ -6,9 +6,9 @@ import { parseQrFiscal } from "@lector/core/qr";
 import { agrupar, combinarSenales, necesitaModelo, senalesDeTexto, type SenalesPagina } from "@lector/core/segmentar";
 import { extraer, segmentar, type ObtenerToken } from "./api";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
-import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, separarDocumento, suscribir, uriPagina, type Documento } from "./almacen";
+import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, ponerFuente, separarDocumento, suscribir, uriPagina, type Documento } from "./almacen";
 import { claseDeTexto, type Clase } from "@lector/core/clasificar";
-import { leerTexto } from "../../modules/hojas";
+import { detectarBordes, leerTexto, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "./tipos-documento";
 import type { TipoElegido } from "./tipos";
 
@@ -66,11 +66,57 @@ async function separarConModelo(paginas: string[], qrs: (string | null)[], getTo
   return agrupar(senales).grupos;
 }
 
-/** Hojas nuevas para sumar a un documento que ya existe: achicadas y guardadas. Devuelve los nombres. */
-export async function guardarHojas(imagenes: string[]): Promise<string[]> {
+/** Una foto lista para guardar: la hoja recortada y filtrada, y de qué foto y con qué puntas salió. */
+export interface FotoPreparada {
+  /** La hoja enderezada y con filtro: lo que se guarda como página. */
+  resultado: string;
+  /** La foto como llegó (rotación aplicada, lado largo hasta 2400 px). Las esquinas se refieren a esta. */
+  base: string;
+  esquinas: Esquinas | null;
+  filtro: Filtro;
+  confianza: number;
+}
+
+/**
+ * Prepara fotos de la cámara o de la galería, de a una: endereza la foto, busca los bordes del papel
+ * y le pone el filtro de fotocopia. Si una falla, queda la foto tal cual y marcada para mirarla.
+ */
+export async function prepararFotos(fotos: string[], onProgreso?: (hecha: number, total: number) => void): Promise<FotoPreparada[]> {
+  const listas: FotoPreparada[] = [];
+  for (let i = 0; i < fotos.length; i++) {
+    onProgreso?.(i + 1, fotos.length);
+    let base = fotos[i];
+    try {
+      base = await achicar(fotos[i], 2400, 0.92); // aplica la rotación de la foto (EXIF)
+      const { puntos, confianza } = await detectarBordes(base);
+      const resultado = await procesarHoja(base, puntos, "fotocopia");
+      listas.push({ resultado, base, esquinas: puntos, filtro: "fotocopia", confianza });
+    } catch (e) {
+      console.warn("[preparar]", e);
+      listas.push({ resultado: base, base, esquinas: null, filtro: "original", confianza: 0 });
+    }
+  }
+  return listas;
+}
+
+/** Anota la foto de cada página guardada (si la hoja salió de una foto). Si falla, la hoja queda igual. */
+async function anotarFuentes(nombres: string[], fuentes?: (FotoPreparada | null)[]) {
+  for (let i = 0; i < nombres.length; i++) {
+    const f = fuentes?.[i];
+    if (!f) continue;
+    await ponerFuente(nombres[i], f.base, { esquinas: f.esquinas, filtro: f.filtro, confianza: f.confianza }).catch((e) => console.warn("[fuente]", e));
+  }
+}
+
+/**
+ * Hojas nuevas para sumar a un documento que ya existe: achicadas y guardadas. Devuelve los nombres.
+ * `fuentes`: de qué foto salió cada una (en el mismo orden), para poder volver a acomodarla.
+ */
+export async function guardarHojas(imagenes: string[], fuentes?: (FotoPreparada | null)[]): Promise<string[]> {
   const lote = nuevoId();
   const nombres: string[] = [];
   for (let i = 0; i < imagenes.length; i++) nombres.push(await guardarPagina(await achicar(imagenes[i], 1600, 0.7), `${lote}-${i + 1}.jpg`));
+  await anotarFuentes(nombres, fuentes);
   return nombres;
 }
 
@@ -110,6 +156,8 @@ export async function importarHojas(
   carpeta?: string | null,
   /** El tipo ya elegido (escaneado desde el chip Facturas o Remitos). Sin esto: por las palabras de la hoja o el QR fiscal. */
   tipoElegido?: TipoElegido,
+  /** De qué foto salió cada hoja (mismo orden que `escaneadas`), si salieron de fotos. */
+  fuentes?: FotoPreparada[],
 ): Promise<{ docs: Documento[]; sospechas: (Duda & { id: string })[] }> {
   const lote = nuevoId();
   onProgreso?.("Preparando páginas…");
@@ -118,6 +166,7 @@ export async function importarHojas(
     const chica = await achicar(escaneadas[i], 1600, 0.7);
     nombres.push(await guardarPagina(chica, `${lote}-${i + 1}.jpg`));
   }
+  await anotarFuentes(nombres, fuentes);
   const paginas = nombres.map(uriPagina);
   onProgreso?.("Buscando códigos QR…");
   const qrs = await Promise.all(paginas.map(leerQr));

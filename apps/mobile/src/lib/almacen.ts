@@ -1,7 +1,8 @@
 // Documentos escaneados, guardados en el teléfono: un JSON con la lista, las páginas como JPG,
-// los PDF originales de lo importado y las carpetas que crea el usuario.
+// los PDF originales de lo importado, la foto de la que salió cada hoja y las carpetas que crea el usuario.
 import { useSyncExternalStore } from "react";
 import { Directory, File, Paths } from "expo-file-system";
+import type { Esquinas, Filtro } from "../../modules/hojas";
 import type { ControlRecepcion } from "./control";
 import { TIPO_DOCUMENTO } from "./tipos-documento";
 import type { RespuestaExtraccion, TipoElegido } from "./tipos";
@@ -117,6 +118,7 @@ function borrarArchivo(uri: string) {
 export function borrarDocumento(id: string) {
   const doc = documentos.find((d) => d.id === id);
   doc?.paginas.forEach((nombre) => borrarArchivo(uriPagina(nombre)));
+  if (doc) borrarFuentes(doc.paginas);
   if (doc?.original) borrarArchivo(uriOriginal(doc.original));
   documentos = documentos.filter((d) => d.id !== id);
   guardar();
@@ -142,7 +144,9 @@ export function uriOriginal(nombre: string): string {
 export function cambiarPaginas(id: string, paginas: string[]) {
   const doc = documentos.find((d) => d.id === id);
   if (!doc) return;
-  doc.paginas.filter((p) => !paginas.includes(p)).forEach((p) => borrarArchivo(uriPagina(p)));
+  const sacadas = doc.paginas.filter((p) => !paginas.includes(p));
+  sacadas.forEach((p) => borrarArchivo(uriPagina(p)));
+  borrarFuentes(sacadas);
   if (doc.original) borrarArchivo(uriOriginal(doc.original));
   actualizarDocumento(id, { paginas, original: undefined });
 }
@@ -200,6 +204,86 @@ export function unirDocumentos(ids: string[], nombre?: string): Documento | null
   documentos = [nuevo, ...documentos.filter((d) => !ids.includes(d.id))];
   guardar();
   return nuevo;
+}
+
+// ---- La foto de cada hoja ----
+// Una hoja hecha con una foto (cámara, galería) guarda también la foto como llegó y cómo se recortó:
+// así "Acomodar" vuelve a recortar desde la foto entera y no se pierde lo que el recorte dejó afuera.
+// Va por nombre de página, no por documento: al separar o unir, las hojas (y su foto) se reusan.
+
+/** De dónde salió una hoja: la foto (en `fotos/`), sus puntas, el filtro y qué tan seguro estuvo el recorte. */
+export interface Fuente {
+  foto: string;
+  esquinas: Esquinas | null;
+  filtro: Filtro;
+  /** Por debajo de `DUDOSA` (0,6) los bordes no se encontraron bien: la hoja se marca para mirarla. */
+  confianza: number;
+}
+
+/** Hojas con confianza menor a esto se marcan para revisar los bordes. */
+export const DUDOSA = 0.6;
+
+const fotos = new Directory(Paths.document, "fotos");
+const indiceFuentes = new File(Paths.document, "fuentes.json");
+let fuentes: Record<string, Fuente> = cargarFuentes();
+
+function cargarFuentes(): Record<string, Fuente> {
+  try {
+    return indiceFuentes.exists ? (JSON.parse(indiceFuentes.textSync()) as Record<string, Fuente>) : {};
+  } catch (e) {
+    console.warn("[almacen] no se pudo leer fuentes.json", e);
+    return {};
+  }
+}
+
+function guardarFuentes() {
+  try {
+    if (!indiceFuentes.exists) indiceFuentes.create();
+    indiceFuentes.writeSync(JSON.stringify(fuentes));
+  } catch (e) {
+    console.warn("[almacen] no se pudieron guardar las fotos de las hojas", e);
+  }
+  oyentes.forEach((f) => f());
+}
+
+export function uriFoto(nombre: string): string {
+  return new File(fotos, nombreDe(nombre)).uri;
+}
+
+/** Anota de qué foto salió la página: copia la foto (temporal) a `fotos/` con el nombre de la página. */
+export async function ponerFuente(pagina: string, foto: string, datos: Omit<Fuente, "foto">) {
+  if (!fotos.exists) fotos.create({ intermediates: true, idempotent: true });
+  const nombre = `${pagina.replace(/\.[^.]+$/, "")}-foto.jpg`;
+  const destino = new File(fotos, nombre);
+  if (destino.exists) destino.delete();
+  await new File(foto).copy(destino);
+  fuentes = { ...fuentes, [pagina]: { ...datos, foto: nombre } };
+  guardarFuentes();
+}
+
+function borrarFuentes(paginas: string[]) {
+  const con = paginas.filter((p) => fuentes[p]);
+  if (!con.length) return;
+  const resto = { ...fuentes };
+  con.forEach((p) => {
+    borrarArchivo(uriFoto(resto[p].foto));
+    delete resto[p];
+  });
+  fuentes = resto;
+  guardarFuentes();
+}
+
+export function fuenteDe(pagina: string): Fuente | undefined {
+  return fuentes[pagina];
+}
+
+export function useFuentes(): Record<string, Fuente> {
+  return useSyncExternalStore(suscribir, () => fuentes);
+}
+
+/** Las hojas del documento cuyos bordes hay que mirar (índices). */
+export function hojasDudosas(paginas: string[], f: Record<string, Fuente>): number[] {
+  return paginas.flatMap((p, i) => (f[p] && f[p].confianza < DUDOSA ? [i] : []));
 }
 
 // ---- Carpetas ----

@@ -6,29 +6,24 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Platform } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
-import { actualizarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
+import { actualizarDocumento, borrarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
 import {
   elegirArchivos,
   elegirFotos,
   esImagen,
   esPdf,
-  lugarEnRevision,
   MAX_HOJAS,
   nombreDeArchivo,
-  obtenerRevision,
   paginasDePdf,
-  revisarFotos,
-  sacarHojas,
   sinExtension,
-  sumarARevision,
   type Archivo,
   type Destino,
 } from "@/lib/entrada";
 import { aPdf, claseDe } from "@/lib/convertir";
-import { guardarHojas, importarHojas, type Duda, type Grupo, type ModoSeparacion } from "@/lib/procesar";
+import { guardarHojas, importarHojas, prepararFotos, type Duda, type FotoPreparada, type Grupo, type ModoSeparacion } from "@/lib/procesar";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
 import { avisar } from "./avisos";
-import { confirmar, elegir, pedirTexto, type Opcion } from "./dialogos";
+import { elegir, pedirTexto, type Opcion } from "./dialogos";
 import { errorDeClave } from "../../modules/hojas";
 
 /** Con varias hojas, una sola pregunta: cómo se reparten. "Separar sola" lee las hojas en el teléfono (y con cuenta, las dudosas en el servidor). Si se cierra, van juntas. */
@@ -66,20 +61,6 @@ export async function preguntarDuda({ elegida, clase }: Duda, cuantos: number, s
   );
 }
 
-/**
- * Saca hojas de la revisión. Si son todas, no queda nada para guardar: se pregunta y, con Descartar,
- * la revisión se cierra (Revisar vuelve sola al quedar vacía). Devuelve si se sacaron.
- */
-export async function sacarDeRevision(ids: Set<string>): Promise<boolean> {
-  const hojas = obtenerRevision()?.hojas ?? [];
-  if (hojas.length && hojas.every((h) => ids.has(h.id))) {
-    const si = await confirmar({ titulo: "¿Descartar las fotos?", texto: "Sacaste todas: no queda nada para guardar.", boton: "Descartar", peligro: true });
-    if (!si) return false;
-  }
-  sacarHojas(ids);
-  return true;
-}
-
 function avisarLasQueNoEntraron(afuera: number) {
   if (afuera > 0) avisar("aviso", afuera === 1 ? "Una foto quedó afuera" : `${afuera} fotos quedaron afuera`, `Entran hasta ${MAX_HOJAS} hojas por vez.`);
 }
@@ -89,37 +70,47 @@ export function useEntrada() {
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   /**
-   * Guarda hojas ya listas (escaneadas o revisadas) en su destino.
-   * `antes`: se llama justo antes de abrir el documento nuevo (la revisión lo usa para cerrarse).
-   * `desdeRevision`: el documento nuevo reemplaza a la pantalla Revisar en lugar de quedar encima
-   * (volver atrás y abrir otra pantalla a la vez dejaba Revisar vacía debajo).
+   * Guarda hojas ya listas (escaneadas, preparadas o páginas de un PDF) en su destino y abre el documento.
+   * `reparto`: cómo separarlas (sin esto, con varias hojas se pregunta). `fuentes`: de qué foto salió
+   * cada hoja, para poder acomodarla después. `desdeCamara`: el documento nuevo reemplaza a la cámara
+   * (y al sumar hojas, se vuelve al documento). Después, un aviso con "Deshacer". Devuelve si se guardó.
    */
-  async function guardar(hojas: string[], destino: Destino, reparto?: ModoSeparacion | Grupo[], antes?: () => void, desdeRevision = false) {
-    if (!hojas.length) return;
+  async function guardar(hojas: string[], destino: Destino, opciones: { reparto?: ModoSeparacion | Grupo[]; fuentes?: FotoPreparada[]; desdeCamara?: boolean } = {}): Promise<boolean> {
+    const { reparto, fuentes, desdeCamara } = opciones;
+    if (!hojas.length) return false;
     try {
       if (destino.tipo === "agregar") {
         setOcupado("Agregando hojas…");
         const doc = obtenerDocumentos().find((d) => d.id === destino.documento);
-        if (!doc) return;
-        const nuevas = await guardarHojas(hojas);
+        if (!doc) return false;
+        const nuevas = await guardarHojas(hojas, fuentes);
         cambiarPaginas(doc.id, [...doc.paginas, ...nuevas]);
-        antes?.();
+        if (desdeCamara) router.back();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        return;
+        avisar("ok", nuevas.length === 1 ? "Se agregó la hoja" : `Se agregaron ${nuevas.length} hojas`, undefined, {
+          texto: "Deshacer",
+          onPress: () => {
+            const ahora = obtenerDocumentos().find((d) => d.id === doc.id);
+            if (ahora) cambiarPaginas(ahora.id, ahora.paginas.filter((p) => !nuevas.includes(p)));
+          },
+        });
+        return true;
       }
       const modo = reparto ?? (hojas.length > 1 ? await preguntarModo(hojas.length, !!isSignedIn) : "uno");
       setOcupado("Guardando…");
       const tipo = destino.clase === "factura" ? TIPO_FACTURA : destino.clase === "remito" ? TIPO_REMITO : undefined;
-      const { docs: nuevos, sospechas } = await importarHojas(hojas, modo, () => getToken(), setOcupado, destino.carpeta, tipo);
+      const { docs: nuevos, sospechas } = await importarHojas(hojas, modo, () => getToken(), setOcupado, destino.carpeta, tipo, fuentes);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      antes?.();
+      // Si se arrepiente enseguida: se borra lo que se acaba de guardar (el documento abierto se cierra solo).
+      const deshacer = { texto: "Deshacer", onPress: () => nuevos.forEach((d) => borrarDocumento(d.id)) };
       if (nuevos.length === 1) {
         const ir = { pathname: "/documento/[id]" as const, params: { id: nuevos[0].id } };
-        if (desdeRevision) router.replace(ir);
+        if (desdeCamara) router.replace(ir);
         else router.push(ir);
+        avisar("ok", "Guardado", undefined, deshacer);
       } else {
-        if (desdeRevision) router.back();
-        avisar("ok", `${nuevos.length} documentos`, "Quedaron en la lista.");
+        if (desdeCamara) router.back();
+        avisar("ok", `${nuevos.length} documentos`, "Quedaron en la lista.", deshacer);
       }
       // Guardado con el chip Facturas o Remitos, pero la hoja dice otra cosa o nada: una pregunta por caso.
       for (const clase of ["remito", "factura", null] as const) {
@@ -130,16 +121,35 @@ export function useEntrada() {
         const otro = clase === "remito" ? TIPO_REMITO : clase === "factura" ? TIPO_FACTURA : TIPO_DOCUMENTO;
         grupo.forEach((x) => actualizarDocumento(x.id, r === "otra" ? { tipo: otro, tipoConfirmado: true } : { tipoConfirmado: true }));
       }
+      return true;
     } catch (err) {
       avisar("error", "No se pudieron guardar las hojas", err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setOcupado(null);
     }
   }
 
   /**
+   * Fotos de la cámara de Papelito o de la galería: con varias, primero se pregunta cómo repartirlas;
+   * después se preparan solas (bordes, enderezar, fotocopia) y se guardan con su foto entera.
+   */
+  async function guardarFotos(fotos: string[], destino: Destino, desdeCamara = false): Promise<boolean> {
+    const entran = fotos.slice(0, MAX_HOJAS);
+    avisarLasQueNoEntraron(fotos.length - entran.length);
+    if (!entran.length) return false;
+    const reparto: ModoSeparacion = destino.tipo === "nuevo" && entran.length > 1 ? await preguntarModo(entran.length, !!isSignedIn) : "uno";
+    const listas = await prepararFotos(entran, (hecha, total) => setOcupado(total > 1 ? `Preparando hoja ${hecha} de ${total}…` : "Preparando la hoja…"));
+    return guardar(
+      listas.map((l) => l.resultado),
+      destino,
+      { reparto, fuentes: listas, desdeCamara },
+    );
+  }
+
+  /**
    * Android: la cámara de Papelito (dispara solo cuando se toca el botón y las puntas siguen al papel);
-   * las fotos siguen en Revisar. iPhone: el escáner de Apple, que ya marca el papel.
+   * al tocar Listo, las fotos se preparan y se guardan. iPhone: el escáner de Apple, que ya marca el papel.
    */
   async function escanear(destino: Destino) {
     if (Platform.OS === "android") {
@@ -159,7 +169,7 @@ export function useEntrada() {
     try {
       const fotos = await elegirFotos();
       setOcupado(null);
-      if (fotos.length) revisarFotos(fotos, destino);
+      if (fotos.length) await guardarFotos(fotos, destino);
     } catch (err) {
       setOcupado(null);
       avisar("error", "No se pudo abrir la galería", err instanceof Error ? err.message : String(err));
@@ -266,7 +276,7 @@ export function useEntrada() {
         );
       if (rotos.length) avisar("error", rotos.length === 1 ? "No se pudo abrir el PDF" : `No se pudieron abrir ${rotos.length} PDF`, `${rotos.join(", ")}. Puede estar dañado.`);
       if (!pdfs.length) {
-        if (imagenes.length) revisarFotos(imagenes, destino);
+        if (imagenes.length) await guardarFotos(imagenes, destino);
         return;
       }
       let hojas = paginas.flat();
@@ -286,8 +296,8 @@ export function useEntrada() {
       const modoPdf = destino.tipo === "nuevo" && pdfs.length === 1 && hojas.length > 1 ? await preguntarModo(hojas.length, !!isSignedIn) : "uno";
       if (modoPdf !== "uno") {
         const base = nombreDeArchivo(pdfs[0].nombre);
-        await guardar(hojas, destino, modoPdf === "cada" ? hojas.map((_, i) => ({ hojas: [i], nombre: base ? `${base} (${i + 1})` : undefined })) : "auto");
-        if (imagenes.length) revisarFotos(imagenes, destino);
+        await guardar(hojas, destino, { reparto: modoPdf === "cada" ? hojas.map((_, i) => ({ hojas: [i], nombre: base ? `${base} (${i + 1})` : undefined })) : "auto" });
+        if (imagenes.length) await guardarFotos(imagenes, destino);
         return;
       }
       if (juntos || pdfs.length === 1) {
@@ -301,9 +311,9 @@ export function useEntrada() {
           desde += n;
         });
       }
-      await guardar(hojas, destino, grupos);
+      await guardar(hojas, destino, { reparto: grupos });
     }
-    if (imagenes.length) revisarFotos(imagenes, destino);
+    if (imagenes.length) await guardarFotos(imagenes, destino);
   }
 
   async function importarArchivos(destino: Destino) {
@@ -319,31 +329,6 @@ export function useEntrada() {
 
   const importarDe = (de: "fotos" | "archivo", destino: Destino) => (de === "fotos" ? importarFotos(destino) : importarArchivos(destino));
 
-  /** "Agregar hojas" en Revisar: más fotos, de la cámara o de la galería, al final de las que ya están. */
-  async function sumarFotos() {
-    if (!lugarEnRevision()) return avisar("aviso", `Ya hay ${MAX_HOJAS} hojas`, "Es el máximo por vez. Guardá estas y seguí después.");
-    const de = await elegir("Agregar hojas", [
-      { texto: "Escanear", detalle: "Con la cámara: sacás la foto cuando quieras", icono: "escanear", valor: "escanear" as const },
-      { texto: "Fotos de la galería", detalle: "Se recortan solas y quedan como fotocopia", icono: "fotos", valor: "fotos" as const },
-    ]);
-    if (de === "escanear") {
-      // Android: la cámara de Papelito, que al tocar Listo suma las fotos y vuelve a Revisar.
-      if (Platform.OS === "android") return router.push({ pathname: "/escanear", params: { sumar: "1" } });
-      const r = await DocumentScanner.scanDocument({ croppedImageQuality: 90, responseType: ResponseType.ImageFilePath }).catch((err) => {
-        avisar("error", "No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
-        return null;
-      });
-      if (r?.status === ScanDocumentResponseStatus.Success && r.scannedImages?.length) avisarLasQueNoEntraron(sumarARevision(r.scannedImages, true));
-    } else if (de === "fotos") {
-      try {
-        const fotos = await elegirFotos(lugarEnRevision());
-        if (fotos.length) avisarLasQueNoEntraron(sumarARevision(fotos));
-      } catch (err) {
-        avisar("error", "No se pudo abrir la galería", err instanceof Error ? err.message : String(err));
-      }
-    }
-  }
-
   /** El menú de Importar: fotos de la galería o un archivo. */
   async function importar(destino: Destino) {
     const de = await elegir("Importar", [
@@ -354,5 +339,5 @@ export function useEntrada() {
     else if (de === "archivo") await importarArchivos(destino);
   }
 
-  return { ocupado, escanear, importar, importarDe, recibirArchivos, guardar, sumarFotos };
+  return { ocupado, escanear, importar, importarDe, recibirArchivos, guardar, guardarFotos };
 }

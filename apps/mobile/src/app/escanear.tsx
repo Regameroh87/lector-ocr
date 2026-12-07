@@ -1,7 +1,7 @@
 // Escanear con la cámara de Papelito: la foto sale solo cuando se toca el botón (el escáner del
 // sistema arrancaba en automático y no deja elegir). Mientras se apunta, las puntas de la guía se
 // pegan a las esquinas del papel (módulo nativo Hojas, en Android). Se sacan varias hojas seguidas y,
-// con Listo, siguen en Revisar, que las recorta, las endereza y les pone el filtro.
+// con Listo, se recortan, se enderezan, se les pone el filtro y se guardan; se abre el documento.
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
@@ -13,16 +13,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnUI } from "react-native-worklets";
 import { CamaraHojas, type CamaraHojasRef, type Esquinas } from "../../modules/hojas";
-import { lugarEnRevision, MAX_HOJAS, revisarFotos, sumarARevision, type Destino } from "@/lib/entrada";
+import { MAX_HOJAS, type Destino } from "@/lib/entrada";
 import { confirmar } from "@/ui/dialogos";
 import { avisar } from "@/ui/avisos";
 import { libreta as L } from "@/ui/estilos";
-import { BotonEncabezado, BotonTapa, Icono } from "@/ui/libreta";
+import { BotonEncabezado, BotonTapa, EstadoTapa, Icono } from "@/ui/libreta";
+import { useEntrada } from "@/ui/usar-entrada";
 
 /** Proporción de una hoja A4 (alto / ancho): la guía del visor. */
 const A4 = 297 / 210;
 const DISPARADOR = 76;
-/** Desde esta confianza del detector se toma como papel (Revisar marca para revisar por debajo de 0,6). */
+/** Desde esta confianza del detector se toma como papel (el documento marca para revisar por debajo de 0,6). */
 const PAPEL = 0.55;
 
 const APath = Animated.createAnimatedComponent(Path);
@@ -30,10 +31,9 @@ const APath = Animated.createAnimatedComponent(Path);
 export default function Escanear() {
   const insets = useSafeAreaInsets();
   const navegacion = useNavigation();
-  // `sumar`: se abrió desde Revisar para agregar hojas; las fotos van a esa revisión y se vuelve a ella.
-  const { destino: crudo, sumar } = useLocalSearchParams<{ destino?: string; sumar?: string }>();
+  const { destino: crudo } = useLocalSearchParams<{ destino?: string }>();
   const destino: Destino = crudo ? JSON.parse(crudo) : { tipo: "nuevo", carpeta: null };
-  const [maximo] = useState(() => (sumar ? lugarEnRevision() : MAX_HOJAS));
+  const entrada = useEntrada();
   const [permiso, pedirPermiso] = useCameraPermissions();
   const camara = useRef<CameraView>(null);
   const enVivo = useRef<CamaraHojasRef>(null);
@@ -63,17 +63,15 @@ export default function Escanear() {
     });
   });
 
-  // Con Listo se deja de proteger la salida y, ya sin la pregunta, Revisar toma el lugar de la cámara.
+  // Con Listo se deja de proteger la salida, se preparan y se guardan las fotos y el documento toma el
+  // lugar de la cámara (al sumar hojas, se vuelve al documento). Si no se pudo guardar, las fotos siguen acá.
   useEffect(() => {
     if (!saliendo) return;
-    if (sumar) {
-      sumarARevision(fotos);
-      router.back();
-    } else revisarFotos(fotos, destino, true);
+    void entrada.guardarFotos(fotos, destino, true).then((ok) => !ok && setSaliendo(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saliendo]);
 
-  const lleno = fotos.length >= maximo;
+  const lleno = fotos.length >= MAX_HOJAS;
 
   async function sacar() {
     if ((!camara.current && !enVivo.current) || sacando || lleno) return;
@@ -228,7 +226,12 @@ export default function Escanear() {
         {ayuda}
       </Text>
 
-      {/* Pie: la pila de hojas sacadas, el disparador y Listo. */}
+      {/* Pie: la pila de hojas sacadas, el disparador y Listo. Con Listo, cómo va la preparación. */}
+      {saliendo ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 16 }}>
+          <EstadoTapa texto={entrada.ocupado ?? "Preparando las hojas…"} />
+        </View>
+      ) : (
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 16 }}>
         <View style={{ flex: 1, alignItems: "flex-start" }}>
           {fotos.length > 0 && <Pila fotos={fotos} estiloCaida={estiloCaida} onPress={() => setSaliendo(true)} />}
@@ -237,11 +240,12 @@ export default function Escanear() {
         <View style={{ flex: 1, alignItems: "flex-end" }}>
           {fotos.length > 0 && (
             <View style={{ width: 112, flexDirection: "row" }}>
-              <BotonTapa principal texto="Listo" icono="listo" etiqueta={`Listo, revisar ${fotos.length} ${fotos.length === 1 ? "hoja" : "hojas"}`} onPress={() => setSaliendo(true)} />
+              <BotonTapa principal texto="Listo" icono="listo" etiqueta={`Listo, guardar ${fotos.length} ${fotos.length === 1 ? "hoja" : "hojas"}`} onPress={() => setSaliendo(true)} />
             </View>
           )}
         </View>
       </View>
+      )}
     </View>
   );
 }
@@ -281,7 +285,7 @@ function usePuntas() {
 
 /**
  * Las cuatro puntas blancas sobre el visor: en la guía mientras no hay hoja, y pegadas a sus esquinas
- * (con la hoja pintada de azul) cuando la encuentra. Es una ayuda: Revisar vuelve a buscar los bordes.
+ * (con la hoja pintada de azul) cuando la encuentra. Es una ayuda: al guardar se vuelven a buscar los bordes en la foto.
  */
 function Puntas({ ancho, alto, desde, hasta, t, lleno }: { ancho: number; alto: number; desde: SharedValue<number[]>; hasta: SharedValue<number[]>; t: SharedValue<number>; lleno: SharedValue<number> }) {
   const relleno = useAnimatedProps(() => {
@@ -335,12 +339,12 @@ function Disparador({ deshabilitado, onPress }: { deshabilitado: boolean; onPres
   );
 }
 
-/** Las hojas sacadas, apiladas como papeles sueltos: la última arriba y la cuenta en la punta. Lleva a Revisar. */
+/** Las hojas sacadas, apiladas como papeles sueltos: la última arriba y la cuenta en la punta. Tocarla es como Listo. */
 function Pila({ fotos, estiloCaida, onPress }: { fotos: string[]; estiloCaida: object; onPress: () => void }) {
   const n = fotos.length;
   const hoja = { position: "absolute" as const, left: 0, top: 4, width: 46, height: 62, borderRadius: 3, borderWidth: 2, borderColor: L.papel, backgroundColor: L.papel };
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? "hoja sacada" : "hojas sacadas"}. Revisar`} hitSlop={8} style={({ pressed }) => ({ width: 64, height: 72, opacity: pressed ? 0.8 : 1 })}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? "hoja sacada" : "hojas sacadas"}. Guardar`} hitSlop={8} style={({ pressed }) => ({ width: 64, height: 72, opacity: pressed ? 0.8 : 1 })}>
       {n > 1 && <View style={[hoja, { transform: [{ rotate: "-7deg" }], opacity: 0.55 }]} />}
       <Animated.View style={[hoja, { overflow: "hidden" }, estiloCaida]}>
         <Image source={{ uri: fotos[n - 1] }} style={{ flex: 1 }} contentFit="cover" />
