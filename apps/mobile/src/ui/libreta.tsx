@@ -2,10 +2,11 @@
 // tapa azul arriba y abajo, hoja rayada cada 64 dp con el margen rojo, rótulos en condensada.
 // Nada flota sobre la hoja: sin tarjetas ni sombras. El azul solo en la tapa, los rótulos y la marca.
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tonoControl, type ResumenControl } from "@/lib/control";
 import { libreta as L } from "./estilos";
+import { Esquina, ProgresoPapel } from "./origami";
 
 // ---- Íconos ----
 // Material Symbols dibujados con su fuente (cargada en el layout con useFonts). No se usa expo-symbols:
@@ -102,7 +103,7 @@ export function Renglon({
   afuera?: ReactNode;
   children: ReactNode;
   derecha?: ReactNode;
-  onPress?: () => void;
+  onPress?: (e: GestureResponderEvent) => void;
   onLongPress?: () => void;
   elegido?: boolean;
   deshabilitado?: boolean;
@@ -141,7 +142,7 @@ export function Dato({ etiqueta, valor }: { etiqueta: string; valor: string | nu
 }
 
 /** Acción escrita sobre la hoja: texto azul de rótulo con un ícono, sin botón dibujado. */
-export function AccionHoja({ icono, texto, detalle, onPress, cargando, peligro }: { icono: NombreIcono; texto: string; detalle?: string; onPress: () => void; cargando?: boolean; peligro?: boolean }) {
+export function AccionHoja({ icono, texto, detalle, onPress, cargando, peligro }: { icono: NombreIcono; texto: string; detalle?: string; onPress: (e: GestureResponderEvent) => void; cargando?: boolean; peligro?: boolean }) {
   const color = peligro ? L.error : L.tapa;
   return (
     <Renglon onPress={onPress} deshabilitado={cargando} etiqueta={texto} afuera={cargando ? <ActivityIndicator color={color} /> : <Icono nombre={icono} color={color} />} derecha={<Icono nombre="derecha" color={L.lapiz} tam={20} />}>
@@ -234,11 +235,14 @@ export function BotonTapa({
   );
 }
 
-/** Lo que pasa mientras se guarda o se lee, en lugar de los botones del pie. */
-export function EstadoTapa({ texto }: { texto: string }) {
+/**
+ * Lo que pasa mientras se guarda o se lee, en lugar de los botones del pie: una hojita que dobla la punta.
+ * Con `avance` (leyendo varios), una hojita por comprobante y las leídas se vuelven barquitos.
+ */
+export function EstadoTapa({ texto, avance }: { texto: string; avance?: { hechos: number; total: number } | null }) {
   return (
-    <View style={{ height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }} accessibilityLiveRegion="polite">
-      <ActivityIndicator color={L.sobreTapa} />
+    <View style={{ height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }} accessibilityLiveRegion="polite">
+      {avance && avance.total > 1 && avance.total <= 6 ? <ProgresoPapel hechos={avance.hechos} total={avance.total} /> : <Esquina color={L.sobreTapa} />}
       <Text style={{ color: L.sobreTapa, fontSize: 15 }}>{texto}</Text>
     </View>
   );

@@ -5,13 +5,14 @@ import { MaterialSymbols_400Regular } from "@expo-google-fonts/material-symbols/
 import { RobotoCondensed_700Bold, useFonts } from "@expo-google-fonts/roboto-condensed";
 import { Stack } from "expo-router";
 import { ShareIntentProvider } from "expo-share-intent";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { Actualizador } from "@/ui/Actualizador";
 import { Avisos } from "@/ui/avisos";
 import { Dialogos } from "@/ui/dialogos";
 import { PantallaPrendida } from "@/ui/PantallaPrendida";
 import { libreta as L } from "@/ui/estilos";
 import { encabezadoTapa } from "@/ui/libreta";
+import { Avion, Barquito } from "@/ui/origami";
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
 if (!publishableKey) throw new Error("Falta EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY en .env.local");
@@ -23,8 +24,8 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
   // Sin la fuente de íconos, los botones que son solo un ícono (✓, menú, −/+, linterna) se verían como cuadraditos.
   if (!isLoaded || !fuentesListas) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", backgroundColor: L.tapa }}>
-        <ActivityIndicator color={L.sobreTapa} />
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: L.tapa }}>
+        <Barquito />
       </View>
     );
   }
@@ -49,6 +50,7 @@ export default function RootLayout() {
         <Rutas fuentesListas={cargadas || !!error} />
         <Dialogos />
         <Avisos />
+        <Avion />
         <Actualizador />
         <PantallaPrendida />
       </ClerkProvider>

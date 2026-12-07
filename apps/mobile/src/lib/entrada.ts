@@ -1,12 +1,14 @@
-// Cómo entran los papeles que no vienen de la cámara: fotos de la galería, archivos (PDF o imágenes)
-// y lo que se comparte a Papelito desde otra app.
-// - Los PDF entran directo, como documento, con su original guardado.
+// Cómo entran los papeles que no vienen de la cámara: fotos de la galería, archivos (PDF, Word,
+// Excel, texto o imágenes) y lo que se comparte o se abre con Papelito desde otra app.
+// - Los PDF entran directo, como documento, con su original guardado. Word, Excel y texto se
+//   pasan antes a PDF (convertir.ts).
 // - Las fotos pasan por la revisión (bordes, enderezar, fotocopia) antes de guardarse.
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useSyncExternalStore } from "react";
 import { detectarBordes, paginasDePdf, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
+import { TIPOS_CONVERTIBLES } from "./convertir";
 import { achicar } from "./procesar";
 
 export const MAX_HOJAS = 40;
@@ -37,7 +39,7 @@ export async function elegirFotos(): Promise<string[]> {
 }
 
 export async function elegirArchivos(): Promise<Archivo[]> {
-  const r = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/*"], multiple: true, copyToCacheDirectory: true });
+  const r = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/*", ...TIPOS_CONVERTIBLES], multiple: true, copyToCacheDirectory: true });
   return r.canceled ? [] : r.assets.map((a) => ({ uri: a.uri, nombre: a.name, mime: a.mimeType ?? null }));
 }
 

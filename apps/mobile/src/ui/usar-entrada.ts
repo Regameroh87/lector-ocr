@@ -7,6 +7,7 @@ import { useState } from "react";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { actualizarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
 import { elegirArchivos, elegirFotos, esImagen, esPdf, MAX_HOJAS, paginasDePdf, revisarFotos, sinExtension, type Archivo, type Destino } from "@/lib/entrada";
+import { aPdf, claseDe } from "@/lib/convertir";
 import { guardarHojas, importarHojas, type Duda, type Grupo, type ModoSeparacion } from "@/lib/procesar";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
 import { avisar } from "./avisos";
@@ -123,13 +124,54 @@ export function useEntrada() {
   }
 
   /**
-   * PDF e imágenes. Los PDF entran directo (cada uno un documento, o todos en uno si se elige);
-   * las imágenes van a la revisión como cualquier foto.
+   * Word, planillas y texto se pasan a PDF y siguen como cualquier PDF. Lo que no se puede abrir
+   * (un .doc viejo, un PowerPoint, un archivo roto o de otro tipo) queda afuera con un aviso que
+   * dice qué hacer; el resto entra igual.
    */
-  async function recibirArchivos(archivos: Archivo[], destino: Destino) {
+  async function convertirArchivos(archivos: Archivo[]): Promise<Archivo[]> {
+    const salida: Archivo[] = [];
+    const viejos: string[] = [];
+    const rotos: string[] = [];
+    const otros: string[] = [];
+    for (const a of archivos) {
+      const clase = claseDe(a);
+      if (!clase) {
+        if (esPdf(a) || esImagen(a)) salida.push(a);
+        else otros.push(a.nombre);
+      } else if (clase === "viejo") viejos.push(a.nombre);
+      else {
+        setOcupado(clase === "planilla" ? "Pasando la planilla a PDF…" : clase === "word" ? "Pasando el Word a PDF…" : "Pasando el texto a PDF…");
+        try {
+          salida.push(await aPdf(a, clase));
+        } catch (err) {
+          console.warn("[convertir]", a.nombre, err);
+          rotos.push(sinExtension(a.nombre));
+        }
+      }
+    }
+    setOcupado(null);
+    if (viejos.length)
+      avisar(
+        "aviso",
+        viejos.length === 1 ? "Ese archivo no se puede abrir acá" : `${viejos.length} archivos no se pueden abrir acá`,
+        `${viejos.join(", ")}. Abrilo en su programa (Word, PowerPoint, Google Docs) y guardalo como PDF, o como .docx si es un Word viejo.`,
+      );
+    if (rotos.length) avisar("error", rotos.length === 1 ? "No se pudo pasar a PDF" : `No se pudieron pasar ${rotos.length} archivos a PDF`, `${rotos.join(", ")}. Puede estar dañado o vacío.`);
+    if (otros.length)
+      avisar("aviso", otros.length === 1 ? "Papelito no abre ese tipo de archivo" : `Papelito no abre ${otros.length} de esos archivos`, `${otros.join(", ")}. Entran PDF, fotos, Word, Excel y texto.`);
+    return salida;
+  }
+
+  /**
+   * PDF, fotos, Word, Excel y texto. Los PDF entran directo (cada uno un documento, o todos en uno
+   * si se elige); los demás documentos se pasan antes a PDF; las imágenes van a la revisión como
+   * cualquier foto.
+   */
+  async function recibirArchivos(recibidos: Archivo[], destino: Destino) {
+    const archivos = await convertirArchivos(recibidos);
     const elegidos = archivos.filter(esPdf);
     const imagenes = archivos.filter((a) => !esPdf(a) && esImagen(a)).map((a) => a.uri);
-    if (!elegidos.length && !imagenes.length) return avisar("aviso", "No hay nada para agregar", "Elegí un PDF o una imagen.");
+    if (!elegidos.length && !imagenes.length) return;
 
     if (elegidos.length) {
       // De a uno: si uno no abre (roto, o con contraseña que no se sabe), los demás entran igual.
@@ -230,7 +272,7 @@ export function useEntrada() {
   async function importar(destino: Destino) {
     const de = await elegir("Importar", [
       { texto: "Fotos de la galería", detalle: "Se recortan solas y quedan como fotocopia", icono: "fotos", valor: "fotos" as const },
-      { texto: "Archivo PDF", detalle: "Entra tal cual, con todas sus hojas", icono: "archivo", valor: "archivo" as const },
+      { texto: "Archivo", detalle: "PDF, Word, Excel o texto, con todas sus hojas", icono: "archivo", valor: "archivo" as const },
     ]);
     if (de === "fotos") await importarFotos(destino);
     else if (de === "archivo") await importarArchivos(destino);

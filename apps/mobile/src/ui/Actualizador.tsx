@@ -3,9 +3,10 @@
 // Al volver: solo la baja; se usa la próxima vez que se abra.
 import * as Updates from "expo-updates";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Text, View } from "react-native";
+import { Alert, AppState, Text, View } from "react-native";
 import { avisar } from "./avisos";
 import { libreta as L } from "./estilos";
+import { Barquito } from "./origami";
 
 /** Lo último que pasó al buscar una actualización, para el diagnóstico (tocar la versión en el inicio). */
 let ultimo: { cuando: Date; que: string } | null = null;
@@ -73,7 +74,7 @@ export function Actualizador() {
       accessibilityLiveRegion="polite"
       style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, backgroundColor: L.tapa, justifyContent: "center", alignItems: "center", gap: 14, paddingHorizontal: 32 }}
     >
-      <ActivityIndicator size="large" color={L.sobreTapa} />
+      <Barquito />
       <Text style={{ fontFamily: L.condensada, fontSize: 24, color: L.sobreTapa, textAlign: "center" }}>Actualizando Papelito…</Text>
       <Text style={{ fontSize: 15, color: L.sobreTapaSuave, textAlign: "center" }}>Se reinicia sola en unos segundos.</Text>
     </View>

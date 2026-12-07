@@ -2,8 +2,11 @@ import { useAuth } from "@clerk/expo";
 import { UserButton } from "@clerk/expo/native-components";
 import { router } from "expo-router";
 import { useShareIntentContext } from "expo-share-intent";
+import { tomarAbierto, useAbiertoPendiente } from "@/lib/abrir-con";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import { LayoutAnimation, Pressable, ScrollView, SectionList, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from "react-native";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { borrarDocumento, unirDocumentos, useCarpetas, useDocumentos, type Documento } from "@/lib/almacen";
 import { esRemito, resumir, textoEstado, tipoSugerido, tonoControl } from "@/lib/control";
@@ -17,6 +20,7 @@ import { moverACarpeta, nuevaCarpeta, opcionesCarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
 import { BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
+import { BOLLO_MS, Bollo, Esquina, volarAvion, type PiezaBollo } from "@/ui/origami";
 import { useEntrada } from "@/ui/usar-entrada";
 
 /** Qué se muestra: todo, un tipo o una carpeta del usuario. */
@@ -61,6 +65,17 @@ export default function Inicio() {
   // Documentos elegidos (unir, mover, exportar); null cuando no se está eligiendo.
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null);
   const [progreso, setProgreso] = useState<string | null>(null);
+  // Leyendo varias para el Excel: una hojita por factura en el pie.
+  const [avance, setAvance] = useState<{ hechos: number; total: number } | null>(null);
+
+  // ---- Borrar al bollo: cada renglón borrado se arruga y cae en el botón Borrar ----
+  const reducido = useReducedMotion();
+  const { width: anchoPantalla } = useWindowDimensions();
+  const raiz = useRef<Nodo>(null);
+  const botonBorrar = useRef<Nodo>(null);
+  const [bollos, setBollos] = useState<{ piezas: PiezaBollo[]; destino: { x: number; y: number } } | null>(null);
+  const hundido = useSharedValue(1);
+  const estiloBorrar = useAnimatedStyle(() => ({ flex: 1, transform: [{ scale: hundido.get() }] }));
 
   const visibles = useMemo(() => docs.filter((d) => pasaFiltro(d, filtro) && coincide(d, buscar)), [docs, filtro, buscar]);
   const elegidos = seleccion ? visibles.filter((d) => seleccion.has(d.id)) : [];
@@ -159,6 +174,16 @@ export default function Inicio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasShareIntent]);
 
+  // Un PDF o un Word abierto con Papelito ("Abrir con") desde otra app.
+  const abierto = useAbiertoPendiente();
+  useEffect(() => {
+    if (!abierto) return;
+    void tomarAbierto(abierto)
+      .then((a) => entrada.recibirArchivos([a], { tipo: "nuevo", carpeta: null }))
+      .catch((err) => avisar("error", "No se pudo abrir el archivo", err instanceof Error ? err.message : String(err)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto]);
+
   function alternar(id: string) {
     setSeleccion((s) => {
       const n = new Set(s);
@@ -178,9 +203,65 @@ export default function Inicio() {
       peligro: true,
     });
     if (!si) return;
-    elegidos.forEach((d) => borrarDocumento(d.id));
+    const ids = elegidos.map((d) => d.id);
+    const piezas = reducido ? [] : await piezasDelBollo(elegidos);
+    if (piezas.length) {
+      setBollos({ piezas, destino: await centroDe(botonBorrar.current) });
+      // La lista se cierra cuando el renglón ya se empezó a arrugar encima.
+      await esperar(180);
+    }
+    if (!reducido) LayoutAnimation.configureNext({
+      duration: 260,
+      update: { type: LayoutAnimation.Types.easeInEaseOut },
+      delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+    });
+    ids.forEach((id) => borrarDocumento(id));
+    if (piezas.length) {
+      // Cuando cae el primer bollo, el botón se hunde un poco.
+      await esperar(BOLLO_MS - 180);
+      hundido.set(withSequence(withTiming(0.92, { duration: 90 }), withTiming(1, { duration: 140 })));
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      await esperar(60 * (piezas.length - 1) + 80);
+      setBollos(null);
+    }
     setSeleccion(null);
     avisar("ok", n === 1 ? "Documento borrado" : `${n} documentos borrados`);
+  }
+
+  /** Dónde está, dentro de la pantalla, el centro de algo ya dibujado. */
+  function centroDe(nodo: Nodo | null): Promise<{ x: number; y: number }> {
+    return new Promise((listo) => {
+      if (!nodo || !raiz.current) return listo({ x: anchoPantalla / 2, y: 0 });
+      raiz.current.measureInWindow((_rx, ry) => nodo.measureInWindow((x, y, w, h) => listo({ x: x + w / 2, y: y - ry + h / 2 })));
+    });
+  }
+
+  /** Los renglones elegidos que se ven (hasta 8): cada uno se vuelve un bollo. Los demás se borran sin más. */
+  async function piezasDelBollo(docs: Documento[]): Promise<PiezaBollo[]> {
+    const r = raiz.current;
+    if (!r) return [];
+    const ry = await new Promise<number>((listo) => r.measureInWindow((_x, y) => listo(y)));
+    const medidos = await Promise.all(
+      docs.map(
+        (d) =>
+          new Promise<{ d: Documento; y: number; alto: number } | null>((listo) => {
+            const nodo = filas.current.get(d.id);
+            if (!nodo) return listo(null);
+            nodo.measureInWindow((_x, y, _w, alto) => listo(alto ? { d, y: y - ry, alto } : null));
+          }),
+      ),
+    );
+    return medidos
+      .filter((m): m is { d: Documento; y: number; alto: number } => !!m && m.y + m.alto > caja.current.y0 && m.y < caja.current.y1)
+      .sort((a, b) => a.y - b.y)
+      .slice(0, 8)
+      .map((m, i) => ({
+        id: m.d.id,
+        y: m.y,
+        alto: m.alto,
+        demora: i * 60,
+        renglon: <Renglon doc={m.d} elegido deshabilitado onPress={() => {}} onLongPress={() => {}} registrar={() => {}} />,
+      }));
   }
 
   async function unir() {
@@ -207,7 +288,7 @@ export default function Inicio() {
    * Arma el Excel (o CSV) con las facturas que se ven en la sección. Antes avisa cuántas faltan leer,
    * porque leerlas usa el servidor; si están todas leídas se arma sin gastar nada.
    */
-  async function armarExcel(facturas: Documento[]) {
+  async function armarExcel(facturas: Documento[], desde: { x: number; y: number }) {
     const n = facturas.length;
     if (!n) return;
     const sinLeer = facturas.filter((d) => d.estado !== "listo").length;
@@ -222,11 +303,17 @@ export default function Inicio() {
     );
     if (!formato) return;
     try {
-      if (sinLeer) setProgreso(`Leyendo 1 de ${sinLeer}…`);
+      if (sinLeer) {
+        setProgreso(`Leyendo 1 de ${sinLeer}…`);
+        setAvance({ hechos: 0, total: sinLeer });
+      }
       const leidos = await leerYEsperar(
         facturas.map((d) => d.id),
         () => getToken(),
-        (hechos, total) => setProgreso(`Leyendo ${Math.min(hechos + 1, total)} de ${total}…`),
+        (hechos, total) => {
+          setProgreso(`Leyendo ${Math.min(hechos + 1, total)} de ${total}…`);
+          setAvance({ hechos, total });
+        },
       );
       const leidas = leidos.filter((d) => d.estado === "listo");
       // Las que parecen remitos no entran hasta que el usuario lo confirme en el documento.
@@ -234,7 +321,10 @@ export default function Inicio() {
       const fallaron = leidos.length - leidas.length;
       const dudosas = leidas.length - listos.length;
       setProgreso(null);
+      setAvance(null);
       if (!listos.length) return avisar("error", fallaron ? "No se pudo leer ninguna factura" : "Ninguna parece factura", fallaron ? "Revisá la conexión y probá de nuevo." : "Entrá a cada una para confirmar el tipo.");
+      // El avión sale del botón que se tocó; el menú de compartir se abre cuando ya está volando.
+      await volarAvion(desde, true);
       await compartirExport(listos, formato);
       const afuera = [fallaron ? `${fallaron} no se ${fallaron === 1 ? "pudo" : "pudieron"} leer` : "", dudosas ? `${dudosas} ${dudosas === 1 ? "parece remito" : "parecen remitos"}` : ""].filter(Boolean);
       if (afuera.length) avisar("aviso", `${fallaron + dudosas} ${fallaron + dudosas === 1 ? "quedó" : "quedaron"} afuera`, `${afuera.join(" · ")}. Revisalas en la lista.`);
@@ -242,6 +332,7 @@ export default function Inicio() {
       avisar("error", "No se pudo armar el Excel", err instanceof Error ? err.message : String(err));
     } finally {
       setProgreso(null);
+      setAvance(null);
     }
   }
 
@@ -250,7 +341,7 @@ export default function Inicio() {
   const ocupado = progreso ?? entrada.ocupado;
 
   return (
-    <View style={{ flex: 1, backgroundColor: L.hoja }}>
+    <View ref={raiz} style={{ flex: 1, backgroundColor: L.hoja }}>
       <View style={{ backgroundColor: L.tapa, paddingTop: insets.top, paddingBottom: 12 }}>
         {seleccion ? (
           // Eligiendo: la barra de arriba es la de la elección.
@@ -421,12 +512,15 @@ export default function Inicio() {
 
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: L.tapa, paddingTop: seleccion && !ocupado ? 4 : 12, paddingHorizontal: seleccion && !ocupado ? 8 : 16, paddingBottom: insets.bottom + (seleccion && !ocupado ? 8 : 12), gap: 8 }}>
         {ocupado ? (
-          <Estado texto={ocupado} />
+          <Estado texto={ocupado} avance={progreso ? avance : null} />
         ) : seleccion ? (
           <View style={{ flexDirection: "row" }}>
             <AccionTapa icono="mover" texto="Mover" etiqueta="Mover a carpeta" deshabilitado={!elegidos.length} onPress={mover} />
             <AccionTapa icono="archivo" texto="Unir" etiqueta="Unir en un documento" deshabilitado={elegidos.length < 2} onPress={unir} />
-            <AccionTapa icono="borrar" texto="Borrar" etiqueta="Borrar los elegidos" deshabilitado={!elegidos.length} onPress={borrarElegidos} />
+            {/* Mientras caen los bollos el botón queda como estaba: es donde aterrizan. */}
+            <Animated.View ref={botonBorrar} style={estiloBorrar}>
+              <AccionTapa icono="borrar" texto="Borrar" etiqueta="Borrar los elegidos" deshabilitado={!elegidos.length && !bollos} onPress={borrarElegidos} />
+            </Animated.View>
           </View>
         ) : (
           <View style={{ flexDirection: "row", gap: 10 }}>
@@ -435,9 +529,19 @@ export default function Inicio() {
           </View>
         )}
       </View>
+
+      {bollos && (
+        <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+          {bollos.piezas.map((p) => (
+            <Bollo key={p.id} pieza={p} ancho={anchoPantalla} destino={bollos.destino} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
+
+const esperar = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
 
 interface Seccion {
   titulo: string;
@@ -533,7 +637,7 @@ function Renglon({
         {d.estado === "escaneado" && seLee(d.tipo) && <Text style={{ fontSize: 13, color: L.lapiz, textDecorationLine: "underline" }}>Sin leer</Text>}
         {(d.estado === "pendiente" || d.estado === "procesando") && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <ActivityIndicator size="small" color={L.lapiz} />
+            <Esquina color={L.lapiz} tam={14} />
             <Text style={{ fontSize: 13, color: L.lapiz }}>Leyendo</Text>
           </View>
         )}
@@ -570,7 +674,7 @@ function Renglon({
  * y Armar Excel. Con Remitos: cómo viene el control. En una carpeta con facturas: cuántas, lo que
  * suman las leídas y Armar Excel. Con Todos no hay etiqueta: es el escáner.
  */
-function EtiquetaSeccion({ filtro, docs, carpeta, ocupado, onExcel }: { filtro: Filtro; docs: Documento[]; carpeta?: string; ocupado: boolean; onExcel: (facturas: Documento[]) => void }) {
+function EtiquetaSeccion({ filtro, docs, carpeta, ocupado, onExcel }: { filtro: Filtro; docs: Documento[]; carpeta?: string; ocupado: boolean; onExcel: (facturas: Documento[], desde: { x: number; y: number }) => void }) {
   let titulo: string;
   let detalle: string;
   let facturas: Documento[] = [];
@@ -611,7 +715,7 @@ function EtiquetaSeccion({ filtro, docs, carpeta, ocupado, onExcel }: { filtro: 
       </View>
       {facturas.length > 0 && (
         <Pressable
-          onPress={() => onExcel(facturas)}
+          onPress={(e: GestureResponderEvent) => onExcel(facturas, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
           disabled={ocupado}
           accessibilityRole="button"
           accessibilityLabel={`Armar Excel con ${cuenta(facturas.length, "factura", "facturas")}`}

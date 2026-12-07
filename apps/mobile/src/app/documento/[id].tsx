@@ -18,6 +18,7 @@ import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
 import { AccionHoja, BotonEncabezado, colorControl, BotonTapa, Dato, Icono, Pie, Renglon, Rotulo, useColchonPie } from "@/ui/libreta";
 import { preguntarDuda, useEntrada } from "@/ui/usar-entrada";
+import { Esquina, volarAvion } from "@/ui/origami";
 
 /** Lo que dijo ARCA, como palabra en su color (no como pastilla). */
 const ARCA: Record<EstadoArca["estado"], { txt: string; color: string } | null> = {
@@ -143,7 +144,7 @@ export default function DocumentoPantalla() {
     const de = await elegir("Agregar hojas", [
       { texto: "Escanear", detalle: "Con la cámara, recorta solo", icono: "escanear", valor: "escanear" as const },
       { texto: "Fotos de la galería", detalle: "Se recortan solas y quedan como fotocopia", icono: "fotos", valor: "fotos" as const },
-      { texto: "Archivo PDF", detalle: "Se suman todas sus hojas", icono: "archivo", valor: "archivo" as const },
+      { texto: "Archivo", detalle: "PDF, Word, Excel o texto: se suman todas sus hojas", icono: "archivo", valor: "archivo" as const },
     ]);
     if (de === "escanear") await entrada.escanear(destino);
     else if (de) await entrada.importarDe(de, destino);
@@ -169,8 +170,10 @@ export default function DocumentoPantalla() {
     }
   }
 
-  async function exportar(formato: Formato) {
+  async function exportar(formato: Formato, desde: { x: number; y: number }) {
     try {
+      // El avión sale de donde se tocó y el menú de compartir se abre cuando ya está volando.
+      await volarAvion(desde);
       await compartirExport([doc!], formato);
     } catch (err) {
       avisar("error", "No se pudo exportar", err instanceof Error ? err.message : String(err));
@@ -256,7 +259,7 @@ export default function DocumentoPantalla() {
         )}
 
         {(doc.estado === "pendiente" || doc.estado === "procesando") && (
-          <Renglon afuera={<ActivityIndicator color={L.lapiz} />}>
+          <Renglon afuera={<Esquina color={L.lapiz} />}>
             <Text style={{ fontSize: 16, color: L.lapiz }}>Leyendo el documento…</Text>
           </Renglon>
         )}
@@ -377,8 +380,8 @@ export default function DocumentoPantalla() {
             {esFactura(doc.tipo) && (
               <>
                 <Rotulo texto="Para el contador" />
-                <AccionHoja icono="tabla" texto="Excel" detalle="Esta factura en una planilla" onPress={() => exportar("xlsx")} />
-                <AccionHoja icono="tabla" texto="CSV" detalle="Para importar en el sistema contable" onPress={() => exportar("csv")} />
+                <AccionHoja icono="tabla" texto="Excel" detalle="Esta factura en una planilla" onPress={(e) => exportar("xlsx", { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })} />
+                <AccionHoja icono="tabla" texto="CSV" detalle="Para importar en el sistema contable" onPress={(e) => exportar("csv", { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })} />
               </>
             )}
             <Text style={{ fontSize: 12, color: L.lapiz, textAlign: "center", marginTop: 16 }}>
