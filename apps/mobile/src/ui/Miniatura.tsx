@@ -16,6 +16,7 @@ export function Miniatura({
   onPress,
   onLongPress,
   onSacar,
+  pista = "Tocá para acomodarla. Mantené apretado para elegir varias.",
   children,
 }: {
   uri?: string | null;
@@ -30,6 +31,8 @@ export function Miniatura({
   onLongPress?: () => void;
   /** Sin esto no hay ✕ (por ejemplo, la única hoja de un documento). */
   onSacar?: () => void;
+  /** Qué pasa al tocarla, para el lector de pantalla. */
+  pista?: string;
   /** Lo que va encima de la foto (preparando, error). */
   children?: ReactNode;
 }) {
@@ -40,7 +43,7 @@ export function Miniatura({
       accessibilityRole={eligiendo ? "checkbox" : "button"}
       accessibilityState={eligiendo ? { checked: !!elegida } : undefined}
       accessibilityLabel={`Hoja ${numero}${aviso ? ", revisar bordes" : ""}`}
-      accessibilityHint={eligiendo ? undefined : "Tocá para acomodarla. Mantené apretado para elegir varias."}
+      accessibilityHint={eligiendo ? undefined : pista}
       style={({ pressed }) => ({ width: ancho, gap: 6, opacity: pressed ? 0.85 : 1 })}
     >
       <View

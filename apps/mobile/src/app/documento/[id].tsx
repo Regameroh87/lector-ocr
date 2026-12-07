@@ -236,7 +236,8 @@ export default function DocumentoPantalla() {
               ancho={anchoHoja}
               eligiendo={!!elegidas}
               elegida={elegidas?.has(nombre)}
-              onPress={() => (elegidas ? alternar(nombre) : router.push({ pathname: "/hoja", params: { doc: doc.id, pagina: String(i) } }))}
+              onPress={() => (elegidas ? alternar(nombre) : router.push({ pathname: "/ver", params: { doc: doc.id, pagina: String(i) } }))}
+              pista="Tocá para verla grande. Mantené apretado para elegir varias."
               onLongPress={() => (elegidas ? undefined : setElegidas(new Set([nombre])))}
               onSacar={doc.paginas.length > 1 ? () => sacarUna(i) : undefined}
             />

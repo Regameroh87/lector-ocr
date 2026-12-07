@@ -8,6 +8,7 @@ import { ShareIntentProvider } from "expo-share-intent";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Actualizador } from "@/ui/Actualizador";
 import { Avisos } from "@/ui/avisos";
 import { Dialogos } from "@/ui/dialogos";
@@ -54,6 +55,7 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
       <Stack.Screen name="escanear" options={{ title: "Escanear", headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="revisar" options={{ title: "Revisar hojas" }} />
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
+      <Stack.Screen name="ver" options={{ title: "Hoja", contentStyle: { backgroundColor: L.tapa } }} />
       <Stack.Screen name="ingresar" options={{ headerShown: false, presentation: "modal" }} />
     </Stack>
   );
@@ -63,15 +65,18 @@ export default function RootLayout() {
   // Fuentes de la libreta: vienen en el paquete y cargan enseguida. Si alguna falla, se sigue con la del sistema.
   const [cargadas, error] = useFonts({ RobotoCondensed_700Bold, Caveat_600SemiBold, MaterialSymbols_400Regular });
   return (
-    <ShareIntentProvider>
-      <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-        <Rutas fuentesListas={cargadas || !!error} />
-        <Dialogos />
-        <Avisos />
-        <Avion />
-        <Actualizador />
-        <PantallaPrendida />
-      </ClerkProvider>
-    </ShareIntentProvider>
+    // Los gestos del visor de hojas (pellizcar, dos toques) necesitan esta raíz.
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ShareIntentProvider>
+        <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+          <Rutas fuentesListas={cargadas || !!error} />
+          <Dialogos />
+          <Avisos />
+          <Avion />
+          <Actualizador />
+          <PantallaPrendida />
+        </ClerkProvider>
+      </ShareIntentProvider>
+    </GestureHandlerRootView>
   );
 }
