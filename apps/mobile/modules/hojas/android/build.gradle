@@ -10,10 +10,21 @@ expoModule {
   v2 true
 }
 
+// CameraX necesita ListenableFuture de verdad; el plugin de React Native trae la versión vacía (igual que expo-camera).
+configurations.configureEach {
+  resolutionStrategy.force "com.google.guava:listenablefuture:1.0"
+}
+
 dependencies {
   // Leer el texto impreso en el teléfono (sin internet ni costo): para saber si un papel es remito o factura.
   // Modelo latino incluido en la app (~4 MB por arquitectura), así anda sin Google Play actualizado.
   implementation 'com.google.mlkit:text-recognition:16.0.1'
+  // La cámara de escanear (las puntas del papel en vivo). Misma versión que expo-camera.
+  def camerax = "1.6.0"
+  implementation "androidx.camera:camera-core:${camerax}"
+  implementation "androidx.camera:camera-camera2:${camerax}"
+  implementation "androidx.camera:camera-lifecycle:${camerax}"
+  implementation "androidx.camera:camera-view:${camerax}"
 }
 
 android {

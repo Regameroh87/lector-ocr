@@ -33,6 +33,17 @@ export function sinExtension(nombre: string): string {
   return nombre.replace(/\.[^.]+$/, "").trim();
 }
 
+/**
+ * El nombre del documento a partir del archivo. Algunas apps (WhatsApp al "Abrir con") pasan el
+ * archivo con un identificador interno como nombre ("1f1d1ff8-a7a3-…"): ese no sirve y queda el
+ * nombre automático ("Escaneo 07/12 11:36").
+ */
+export function nombreDeArchivo(nombre: string): string | undefined {
+  const base = sinExtension(nombre);
+  if (!base || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(base)) return undefined;
+  return base;
+}
+
 export async function elegirFotos(): Promise<string[]> {
   const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, orderedSelection: true, selectionLimit: MAX_HOJAS, quality: 1 });
   return r.canceled ? [] : r.assets.map((a) => a.uri);
@@ -120,8 +131,11 @@ export async function rehacer(id: string) {
   }
 }
 
-/** Abre la pantalla de revisión con estas fotos y las va procesando de a una. */
-export function revisarFotos(fotos: string[], destino: Destino) {
+/**
+ * Abre la pantalla de revisión con estas fotos y las va procesando de a una.
+ * `reemplazar`: Revisar ocupa el lugar de la pantalla actual (la cámara), así "atrás" no vuelve a ella.
+ */
+export function revisarFotos(fotos: string[], destino: Destino, reemplazar = false) {
   const hojas: HojaRevision[] = fotos.slice(0, MAX_HOJAS).map((base, i) => ({
     id: `${Date.now().toString(36)}-${i}`,
     base,
@@ -133,7 +147,8 @@ export function revisarFotos(fotos: string[], destino: Destino) {
   }));
   revision = { hojas, filtro: "fotocopia", destino };
   avisarCambio();
-  router.push("/revisar");
+  if (reemplazar) router.replace("/revisar");
+  else router.push("/revisar");
   void (async () => {
     for (const h of hojas) {
       if (!revision?.hojas.some((x) => x.id === h.id)) continue; // la sacaron o se cerró la revisión
@@ -150,11 +165,15 @@ export function revisarFotos(fotos: string[], destino: Destino) {
   })();
 }
 
+/**
+ * El filtro de abajo de Revisar vale para todas las hojas: también las que se acomodaron una por una
+ * (antes quedaban con el filtro que tenían al tocar Listo y no cambiaban). El último cambio gana.
+ */
 export function cambiarFiltroGeneral(filtro: Filtro) {
   if (!revision) return;
-  revision = { ...revision, filtro };
+  revision = { ...revision, filtro, hojas: revision.hojas.map((h) => (h.filtro ? { ...h, filtro: null } : h)) };
   avisarCambio();
-  revision.hojas.filter((h) => !h.filtro && h.estado !== "procesando").forEach((h) => void rehacer(h.id));
+  revision.hojas.filter((h) => h.estado !== "procesando").forEach((h) => void rehacer(h.id));
 }
 
 export function editarHoja(id: string, cambios: { esquinas?: Esquinas | null; filtro?: Filtro | null; base?: string; confianza?: number }) {

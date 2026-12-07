@@ -2,7 +2,7 @@
 // Sirve para una foto en revisión (`?revision=<id>`) y para una hoja de un documento guardado
 // (`?doc=<id>&pagina=<n>`); en ese caso se trabaja sobre la hoja ya guardada.
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { detectarBordes, ESQUINAS_TODA, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
 import { cambiarPaginas, obtenerDocumentos, uriPagina } from "@/lib/almacen";
@@ -35,8 +35,25 @@ export default function HojaPantalla() {
   const [filtro, setFiltro] = useState<Filtro>(enRevision ? filtroDe(enRevision) : "original");
   const [girada, setGirada] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  // Cómo queda la foto con cada filtro, para verlo antes de tocar Listo (clave: filtro y foto).
+  const [vistas, setVistas] = useState<Record<string, string>>({});
+  const claveVista = `${filtro}|${base}`;
+
+  useEffect(() => {
+    if (!base || filtro === "original" || vistas[claveVista]) return;
+    let vigente = true;
+    // Entera y sin recortar: las puntas se siguen acomodando sobre la misma imagen.
+    procesarHoja(base, null, filtro)
+      .then((uri) => vigente && setVistas((v) => ({ ...v, [claveVista]: uri })))
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveVista]);
 
   if (!base) return null;
+  const vista = filtro === "original" ? base : vistas[claveVista];
 
   async function rotar() {
     setOcupado(true);
@@ -114,10 +131,10 @@ export default function HojaPantalla() {
         }}
       />
       <View style={{ flex: 1, margin: 24 }}>
-        <EditorEsquinas uri={base} esquinas={esquinas} onCambio={setEsquinas} />
+        <EditorEsquinas uri={vista ?? base} esquinas={esquinas} onCambio={setEsquinas} />
       </View>
       <Text style={{ color: L.sobreTapaSuave, fontSize: 13, textAlign: "center", paddingHorizontal: 20, paddingBottom: 8 }}>
-        Arrastrá los puntos a las puntas del papel.
+        {vista ? "Arrastrá los puntos a las puntas del papel." : "Aplicando el filtro…"}
       </Text>
       <Pie flotante={false}>
         {/* Girar y Sacar van arriba, en el encabezado: con cuatro botones acá, "Listo" no entraba. */}

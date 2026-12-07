@@ -6,10 +6,10 @@
 // - Texto (.txt): tal cual, en letra de máquina.
 // Los formatos viejos o cerrados (.doc, PowerPoint) no se pueden leer acá: se avisa qué hacer.
 import { File, Paths } from "expo-file-system";
-import * as Print from "expo-print";
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
 import type { Archivo } from "./entrada";
+import { imprimirAArchivo } from "./pdf";
 
 const MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -144,7 +144,7 @@ export async function aPdf(a: Archivo, clase: Exclude<Clase, "viejo">): Promise<
   const nombre = sinExtension(a.nombre);
   const html = clase === "word" ? await htmlDeWord(a, nombre) : clase === "planilla" ? await htmlDePlanilla(a, nombre) : await htmlDeTexto(a, nombre);
   const apaisado = clase === "planilla";
-  const { uri } = await Print.printToFileAsync({ html, width: apaisado ? 842 : 595, height: apaisado ? 595 : 842 });
+  const { uri } = await imprimirAArchivo({ html, width: apaisado ? 842 : 595, height: apaisado ? 595 : 842 });
   const destino = new File(Paths.cache, `${nombre.replace(/[\\/:*?"<>|]/g, "-")}.pdf`);
   if (destino.exists) destino.delete();
   new File(uri).moveSync(destino);

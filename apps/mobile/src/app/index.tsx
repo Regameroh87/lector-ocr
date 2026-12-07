@@ -12,6 +12,7 @@ import { borrarDocumento, unirDocumentos, useCarpetas, useDocumentos, type Docum
 import { esRemito, resumir, textoEstado, tipoSugerido, tonoControl } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
+import { compartirPdfs } from "@/lib/pdf";
 import { leerYEsperar, procesarPendientes } from "@/lib/procesar";
 import { esFactura, seLee } from "@/lib/tipos-documento";
 import { mostrarDiagnostico, textoVersion } from "@/ui/Actualizador";
@@ -262,6 +263,24 @@ export default function Inicio() {
         demora: i * 60,
         renglon: <Renglon doc={m.d} elegido deshabilitado onPress={() => {}} onLongPress={() => {}} registrar={() => {}} />,
       }));
+  }
+
+  /** Un PDF por documento elegido, todos juntos en el mismo envío (WhatsApp, mail…). La selección queda. */
+  async function compartirElegidos() {
+    const n = elegidos.length;
+    if (!n) return avisar("aviso", "No elegiste ningún documento");
+    try {
+      setProgreso(n === 1 ? "Armando el PDF…" : `Armando 1 de ${n} PDF…`);
+      await compartirPdfs(elegidos, (hechos, total) => {
+        setProgreso(total === 1 ? "Armando el PDF…" : `Armando ${hechos + 1} de ${total} PDF…`);
+        setAvance(total > 1 ? { hechos, total } : null);
+      });
+    } catch (err) {
+      avisar("error", "No se pudieron compartir", err instanceof Error ? err.message : String(err));
+    } finally {
+      setProgreso(null);
+      setAvance(null);
+    }
   }
 
   async function unir() {
@@ -515,6 +534,7 @@ export default function Inicio() {
           <Estado texto={ocupado} avance={progreso ? avance : null} />
         ) : seleccion ? (
           <View style={{ flexDirection: "row" }}>
+            <AccionTapa icono="compartir" texto="Compartir" etiqueta="Compartir los elegidos en PDF" deshabilitado={!elegidos.length} onPress={compartirElegidos} />
             <AccionTapa icono="mover" texto="Mover" etiqueta="Mover a carpeta" deshabilitado={!elegidos.length} onPress={mover} />
             <AccionTapa icono="archivo" texto="Unir" etiqueta="Unir en un documento" deshabilitado={elegidos.length < 2} onPress={unir} />
             {/* Mientras caen los bollos el botón queda como estaba: es donde aterrizan. */}

@@ -5,6 +5,8 @@ import { MaterialSymbols_400Regular } from "@expo-google-fonts/material-symbols/
 import { RobotoCondensed_700Bold, useFonts } from "@expo-google-fonts/roboto-condensed";
 import { Stack } from "expo-router";
 import { ShareIntentProvider } from "expo-share-intent";
+import * as SplashScreen from "expo-splash-screen";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Actualizador } from "@/ui/Actualizador";
 import { Avisos } from "@/ui/avisos";
@@ -17,23 +19,39 @@ import { Avion, Barquito } from "@/ui/origami";
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
 if (!publishableKey) throw new Error("Falta EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY en .env.local");
 
+// La pila de papeles del splash queda hasta que la app está lista y se pasa directo al inicio.
+// Va afuera del componente: adentro llegaría tarde y el splash ya se habría ido.
+SplashScreen.preventAutoHideAsync();
+
+/** Si la cuenta o las fuentes tardan más que esto (p. ej. sin señal), se saca el splash y se ve el barquito. */
+const ESPERA_SPLASH_MS = 1000;
+
 // Se usa sin cuenta: escanear, importar, compartir e imprimir andan solos.
 // La cuenta se pide (pantalla "ingresar") al leer datos, exportar o separar con el servidor.
 function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
   const { isLoaded } = useAuth();
   // Sin la fuente de íconos, los botones que son solo un ícono (✓, menú, −/+, linterna) se verían como cuadraditos.
-  if (!isLoaded || !fuentesListas) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: L.tapa }}>
-        <Barquito />
-      </View>
-    );
+  const listo = isLoaded && fuentesListas;
+  const [tarde, setTarde] = useState(false);
+  useEffect(() => {
+    if (listo) return;
+    const id = setTimeout(() => setTarde(true), ESPERA_SPLASH_MS);
+    return () => clearTimeout(id);
+  }, [listo]);
+  useEffect(() => {
+    if (listo || tarde) SplashScreen.hideAsync();
+  }, [listo, tarde]);
+
+  if (!listo) {
+    // Normalmente no se ve: el splash la tapa. Si tarda, la tapa azul con el barquito como "cargando".
+    return <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: L.tapa }}>{tarde && <Barquito />}</View>;
   }
   return (
     <Stack screenOptions={encabezadoTapa}>
       <Stack.Screen name="index" options={{ title: "Papelito", headerShown: false, gestureEnabled: false, statusBarStyle: "light" }} />
       <Stack.Screen name="documento/[id]" options={{ title: "Documento" }} />
       <Stack.Screen name="controlar/[id]" options={{ title: "Controlar mercadería" }} />
+      <Stack.Screen name="escanear" options={{ title: "Escanear", headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="revisar" options={{ title: "Revisar hojas" }} />
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
       <Stack.Screen name="ingresar" options={{ headerShown: false, presentation: "modal" }} />

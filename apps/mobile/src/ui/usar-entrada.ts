@@ -4,9 +4,10 @@ import { useAuth } from "@clerk/expo";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
+import { Platform } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { actualizarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
-import { elegirArchivos, elegirFotos, esImagen, esPdf, MAX_HOJAS, paginasDePdf, revisarFotos, sinExtension, type Archivo, type Destino } from "@/lib/entrada";
+import { elegirArchivos, elegirFotos, esImagen, esPdf, MAX_HOJAS, nombreDeArchivo, paginasDePdf, revisarFotos, sinExtension, type Archivo, type Destino } from "@/lib/entrada";
 import { aPdf, claseDe } from "@/lib/convertir";
 import { guardarHojas, importarHojas, type Duda, type Grupo, type ModoSeparacion } from "@/lib/procesar";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
@@ -102,7 +103,15 @@ export function useEntrada() {
     }
   }
 
+  /**
+   * Android: la cámara de Papelito (dispara solo cuando se toca el botón y las puntas siguen al papel);
+   * las fotos siguen en Revisar. iPhone: el escáner de Apple, que ya marca el papel.
+   */
   async function escanear(destino: Destino) {
+    if (Platform.OS === "android") {
+      router.push({ pathname: "/escanear", params: { destino: JSON.stringify(destino) } });
+      return;
+    }
     const r = await DocumentScanner.scanDocument({ croppedImageQuality: 90, responseType: ResponseType.ImageFilePath }).catch((err) => {
       avisar("error", "No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
       return null;
@@ -240,13 +249,13 @@ export function useEntrada() {
             ])) === "uno"
           : false;
       if (juntos || pdfs.length === 1) {
-        grupos = [{ hojas: hojas.map((_, i) => i), nombre: sinExtension(pdfs[0].nombre), original: pdfs.length === 1 && hojas.length === paginas[0].length && !abiertosConClave.has(pdfs[0].uri) ? pdfs[0].uri : undefined }];
+        grupos = [{ hojas: hojas.map((_, i) => i), nombre: nombreDeArchivo(pdfs[0].nombre), original: pdfs.length === 1 && hojas.length === paginas[0].length && !abiertosConClave.has(pdfs[0].uri) ? pdfs[0].uri : undefined }];
       } else {
         let desde = 0;
         grupos = [];
         pdfs.forEach((p, k) => {
           const n = Math.min(paginas[k].length, hojas.length - desde);
-          if (n > 0) grupos.push({ hojas: Array.from({ length: n }, (_, i) => desde + i), nombre: sinExtension(p.nombre), original: n === paginas[k].length && !abiertosConClave.has(p.uri) ? p.uri : undefined });
+          if (n > 0) grupos.push({ hojas: Array.from({ length: n }, (_, i) => desde + i), nombre: nombreDeArchivo(p.nombre), original: n === paginas[k].length && !abiertosConClave.has(p.uri) ? p.uri : undefined });
           desde += n;
         });
       }

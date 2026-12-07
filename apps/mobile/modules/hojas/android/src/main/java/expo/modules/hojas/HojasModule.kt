@@ -1,5 +1,7 @@
 package expo.modules.hojas
 
+import android.content.ClipData
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -7,10 +9,12 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.pdf.LoadParams
+import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.core.content.FileProvider
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -41,6 +45,16 @@ class HojasModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("Hojas")
 
+    // La app sabe por esto que el APK trae la cámara con puntas en vivo (uno viejo no la tiene).
+    Constant("camaraEnVivo") { true }
+
+    View(CamaraHojasView::class) {
+      Events("onBordes", "onLista", "onFalla")
+      Prop("linterna") { view: CamaraHojasView, prendida: Boolean? -> view.linterna = prendida ?: false }
+      AsyncFunction("sacar") { view: CamaraHojasView, promise: Promise -> view.sacar(promise) }
+      OnViewDestroys { view: CamaraHojasView -> view.liberar() }
+    }
+
     // `clave`: la contraseña, si el PDF la tiene (los resúmenes de tarjeta suelen venir con el DNI).
     AsyncFunction("paginasDePdf") { uri: String, ancho: Int, clave: String? ->
       val salida = mutableListOf<String>()
@@ -66,9 +80,52 @@ class HojasModule : Module() {
 
     AsyncFunction("detectarBordes") { uri: String ->
       val bmp = cargar(uri, 360)
-      val r = detectar(bmp)
+      val r = detectarPapel(bmp)
       bmp.recycle()
       r
+    }
+
+    // PDF con una página por foto, cada página del tamaño de su foto (una factura apaisada sale
+    // apaisada, un ticket sale largo): sin márgenes blancos. El lado largo mide lo que un A4 (842 pt).
+    AsyncFunction("armarPdf") { uris: List<String>, destino: String ->
+      val pdf = PdfDocument()
+      try {
+        uris.forEachIndexed { i, uri ->
+          val bmp = cargar(uri, 2200)
+          val k = 842f / max(bmp.width, bmp.height)
+          val ancho = (bmp.width * k).roundToInt().coerceAtLeast(1)
+          val alto = (bmp.height * k).roundToInt().coerceAtLeast(1)
+          val pagina = pdf.startPage(PdfDocument.PageInfo.Builder(ancho, alto, i + 1).create())
+          val pincel = Paint(Paint.FILTER_BITMAP_FLAG)
+          pagina.canvas.drawBitmap(bmp, Matrix().apply { setScale(ancho.toFloat() / bmp.width, alto.toFloat() / bmp.height) }, pincel)
+          pdf.finishPage(pagina)
+          bmp.recycle()
+        }
+        val archivo = File(Uri.parse(destino).path ?: destino)
+        archivo.parentFile?.mkdirs()
+        FileOutputStream(archivo).use { pdf.writeTo(it) }
+        Uri.fromFile(archivo).toString()
+      } finally {
+        pdf.close()
+      }
+    }
+
+    // Varios archivos de una (WhatsApp, mail…): expo-sharing manda de a uno. Usa el FileProvider de
+    // expo-sharing, que ya da acceso a la caché, donde se arman los PDF.
+    AsyncFunction("compartirVarios") { uris: List<String>, tipo: String, titulo: String ->
+      val autoridad = contexto.packageName + ".SharingFileProvider"
+      val lista = ArrayList(uris.map { FileProvider.getUriForFile(contexto, autoridad, File(Uri.parse(it).path ?: it)) })
+      if (lista.isEmpty()) throw CodedException("No hay archivos para compartir")
+      val envio = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+        type = tipo
+        putParcelableArrayListExtra(Intent.EXTRA_STREAM, lista)
+        // El permiso de lectura viaja con el ClipData: así llega a todos los archivos, no solo al primero.
+        clipData = ClipData.newRawUri(null, lista[0]).also { c -> lista.drop(1).forEach { c.addItem(ClipData.Item(it)) } }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      val menu = Intent.createChooser(envio, titulo).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      val actividad = appContext.currentActivity
+      if (actividad != null) actividad.startActivity(menu) else contexto.startActivity(menu.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     AsyncFunction("leerTexto") { uri: String, promise: Promise ->
@@ -145,109 +202,6 @@ class HojasModule : Module() {
     val archivo = File(contexto.cacheDir, "$nombre.jpg")
     FileOutputStream(archivo).use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
     return Uri.fromFile(archivo).toString()
-  }
-
-  /**
-   * Busca el papel: lo más claro de la foto (umbral de Otsu), la mancha clara más grande,
-   * y sus 4 puntas. La confianza baja si la mancha no se parece a un cuadrilátero
-   * o si ocupa casi toda la foto o muy poco.
-   */
-  private fun detectar(bmp: Bitmap): Map<String, Any> {
-    val w = bmp.width
-    val h = bmp.height
-    val px = IntArray(w * h)
-    bmp.getPixels(px, 0, w, 0, 0, w, h)
-    val gris = IntArray(w * h) { i -> luminancia(px[i]) }
-
-    // Umbral de Otsu.
-    val hist = IntArray(256)
-    gris.forEach { hist[it]++ }
-    val total = gris.size
-    var suma = 0.0
-    for (i in 0 until 256) suma += i * hist[i].toDouble()
-    var sumaB = 0.0
-    var pesoB = 0
-    var mejor = 0.0
-    var umbral = 128
-    for (t in 0 until 256) {
-      pesoB += hist[t]
-      if (pesoB == 0) continue
-      val pesoF = total - pesoB
-      if (pesoF == 0) break
-      sumaB += t * hist[t].toDouble()
-      val mB = sumaB / pesoB
-      val mF = (suma - sumaB) / pesoF
-      val entre = pesoB.toDouble() * pesoF * (mB - mF) * (mB - mF)
-      if (entre > mejor) {
-        mejor = entre
-        umbral = t
-      }
-    }
-
-    // Mancha clara más grande (vecinos de a 4).
-    val etiqueta = IntArray(w * h)
-    val pila = IntArray(w * h)
-    var mayor = 0
-    var mayorTam = 0
-    var actual = 0
-    for (inicio in 0 until w * h) {
-      if (gris[inicio] <= umbral || etiqueta[inicio] != 0) continue
-      actual++
-      var tope = 0
-      var tam = 0
-      pila[tope++] = inicio
-      etiqueta[inicio] = actual
-      while (tope > 0) {
-        val p = pila[--tope]
-        tam++
-        val x = p % w
-        val y = p / w
-        if (x > 0) { val q = p - 1; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
-        if (x < w - 1) { val q = p + 1; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
-        if (y > 0) { val q = p - w; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
-        if (y < h - 1) { val q = p + w; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
-      }
-      if (tam > mayorTam) {
-        mayorTam = tam
-        mayor = actual
-      }
-    }
-
-    val todo = listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0)
-    if (mayor == 0) return mapOf("puntos" to todo, "confianza" to 0.0)
-
-    // Puntas: arriba-izq (min x+y), arriba-der (max x-y), abajo-der (max x+y), abajo-izq (min x-y).
-    var ai = 0; var ad = 0; var bd = 0; var bi = 0
-    var minS = Int.MAX_VALUE; var maxD = Int.MIN_VALUE; var maxS = Int.MIN_VALUE; var minD = Int.MAX_VALUE
-    for (p in 0 until w * h) {
-      if (etiqueta[p] != mayor) continue
-      val x = p % w
-      val y = p / w
-      if (x + y < minS) { minS = x + y; ai = p }
-      if (x - y > maxD) { maxD = x - y; ad = p }
-      if (x + y > maxS) { maxS = x + y; bd = p }
-      if (x - y < minD) { minD = x - y; bi = p }
-    }
-    val esquinas = listOf(ai, ad, bd, bi).flatMap { listOf((it % w).toDouble(), (it / w).toDouble()) }
-
-    // Área del cuadrilátero (fórmula del zapato).
-    var area = 0.0
-    for (i in 0 until 4) {
-      val j = (i + 1) % 4
-      area += esquinas[i * 2] * esquinas[j * 2 + 1] - esquinas[j * 2] * esquinas[i * 2 + 1]
-    }
-    area = abs(area) / 2
-    val relleno = if (area > 0) mayorTam / area else 0.0 // cuánto de la figura es papel
-    val cubre = area / total // cuánto de la foto ocupa
-
-    var confianza = min(1.0, relleno) * 0.7 + 0.3
-    if (cubre < 0.12) confianza *= 0.4
-    if (cubre > 0.96) confianza *= 0.6 // la foto ya es casi toda papel: puede que no haya bordes
-    if (relleno < 0.8) confianza *= 0.6
-
-    // Si ocupa casi toda la foto, mejor no recortar.
-    val puntos = if (cubre > 0.96) todo else esquinas.mapIndexed { i, v -> v / (if (i % 2 == 0) w - 1 else h - 1) }
-    return mapOf("puntos" to puntos, "confianza" to confianza)
   }
 
   /** Lleva el cuadrilátero de `puntos` (0..1, en orden ai, ad, bd, bi) a un rectángulo derecho. */
@@ -338,5 +292,112 @@ class HojasModule : Module() {
     bmp.setPixels(px, 0, w, 0, 0, w, h)
   }
 
-  private fun luminancia(c: Int): Int = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
 }
+
+/**
+ * Busca el papel: lo más claro de la foto (umbral de Otsu), la mancha clara más grande,
+ * y sus 4 puntas. La confianza baja si la mancha no se parece a un cuadrilátero
+ * o si ocupa casi toda la foto o muy poco.
+ */
+internal fun detectarPapel(bmp: Bitmap): Map<String, Any> {
+  val w = bmp.width
+  val h = bmp.height
+  val px = IntArray(w * h)
+  bmp.getPixels(px, 0, w, 0, 0, w, h)
+  val gris = IntArray(w * h) { i -> luminancia(px[i]) }
+
+  // Umbral de Otsu.
+  val hist = IntArray(256)
+  gris.forEach { hist[it]++ }
+  val total = gris.size
+  var suma = 0.0
+  for (i in 0 until 256) suma += i * hist[i].toDouble()
+  var sumaB = 0.0
+  var pesoB = 0
+  var mejor = 0.0
+  var umbral = 128
+  var contraste = 0.0
+  for (t in 0 until 256) {
+    pesoB += hist[t]
+    if (pesoB == 0) continue
+    val pesoF = total - pesoB
+    if (pesoF == 0) break
+    sumaB += t * hist[t].toDouble()
+    val mB = sumaB / pesoB
+    val mF = (suma - sumaB) / pesoF
+    val entre = pesoB.toDouble() * pesoF * (mB - mF) * (mB - mF)
+    if (entre > mejor) {
+      mejor = entre
+      umbral = t
+      contraste = mF - mB
+    }
+  }
+
+  // Mancha clara más grande (vecinos de a 4).
+  val etiqueta = IntArray(w * h)
+  val pila = IntArray(w * h)
+  var mayor = 0
+  var mayorTam = 0
+  var actual = 0
+  for (inicio in 0 until w * h) {
+    if (gris[inicio] <= umbral || etiqueta[inicio] != 0) continue
+    actual++
+    var tope = 0
+    var tam = 0
+    pila[tope++] = inicio
+    etiqueta[inicio] = actual
+    while (tope > 0) {
+      val p = pila[--tope]
+      tam++
+      val x = p % w
+      val y = p / w
+      if (x > 0) { val q = p - 1; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+      if (x < w - 1) { val q = p + 1; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+      if (y > 0) { val q = p - w; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+      if (y < h - 1) { val q = p + w; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+    }
+    if (tam > mayorTam) {
+      mayorTam = tam
+      mayor = actual
+    }
+  }
+
+  val todo = listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0)
+  if (mayor == 0) return mapOf("puntos" to todo, "confianza" to 0.0, "contraste" to contraste)
+
+  // Puntas: arriba-izq (min x+y), arriba-der (max x-y), abajo-der (max x+y), abajo-izq (min x-y).
+  var ai = 0; var ad = 0; var bd = 0; var bi = 0
+  var minS = Int.MAX_VALUE; var maxD = Int.MIN_VALUE; var maxS = Int.MIN_VALUE; var minD = Int.MAX_VALUE
+  for (p in 0 until w * h) {
+    if (etiqueta[p] != mayor) continue
+    val x = p % w
+    val y = p / w
+    if (x + y < minS) { minS = x + y; ai = p }
+    if (x - y > maxD) { maxD = x - y; ad = p }
+    if (x + y > maxS) { maxS = x + y; bd = p }
+    if (x - y < minD) { minD = x - y; bi = p }
+  }
+  val esquinas = listOf(ai, ad, bd, bi).flatMap { listOf((it % w).toDouble(), (it / w).toDouble()) }
+
+  // Área del cuadrilátero (fórmula del zapato).
+  var area = 0.0
+  for (i in 0 until 4) {
+    val j = (i + 1) % 4
+    area += esquinas[i * 2] * esquinas[j * 2 + 1] - esquinas[j * 2] * esquinas[i * 2 + 1]
+  }
+  area = abs(area) / 2
+  val relleno = if (area > 0) mayorTam / area else 0.0 // cuánto de la figura es papel
+  val cubre = area / total // cuánto de la foto ocupa
+
+  var confianza = min(1.0, relleno) * 0.7 + 0.3
+  if (cubre < 0.12) confianza *= 0.4
+  if (cubre > 0.96) confianza *= 0.6 // la foto ya es casi toda papel: puede que no haya bordes
+  if (relleno < 0.8) confianza *= 0.6
+
+  // Si ocupa casi toda la foto, mejor no recortar.
+  val puntos = if (cubre > 0.96) todo else esquinas.mapIndexed { i, v -> v / (if (i % 2 == 0) w - 1 else h - 1) }
+  // contraste: cuánto más clara es la parte clara que la oscura (0 a 255). En una foto sin papel es bajo.
+  return mapOf("puntos" to puntos, "confianza" to confianza, "contraste" to contraste)
+}
+
+internal fun luminancia(c: Int): Int = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000

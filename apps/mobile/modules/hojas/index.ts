@@ -1,7 +1,9 @@
 // Hojas que vienen de afuera (fotos de la galería, PDF): lo que el escáner hace con la cámara.
 // Módulo nativo propio (PdfRenderer / PDFKit, Vision, Core Image): las librerías publicadas
 // renderizan los PDF a 595 px de ancho, poco para leer una factura, y ninguna endereza fotos sueltas.
-import { requireNativeModule } from "expo-modules-core";
+import { requireNativeModule, requireNativeViewManager } from "expo-modules-core";
+import type { ComponentType, Ref } from "react";
+import { Platform, type ViewProps } from "react-native";
 
 export type Filtro = "fotocopia" | "color" | "original";
 
@@ -13,9 +15,34 @@ interface HojasNativo {
   detectarBordes(uri: string): Promise<{ puntos: Esquinas; confianza: number }>;
   procesar(uri: string, puntos: Esquinas | null, filtro: Filtro): Promise<string>;
   leerTexto(uri: string): Promise<string>;
+  camaraEnVivo?: boolean;
+  compartirVarios?(uris: string[], tipo: string, titulo: string): Promise<void>;
+  armarPdf?(uris: string[], destino: string): Promise<string>;
 }
 
 const Hojas = requireNativeModule<HojasNativo>("Hojas");
+
+/**
+ * La cámara de escanear con las puntas del papel en vivo (solo Android, y solo en un APK que la
+ * traiga). Si no está, la pantalla Escanear usa la cámara común, sin puntas.
+ */
+export const camaraEnVivo = Platform.OS === "android" && Hojas.camaraEnVivo === true;
+
+export interface CamaraHojasRef {
+  /** Saca la foto, recortada a lo que se ve, y devuelve el JPG en la caché. */
+  sacar(): Promise<string>;
+}
+
+export interface CamaraHojasProps extends ViewProps {
+  ref?: Ref<CamaraHojasRef>;
+  linterna?: boolean;
+  /** Dónde está el papel en el visor (0 a 1), unas 10 veces por segundo. */
+  onBordes?: (e: { nativeEvent: { puntos: Esquinas; confianza: number } }) => void;
+  onLista?: () => void;
+  onFalla?: (e: { nativeEvent: { mensaje: string } }) => void;
+}
+
+export const CamaraHojas: ComponentType<CamaraHojasProps> | null = camaraEnVivo ? requireNativeViewManager<CamaraHojasProps>("Hojas") : null;
 
 export const ESQUINAS_TODA: Esquinas = [0, 0, 1, 0, 1, 1, 0, 1];
 
@@ -53,4 +80,20 @@ export async function leerTexto(uri: string): Promise<string> {
   // Un APK compilado antes de que existiera (la app de desarrollo vieja) no la tiene: se sigue sin texto.
   if (typeof Hojas.leerTexto !== "function") return "";
   return Hojas.leerTexto(uri).catch(() => "");
+}
+
+/** Si este APK sabe abrir el menú de compartir con varios archivos juntos (Android, APK nuevo). */
+export const puedeCompartirVarios = Platform.OS === "android" && typeof Hojas.compartirVarios === "function";
+
+/** Abre el menú de compartir del sistema con varios archivos de una (WhatsApp, mail, Drive…). */
+export function compartirVarios(uris: string[], tipo: string, titulo: string): Promise<void> {
+  return Hojas.compartirVarios!(uris, tipo, titulo);
+}
+
+/** Si este APK arma el PDF él mismo, con cada página del tamaño de su foto (Android, APK nuevo). */
+export const pdfAjustado = Platform.OS === "android" && typeof Hojas.armarPdf === "function";
+
+/** Una página por foto, del tamaño de la foto. `destino`: el archivo .pdf a escribir. */
+export function armarPdfAjustado(fotos: string[], destino: string): Promise<string> {
+  return Hojas.armarPdf!(fotos, destino);
 }

@@ -142,7 +142,7 @@ export default function DocumentoPantalla() {
   async function agregarHoja() {
     const destino = { tipo: "agregar" as const, documento: doc!.id };
     const de = await elegir("Agregar hojas", [
-      { texto: "Escanear", detalle: "Con la cámara, recorta solo", icono: "escanear", valor: "escanear" as const },
+      { texto: "Escanear", detalle: "Con la cámara: sacás la foto cuando quieras", icono: "escanear", valor: "escanear" as const },
       { texto: "Fotos de la galería", detalle: "Se recortan solas y quedan como fotocopia", icono: "fotos", valor: "fotos" as const },
       { texto: "Archivo", detalle: "PDF, Word, Excel o texto: se suman todas sus hojas", icono: "archivo", valor: "archivo" as const },
     ]);

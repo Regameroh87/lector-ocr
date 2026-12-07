@@ -273,7 +273,7 @@ Fondo azul tapa, "Papelito" en condensada blanca a la izquierda, "Salir" en cele
 - **Borrar al bollo:** el renglón borrado se arruga en el lugar y cae como bollo en el botón Borrar, que se hunde con una vibración corta. 0,67 s por bollo, 60 ms entre uno y otro, hasta 8 (los que no se ven se borran sin más). La lista se cierra mientras el bollo vuela: borrar nunca espera a la animación.
 - **Esquina doblada:** reemplaza a la ruedita mientras se lee o se guarda (renglón "Leyendo", el pie). Lápiz sobre la hoja, blanca sobre la tapa. 1,4 s por vuelta.
 - **Hojitas del pie:** leyendo varias (2 a 6), una hojita por comprobante; las leídas se vuelven barquitos.
-- **Barquito:** solo en esperas de pantalla completa sobre la tapa (arranque, "Actualizando Papelito…"). 3,6 s por vuelta.
+- **Barquito:** el "cargando" a pantalla completa sobre la tapa. Al abrir la app, solo si cargar tarda más de 1 s; si no, el splash (la pila de papeles) pasa directo al inicio. En "Actualizando Papelito…" da vueltas (3,6 s cada una).
 - **Avión:** el Excel o el CSV listo sale volando desde donde se tocó, con una raya punteada (clara sobre la tapa, lápiz sobre la hoja); el menú de compartir se abre cuando ya despegó.
 
 **La Regla del Papel Quieto.** Con "Quitar animaciones" del teléfono, la esquina y el barquito quedan quietos y apenas laten, y el bollo y el avión no aparecen: se borra y se comparte directo.
