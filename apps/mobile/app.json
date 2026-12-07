@@ -130,7 +130,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "476d223c-b46e-4b5b-bb61-2a866ff3f6dd"
+        "projectId": "b1f6af9b-8303-4fed-ad6a-7f8ddce0a3f6"
       }
     },
     "owner": "regamero87",
@@ -138,7 +138,7 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/476d223c-b46e-4b5b-bb61-2a866ff3f6dd",
+      "url": "https://u.expo.dev/b1f6af9b-8303-4fed-ad6a-7f8ddce0a3f6",
       "requestHeaders": {
         "expo-channel-name": "preview"
       }
