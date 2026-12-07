@@ -82,12 +82,16 @@ export default function DocumentoPantalla() {
       { texto: "Borrar documento", valor: "borrar" as const, peligro: true },
     ]);
     if (que === "renombrar") {
-      const nombre = await pedirTexto("Nombre del documento", titulo(doc!));
-      if (nombre) actualizarDocumento(doc!.id, { nombre });
+      await renombrar();
     } else if (que === "mover") await moverACarpeta([doc!.id]);
     else if (que === "tipo") await cambiarTipo();
     else if (que === "separar") await separar();
     else if (que === "borrar") await borrar();
+  }
+
+  async function renombrar() {
+    const nombre = await pedirTexto("Nombre del documento", titulo(doc!));
+    if (nombre?.trim()) actualizarDocumento(doc!.id, { nombre: nombre.trim() });
   }
 
   async function cambiarTipo() {
@@ -258,6 +262,7 @@ export default function DocumentoPantalla() {
             </View>
           }
         />
+        <Campo etiqueta="Nombre" valor={titulo(doc)} onPress={renombrar} />
         <Campo etiqueta="Tipo" valor={doc.tipo.nombre} onPress={cambiarTipo} />
         <Campo etiqueta="Carpeta" valor={carpeta?.nombre ?? "Ninguna"} onPress={() => moverACarpeta([doc.id])} />
 

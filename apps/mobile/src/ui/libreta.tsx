@@ -43,6 +43,7 @@ const ICONOS = {
   todos: 0xe877,
   ninguno: 0xe9d3,
   mover: 0xe675,
+  renombrar: 0xe3c9,
   texto: 0xe873,
   info: 0xe88e,
 } as const;

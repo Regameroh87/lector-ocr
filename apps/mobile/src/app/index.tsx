@@ -8,7 +8,7 @@ import * as Haptics from "expo-haptics";
 import { LayoutAnimation, Pressable, ScrollView, SectionList, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { borrarDocumento, unirDocumentos, useCarpetas, useDocumentos, type Documento } from "@/lib/almacen";
+import { actualizarDocumento, borrarDocumento, unirDocumentos, useCarpetas, useDocumentos, type Documento } from "@/lib/almacen";
 import { esRemito, resumir, textoEstado, tipoSugerido, tonoControl } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
@@ -330,6 +330,15 @@ export default function Inicio() {
     if (nuevo) router.push({ pathname: "/documento/[id]", params: { id: nuevo.id } });
   }
 
+  async function renombrar() {
+    const d = elegidos[0];
+    if (elegidos.length !== 1 || !d) return;
+    const nombre = await pedirTexto("Nombre del documento", titulo(d));
+    if (!nombre?.trim()) return;
+    actualizarDocumento(d.id, { nombre: nombre.trim() });
+    setSeleccion(null);
+  }
+
   async function mover() {
     if (!elegidos.length) return avisar("aviso", "No elegiste ningún documento");
     if (await moverACarpeta(elegidos.map((d) => d.id))) setSeleccion(null);
@@ -570,9 +579,12 @@ export default function Inicio() {
           <View style={{ flexDirection: "row" }}>
             <AccionTapa icono="compartir" texto="Compartir" etiqueta="Compartir los elegidos en PDF" deshabilitado={!elegidos.length} onPress={compartirElegidos} />
             <AccionTapa icono="mover" texto="Mover" etiqueta="Mover a carpeta" deshabilitado={!elegidos.length} onPress={mover} />
-            {/* Un solo documento de varias hojas: en lugar de Unir, Separar. */}
-            {elegidos.length === 1 && elegidos[0].paginas.length > 1 ? (
-              <AccionTapa icono="fotos" texto="Separar" etiqueta="Separar en varios documentos" onPress={separarElegido} />
+            {/* Un solo documento: en lugar de Unir, Renombrar (y Separar si tiene varias hojas). */}
+            {elegidos.length === 1 ? (
+              <>
+                <AccionTapa icono="renombrar" texto="Renombrar" etiqueta="Cambiar el nombre del documento" onPress={renombrar} />
+                {elegidos[0].paginas.length > 1 && <AccionTapa icono="fotos" texto="Separar" etiqueta="Separar en varios documentos" onPress={separarElegido} />}
+              </>
             ) : (
               <AccionTapa icono="archivo" texto="Unir" etiqueta="Unir en un documento" deshabilitado={elegidos.length < 2} onPress={unir} />
             )}
