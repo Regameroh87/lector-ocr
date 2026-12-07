@@ -1,0 +1,190 @@
+// Cómo entran los papeles que no vienen de la cámara: fotos de la galería, archivos (PDF o imágenes)
+// y lo que se comparte a Papelito desde otra app.
+// - Los PDF entran directo, como documento, con su original guardado.
+// - Las fotos pasan por la revisión (bordes, enderezar, fotocopia) antes de guardarse.
+import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
+import { useSyncExternalStore } from "react";
+import { detectarBordes, paginasDePdf, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
+import { achicar } from "./procesar";
+
+export const MAX_HOJAS = 40;
+
+/** Un archivo elegido o compartido. */
+export interface Archivo {
+  uri: string;
+  nombre: string;
+  mime: string | null;
+}
+
+export function esPdf(a: Archivo): boolean {
+  return a.mime === "application/pdf" || a.nombre.toLowerCase().endsWith(".pdf");
+}
+
+export function esImagen(a: Archivo): boolean {
+  return !!a.mime?.startsWith("image/") || /\.(jpe?g|png|heic|heif|webp)$/i.test(a.nombre);
+}
+
+/** "Factura_0001.pdf" → "Factura_0001". */
+export function sinExtension(nombre: string): string {
+  return nombre.replace(/\.[^.]+$/, "").trim();
+}
+
+export async function elegirFotos(): Promise<string[]> {
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, orderedSelection: true, selectionLimit: MAX_HOJAS, quality: 1 });
+  return r.canceled ? [] : r.assets.map((a) => a.uri);
+}
+
+export async function elegirArchivos(): Promise<Archivo[]> {
+  const r = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/*"], multiple: true, copyToCacheDirectory: true });
+  return r.canceled ? [] : r.assets.map((a) => ({ uri: a.uri, nombre: a.name, mime: a.mimeType ?? null }));
+}
+
+export { paginasDePdf };
+
+// ---- Revisión de fotos ----
+
+export type EstadoHoja = "procesando" | "lista" | "error";
+
+export interface HojaRevision {
+  id: string;
+  /** La foto normalizada (rotación aplicada, lado largo hasta 2400 px). Las esquinas se refieren a esta. */
+  base: string;
+  esquinas: Esquinas | null;
+  /** Por debajo de 0,6 se marca con ⚠ para que la persona la mire. */
+  confianza: number;
+  /** null: usa el filtro de toda la tanda. */
+  filtro: Filtro | null;
+  /** La hoja ya enderezada y filtrada (lo que se guarda). */
+  resultado: string | null;
+  estado: EstadoHoja;
+}
+
+/** Adónde van las hojas cuando se toca "Listo". */
+/**
+ * Adónde van las hojas: documentos nuevos (en una carpeta, y con `clase` si se escaneó desde el chip
+ * Facturas o Remitos: ya se sabe qué son) o sumadas a un documento que ya existe.
+ */
+export type Destino = { tipo: "nuevo"; carpeta: string | null; clase?: "factura" | "remito" } | { tipo: "agregar"; documento: string };
+
+interface Revision {
+  hojas: HojaRevision[];
+  filtro: Filtro;
+  destino: Destino;
+}
+
+let revision: Revision | null = null;
+const oyentes = new Set<() => void>();
+
+function avisarCambio() {
+  oyentes.forEach((f) => f());
+}
+
+function suscribir(f: () => void) {
+  oyentes.add(f);
+  return () => oyentes.delete(f);
+}
+
+export function useRevision(): Revision | null {
+  return useSyncExternalStore(suscribir, () => revision);
+}
+
+export function obtenerRevision(): Revision | null {
+  return revision;
+}
+
+function cambiarHoja(id: string, cambios: Partial<HojaRevision>) {
+  if (!revision) return;
+  revision = { ...revision, hojas: revision.hojas.map((h) => (h.id === id ? { ...h, ...cambios } : h)) };
+  avisarCambio();
+}
+
+export function filtroDe(h: HojaRevision): Filtro {
+  return h.filtro ?? revision?.filtro ?? "fotocopia";
+}
+
+/** Vuelve a armar el resultado de una hoja con sus esquinas y su filtro. */
+export async function rehacer(id: string) {
+  const h = revision?.hojas.find((x) => x.id === id);
+  if (!h) return;
+  cambiarHoja(id, { estado: "procesando" });
+  try {
+    const resultado = await procesarHoja(h.base, h.esquinas, filtroDe(h));
+    cambiarHoja(id, { resultado, estado: "lista" });
+  } catch (e) {
+    console.warn("[revision]", e);
+    cambiarHoja(id, { estado: "error" });
+  }
+}
+
+/** Abre la pantalla de revisión con estas fotos y las va procesando de a una. */
+export function revisarFotos(fotos: string[], destino: Destino) {
+  const hojas: HojaRevision[] = fotos.slice(0, MAX_HOJAS).map((base, i) => ({
+    id: `${Date.now().toString(36)}-${i}`,
+    base,
+    esquinas: null,
+    confianza: 1,
+    filtro: null,
+    resultado: null,
+    estado: "procesando",
+  }));
+  revision = { hojas, filtro: "fotocopia", destino };
+  avisarCambio();
+  router.push("/revisar");
+  void (async () => {
+    for (const h of hojas) {
+      if (!revision?.hojas.some((x) => x.id === h.id)) continue; // la sacaron o se cerró la revisión
+      try {
+        const base = await achicar(h.base, 2400, 0.92); // aplica la rotación de la foto (EXIF)
+        const { puntos, confianza } = await detectarBordes(base);
+        cambiarHoja(h.id, { base, esquinas: puntos, confianza });
+        await rehacer(h.id);
+      } catch (e) {
+        console.warn("[revision]", e);
+        cambiarHoja(h.id, { estado: "error" });
+      }
+    }
+  })();
+}
+
+export function cambiarFiltroGeneral(filtro: Filtro) {
+  if (!revision) return;
+  revision = { ...revision, filtro };
+  avisarCambio();
+  revision.hojas.filter((h) => !h.filtro && h.estado !== "procesando").forEach((h) => void rehacer(h.id));
+}
+
+export function editarHoja(id: string, cambios: { esquinas?: Esquinas | null; filtro?: Filtro | null; base?: string; confianza?: number }) {
+  cambiarHoja(id, cambios);
+  return rehacer(id);
+}
+
+export function sacarHoja(id: string) {
+  if (!revision) return;
+  revision = { ...revision, hojas: revision.hojas.filter((h) => h.id !== id) };
+  avisarCambio();
+}
+
+/** Saca varias hojas de una vez (modo elegir de Revisar). */
+export function sacarHojas(ids: Set<string>) {
+  if (!revision) return;
+  revision = { ...revision, hojas: revision.hojas.filter((h) => !ids.has(h.id)) };
+  avisarCambio();
+}
+
+export function moverHoja(id: string, delta: number) {
+  if (!revision) return;
+  const hojas = [...revision.hojas];
+  const i = hojas.findIndex((h) => h.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= hojas.length) return;
+  [hojas[i], hojas[j]] = [hojas[j], hojas[i]];
+  revision = { ...revision, hojas };
+  avisarCambio();
+}
+
+export function cerrarRevision() {
+  revision = null;
+  avisarCambio();
+}

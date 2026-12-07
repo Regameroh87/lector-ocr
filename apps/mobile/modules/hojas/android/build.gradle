@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.hojas'
+version = '1.0.0'
+
+expoModule {
+  v2 true
+}
+
+dependencies {
+  // Leer el texto impreso en el teléfono (sin internet ni costo): para saber si un papel es remito o factura.
+  // Modelo latino incluido en la app (~4 MB por arquitectura), así anda sin Google Play actualizado.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
+
+android {
+  namespace "expo.modules.hojas"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}

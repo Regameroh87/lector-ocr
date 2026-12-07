@@ -37,6 +37,7 @@
       "@clerk/expo-native-components",
       "expo-sharing",
       "./plugins/variante-dev",
+      "./plugins/limites-de-compilacion",
       [
         "react-native-document-scanner-plugin",
         {
@@ -57,6 +58,20 @@
           "photosPermission": "Elegí fotos de facturas o remitos para extraer sus datos.",
           "cameraPermission": "La cámara se usa para escanear facturas, tickets y remitos.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "disableIOS": true,
+          "androidIntentFilters": [
+            "image/*",
+            "application/pdf"
+          ],
+          "androidMultiIntentFilters": [
+            "image/*",
+            "application/pdf"
+          ]
         }
       ]
     ],

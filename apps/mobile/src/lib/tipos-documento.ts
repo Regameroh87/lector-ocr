@@ -1,6 +1,15 @@
 import type { PlantillaServidor, TipoElegido } from "./tipos";
 
 // Tipos que vienen con la app. Las plantillas del servidor se suman a estos.
+
+/** Un papel cualquiera: se guarda, se comparte y se imprime, pero no se leen datos. */
+export const TIPO_DOCUMENTO: TipoElegido = {
+  clave: "documento",
+  nombre: "Documento",
+  plantilla: null,
+  campos: [],
+};
+
 export const TIPO_FACTURA: TipoElegido = {
   clave: "factura",
   nombre: "Factura / ticket",
@@ -30,7 +39,16 @@ export const TIPO_REMITO: TipoElegido = {
   ],
 };
 
-export const TIPOS_FIJOS = [TIPO_FACTURA, TIPO_REMITO];
+export const TIPOS_FIJOS = [TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO];
+
+/** Si a este tipo se le pueden leer datos (todo menos Documento). */
+export function seLee(tipo: TipoElegido): boolean {
+  return tipo.clave !== TIPO_DOCUMENTO.clave;
+}
+
+export function esFactura(tipo: TipoElegido): boolean {
+  return tipo.clave === TIPO_FACTURA.clave;
+}
 
 export function tipoDePlantilla(p: PlantillaServidor): TipoElegido {
   return {

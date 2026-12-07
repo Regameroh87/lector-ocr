@@ -3,8 +3,8 @@
 import { File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { uriPagina, type Documento } from "./almacen";
-import { numeroComprobante } from "./formato";
+import { uriOriginal, uriPagina, type Documento } from "./almacen";
+import { titulo } from "./formato";
 
 // A4 a 72 ppp.
 const ANCHO = 595;
@@ -25,21 +25,21 @@ async function armarHtml(doc: Documento): Promise<string> {
   </style></head><body>${paginas}</body></html>`;
 }
 
-/** Nombre del archivo: el número del comprobante si ya se leyó, si no la fecha del escaneo. */
+/** Nombre del archivo: el del documento, sin caracteres que los sistemas de archivos no aceptan. */
 function nombrePdf(doc: Documento): string {
-  const f = doc.resultado?.factura;
-  const numero = f ? numeroComprobante(f) : null;
-  const d = new Date(doc.creadoEn);
-  const dos = (n: number) => String(n).padStart(2, "0");
-  const fecha = `${dos(d.getDate())}-${dos(d.getMonth() + 1)}-${d.getFullYear()} ${dos(d.getHours())}.${dos(d.getMinutes())}`;
-  const base = numero ? `${doc.tipo.nombre} ${numero}` : `${doc.tipo.nombre} ${fecha}`;
-  return `${base.replace(/[\\/:*?"<>|]/g, "-").trim()}.pdf`;
+  return `${titulo(doc).replace(/[\\/:*?"<>|]/g, "-").trim()}.pdf`;
 }
 
+/** El PDF original si se importó y no se tocaron las hojas; si no, uno armado con las fotos. */
 export async function armarPdf(doc: Documento): Promise<File> {
-  const { uri } = await Print.printToFileAsync({ html: await armarHtml(doc), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
   const destino = new File(Paths.cache, nombrePdf(doc));
   if (destino.exists) destino.delete();
+  const original = doc.original ? new File(uriOriginal(doc.original)) : null;
+  if (original?.exists) {
+    await original.copy(destino);
+    return destino;
+  }
+  const { uri } = await Print.printToFileAsync({ html: await armarHtml(doc), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
   new File(uri).moveSync(destino);
   return destino;
 }
@@ -52,7 +52,9 @@ export async function compartirPdf(doc: Documento) {
 /** Abre el diálogo de impresión del sistema. Si el usuario lo cierra sin imprimir, no es un error. */
 export async function imprimir(doc: Documento) {
   try {
-    await Print.printAsync({ html: await armarHtml(doc), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const original = doc.original ? new File(uriOriginal(doc.original)) : null;
+    if (original?.exists) await Print.printAsync({ uri: original.uri });
+    else await Print.printAsync({ html: await armarHtml(doc), width: ANCHO, height: ALTO, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
   } catch (err) {
     // iOS rechaza la promesa cuando se cierra el diálogo sin imprimir.
     if (err instanceof Error && /did not complete|cancel/i.test(err.message)) return;

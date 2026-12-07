@@ -107,7 +107,7 @@ components:
 
 # Design System: Papelito
 
-<!-- Fuente de verdad: el código entregado. Tokens en src/ui/estilos.ts (export `libreta`) y su uso en src/app/index.tsx. No hay capturas: la app no se compiló en esta pasada, así que nada de lo que sigue está verificado en pantalla. -->
+<!-- Fuente de verdad: el código entregado. Tokens en src/ui/estilos.ts (export `libreta`), piezas en src/ui/libreta.tsx. Las pantallas Controlar, avisos y Actualizando (06/12/2026) todavía no se vieron en un teléfono. -->
 
 ## Overview
 
@@ -117,12 +117,14 @@ Cada comprobante es un renglón de la libreta donde el comercio anota lo que ent
 
 La densidad es la de un cuaderno: un renglón por comprobante, alto fijo, sin tarjetas ni sombras. El estado se lee por forma y por color, como lo marcaría alguien a mano: subrayado lo que falta leer, doble raya ámbar lo que hay que revisar, verde lo que está listo. La letra manuscrita aparece una sola vez por día y nunca para datos que se copian.
 
-Alcance actual: solo la pantalla de inicio (`src/app/index.tsx`) lleva este mundo. Documento (`documento/[id].tsx`), Controlar (`controlar/[id].tsx`), los avisos (`ui/avisos.tsx`), `EstadoChip.tsx` y el fondo del `Stack` en `_layout.tsx` siguen con la paleta zinc anterior (`c` / `e` en `estilos.ts`: fondo `#fbfbfa`, tarjetas blancas con borde `#e4e4e7` y radio 12, botón negro). Esas pantallas están pendientes de migrar; este documento describe el destino, no lo que ya ven.
+Alcance: todas las pantallas llevan este mundo (inicio, documento, revisar hojas, acomodar hoja, controlar mercadería, los diálogos, los avisos y "Actualizando Papelito…"). La paleta zinc anterior (`c` / `e`) se sacó de `estilos.ts`. Las piezas comunes están en `src/ui/libreta.tsx`: `Rotulo`, `Renglon`, `Dato`, `AccionHoja`, `Pie`, `BotonTapa`, `ChipTapa`, `EstadoTapa`, `Marca`, `Icono`, `BotonEncabezado`, `encabezadoTapa` y `colorControl`. Una pantalla nueva se arma con esas piezas, no con estilos sueltos.
+
+Decisiones del dueño que cambiaron el inicio original: no se muestra "llevamos $" (lo gastado queda para más adelante) y la etiqueta blanca "COMPROBANTES / Armar Excel" se cambió por el buscador y los chips de filtro (Todos · Facturas · Remitos · carpetas); el Excel se arma desde el modo "Elegir".
 
 **Key Characteristics:**
 - Tapa azul de cuaderno arriba y abajo; hoja rayada en el medio.
 - Renglones de 64 dp con margen rojo a 64 dp del borde izquierdo.
-- Mayúsculas condensadas para días y títulos; lápiz manuscrito solo para "llevamos $".
+- Mayúsculas condensadas para días, rótulos y títulos. La letra a lápiz (Caveat) queda reservada para el subtotal del día, que hoy no se muestra.
 - Estado por forma (subrayado, doble raya) y color, nunca por pastillas de color.
 - Plano: sin sombras, sin tarjetas sobre la hoja.
 
@@ -141,9 +143,9 @@ Una tapa azul saturada contra una hoja fría casi blanca, con una sola línea ro
 - **Raya celeste** (renglon): la línea inferior de 1 dp de cada renglón y encabezado de día.
 - **Renglón marcado** (renglon-elegido): fondo del renglón al tocarlo o cuando está elegido para exportar.
 - **Tinta** (tinta): número de comprobante ya leído, importe, título de la etiqueta de resumen.
-- **Lápiz** (lapiz): hora, proveedor, "Sin leer", "Leyendo", el "llevamos $", el número de versión, el título de un comprobante todavía sin leer.
+- **Lápiz** (lapiz): hora, proveedor, "Sin leer", "Leyendo", el número de versión, el título de un comprobante todavía sin leer.
 - **Papel blanco** (papel-blanco): etiqueta de resumen sobre la tapa, botón principal, texto sobre la tapa.
-- **Celeste sobre tapa** (tapa-tinta-clara): texto secundario sobre la tapa ("Salir", la cuenta de elegidos).
+- **Celeste sobre tapa** (tapa-tinta-clara): texto secundario sobre la tapa ("Salir", la cuenta de elegidos, el detalle de "Actualizando Papelito…").
 - **Borde sobre tapa** (tapa-borde): contorno de los botones secundarios del pie.
 
 ### Estado
@@ -169,8 +171,8 @@ Contraste: lápiz (`#5f6779`) da 5,33:1 sobre la hoja y 4,87:1 sobre el renglón
 ### Hierarchy
 - **Display** (Roboto Condensed 700, 24 dp): "Papelito" en la tapa. Único.
 - **Headline** (Roboto Condensed 700, 18 dp, mayúsculas): título del estado vacío.
-- **Title** (Roboto Condensed 700, 14 dp, mayúsculas, espaciado 0,7): encabezado de día ("HOY · VIERNES 5"). La etiqueta "COMPROBANTES" usa 15 dp con espaciado 0,6.
-- **Lápiz** (Caveat 600, 22 dp): "llevamos $…" al final del encabezado de día.
+- **Title** (Roboto Condensed 700, 14 dp, mayúsculas, espaciado 0,7): encabezado de día ("HOY · VIERNES 5"). Los rótulos de las demás pantallas ("CONTADO", "COMPROBANTE", "IMPORTES") usan la misma.
+- **Lápiz** (Caveat 600, 22 dp): reservada para el subtotal del día; hoy no se usa.
 - **Body** (Roboto 500, 16 dp, cifras tabulares): título del renglón (número de comprobante o proveedor).
 - **Body chico** (Roboto 400, 13 dp): proveedor bajo el título, estados "Sin leer" / "Leyendo", textos secundarios. El texto del estado vacío usa 15 dp con interlineado 22.
 - **Importe** (Roboto 500, 17 dp, cifras tabulares): total a la derecha.
@@ -186,9 +188,9 @@ Contraste: lápiz (`#5f6779`) da 5,33:1 sobre la hoja y 4,87:1 sobre el renglón
 
 La pantalla es una libreta vertical: tapa arriba (respeta el área segura, fila de 56 dp, 20 dp de margen izquierdo), lista en el medio y pie fijo abajo, absoluto, que respeta el área segura inferior; la lista deja 120 dp más el área segura de colchón para que el último renglón no quede tapado.
 
-Todo el ritmo vertical sale de un renglón de 64 dp: encabezados de día y renglones miden 64 (el renglón puede crecer, nunca achicarse). El margen rojo está a 64 dp del borde izquierdo; la columna de la hora ocupa exactamente esos 64 dp y el contenido empieza 14 dp después del margen (12 dp para el texto del encabezado). El borde derecho deja 20 dp. El pie usa 16 dp laterales, 12 dp arriba y abajo y 10 dp entre botones; "Escanear" ocupa el doble de ancho que "Fotos".
+Todo el ritmo vertical sale de un renglón de 64 dp: encabezados de día y renglones miden 64 (el renglón puede crecer, nunca achicarse). El margen rojo está a 64 dp del borde izquierdo; la columna de la hora ocupa exactamente esos 64 dp y el contenido empieza 14 dp después del margen (12 dp para el texto del encabezado). El borde derecho deja 20 dp. El pie usa 16 dp laterales, 12 dp arriba y abajo y 10 dp entre botones; "Escanear" ocupa el doble de ancho que "Importar".
 
-Los objetivos táctiles miden al menos 48 dp ("Salir", "Armar Excel") y los botones del pie 56 dp.
+Los objetivos táctiles miden al menos 48 dp ("Salir", "Todos/Ninguno", el buscador, − y + en Controlar) y los botones del pie 56 dp.
 
 ## Elevation & Depth
 
@@ -207,12 +209,27 @@ Rectos por defecto: renglones, encabezados y la tapa no tienen esquinas redondea
 Viven sobre la tapa azul.
 - **Forma:** 56 dp de alto, esquinas de 16 dp.
 - **Principal:** fondo blanco, texto azul tapa en Roboto 600 16 dp ("Escanear", "Excel").
-- **Secundario:** sin fondo, contorno blanco al 55 % de 1,5 dp, texto blanco ("Fotos", "CSV", "Cancelar").
+- **Secundario:** sin fondo, contorno blanco al 55 % de 1,5 dp, texto blanco ("Importar", "Mover", "Cancelar").
 - **Presionado / cargando:** opacidad 0,85 al tocar; 0,6 y un indicador blanco mientras carga.
 - **Estado en curso:** cuando se guarda o se lee, el pie reemplaza los botones por un indicador y el texto ("Leyendo 1 de 3…") en blanco, a la misma altura de 56 dp.
 
-### Etiqueta de resumen
-Rectángulo blanco con esquinas de 8 dp dentro de la tapa: "COMPROBANTES" en condensada, debajo la cuenta en lápiz ("12 en total · 3 sin leer") y a la derecha la acción "Armar Excel" en azul tapa, 500, 48 dp de alto.
+### Buscador
+Campo blanco de 48 dp con esquinas de 8 dp dentro de la tapa, lupa en lápiz y "Buscar por nombre, proveedor, CUIT o número". Debajo, los chips de filtro (`ChipTapa`): contorno blanco, el activo lleno de blanco con texto azul.
+
+### Etiqueta sobre la tapa
+Rectángulo blanco con esquinas de 8 dp apoyado en la tapa, sin sombra. Lo usan el buscador y, en Controlar, lo último que leyó la cámara (ícono y palabra en el color del estado, descripción en tinta).
+
+### Avisos
+Etiqueta blanca con contorno azul tapa de 1,5 dp y esquinas de 16 dp, sin sombra, arriba del pie. El ícono va en el color del estado (verde listo, ámbar aviso, rojo error), el título en tinta y el detalle en lápiz. Se lee igual sobre la hoja que sobre el pie azul. Al tocarlo se va.
+
+### Controlar mercadería
+La cámara es una ventana con esquinas de 16 dp dentro de la tapa, con una raya blanca para apuntar; debajo, la etiqueta con la última lectura y la linterna (56 dp, contorno; prendida, llena de blanco). En la hoja: el rótulo "Contado" con la cuenta, y su raya se llena de azul con lo recibido (verde al completar). Cada producto anota en la columna del margen "contado/esperado" y una palabra ("Listo" verde, "Falta" lápiz, "Sobra" rojo, "Contar" ámbar), con − y + de 48 dp a la derecha. Mientras se escribe un código a mano la cámara se esconde.
+
+### Color del control de un remito
+Uno solo en todas las pantallas (`colorControl`): verde si está completo, lápiz si solo falta (puede seguir llegando), rojo si llegó algo de más o fuera del remito.
+
+### Actualizando Papelito
+Tapa azul de punta a punta, como el arranque: indicador blanco, "Actualizando Papelito…" en condensada blanca de 24 dp y el detalle en celeste.
 
 ### Encabezado de día
 Renglón de 64 dp con el texto apoyado abajo (8 dp de aire), raya celeste debajo y el margen cruzándolo. Título en condensada azul; si hay importes leídos en pesos, "llevamos $…" a lápiz al final.
@@ -230,7 +247,7 @@ Renglón de 64 dp con el texto apoyado abajo (8 dp de aire), raya celeste debajo
 En modo exportar, la hora se reemplaza por un círculo de 22 dp: vacío con contorno lápiz de 1,5 dp, o lleno de azul tapa con un tilde blanco dibujado con bordes (no es un glifo).
 
 ### Barra de tapa
-Fondo azul tapa, "Papelito" en condensada blanca a la izquierda, "Salir" en celeste a la derecha, y debajo la etiqueta de resumen cuando hay documentos. La barra de estado va en claro.
+Fondo azul tapa, "Papelito" en condensada blanca a la izquierda, "Salir" en celeste a la derecha, y debajo el buscador y los chips cuando hay documentos. En las demás pantallas, el encabezado (`encabezadoTapa`) es la misma tapa con el título en condensada blanca de 20 dp. La barra de estado va en claro.
 
 ## Do's and Don'ts
 
@@ -243,6 +260,7 @@ Fondo azul tapa, "Papelito" en condensada blanca a la izquierda, "Salir" en cele
 
 ### Don't:
 - **Don't** usar Caveat para nada que no sea el subtotal del día.
+- **Don't** pintar el mismo estado de colores distintos en dos pantallas: el control de un remito sale siempre de `colorControl`.
 - **Don't** usar el rojo de margen para texto, íconos o estados; el error tiene su propio rojo.
 - **Don't** poner tarjetas, sombras ni renglones con esquinas redondeadas sobre la hoja.
 - **Don't** pintar bloques azules dentro de la hoja; el azul es tapa, rótulo y la marca de elección.

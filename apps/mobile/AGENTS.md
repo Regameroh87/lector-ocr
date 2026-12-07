@@ -46,13 +46,20 @@ App de escaneo de facturas, tickets y remitos. Es `apps/mobile` del monorepo y e
 
 ## Cómo funciona
 
-- Login con Clerk (`@clerk/expo` + `AuthView` nativo), misma instancia y usuarios que la web. Las llamadas llevan `Authorization: Bearer <getToken()>`; el `proxy.ts` de la web las acepta.
-- Escanear es solo escanear: el documento queda en estado `escaneado` (las fotos, sin datos) y se puede compartir en PDF o imprimir. Los datos se leen con el modelo recién cuando hacen falta: "Leer datos" en el documento, o al armar el Excel/CSV desde la lista (lee los elegidos que falten y exporta los que salieron bien).
-- Inicio (`src/app/index.tsx`): "Escanear" abre el escáner nativo directo (`react-native-document-scanner-plugin`: VisionKit / ML Kit) y "Fotos" la galería. No hay pantalla intermedia. Con varias hojas pregunta una vez cómo repartirlas (un documento, una por hoja o separar sola, que usa internet). Si queda un documento, lo abre.
-- El tipo (Factura/ticket por defecto, Remito o una plantilla del servidor, `src/lib/usar-tipos.ts`) se elige en la pantalla del documento, antes de "Leer datos".
+- Escáner general (cualquier papel) con lo propio de facturas y remitos. Se usa **sin cuenta**: escanear, importar, compartir, imprimir, carpetas. Clerk (`@clerk/expo` + `AuthView` nativo, misma instancia que la web) se pide recién al leer datos, exportar o "Separar sola" (`/ingresar`, modal). Las llamadas llevan `Authorization: Bearer <getToken()>`; el `proxy.ts` de la web las acepta.
+- Un papel nuevo entra como **Documento** (`TIPO_DOCUMENTO`, no se lee); si tiene QR fiscal de ARCA, como **Factura**. El tipo se cambia desde el menú ⋯ del documento (Factura, Remito o plantillas del servidor, `src/lib/usar-tipos.ts`). "Leer datos" solo aparece en los tipos que se leen (`seLee`).
+- Nombre: el que pone el usuario; si no, "Proveedor · Número" cuando se leyó; si no, "Escaneo dd/mm hh:mm" (`titulo()` en `formato.ts`). Los PDF importados toman el nombre del archivo.
+- Inicio (`src/app/index.tsx`): lista por día con buscador (nombre, proveedor, CUIT, número), filtros *Todos · Facturas · Remitos* y las carpetas que crea el usuario (mantener apretada una carpeta: renombrar/borrar). Abajo **Importar** (menú: fotos o archivo) y **Escanear**. "Elegir" (o mantener apretado un renglón) para **Mover**, **Unir** o **Excel/CSV** (por ahora solo facturas; avisa cuántas quedaron afuera). Lo nuevo entra en la carpeta que se está mirando.
+- Entrada de papeles (`src/ui/usar-entrada.ts`, `src/lib/entrada.ts`):
+  - Escanear: el escáner nativo (`react-native-document-scanner-plugin`: ML Kit / VisionKit) y se guarda directo; con varias hojas pregunta cómo repartirlas.
+  - Fotos (galería o imágenes de Archivos): pasan por **Revisar** (`src/app/revisar.tsx`): la app detecta los bordes, endereza y aplica Fotocopia (por defecto), Color u Original; marca con ⚠ las de confianza < 0,6. Tocar una abre `src/app/hoja.tsx` (esquinas, girar, filtro, sacar).
+  - PDF (`expo-document-picker`): entran directo, como CamScanner. Varios archivos: pregunta "¿separados o en uno solo?". Se guarda el PDF original (`originales/`) y es el que se comparte e imprime mientras no cambien las hojas.
+  - Compartir → Papelito desde otra app (`expo-share-intent`, solo Android; iOS desactivado hasta tener un iPhone para probar la extensión).
+- Módulo nativo propio `modules/hojas` (Kotlin: PdfRenderer, Otsu + mancha más grande para los bordes, `Matrix.setPolyToPoly`, división por el fondo para la fotocopia; Swift: PDFKit, Vision, Core Image). Las librerías publicadas renderizan PDF a 595 px y ninguna endereza fotos sueltas. Cambiarlo pide APK nuevo.
+- Documento (`src/app/documento/[id].tsx`): hojas (tocar = acomodar; mantener apretada = mover/sacar), "+ Hoja" (escanear o importar), Compartir PDF, Imprimir, menú ⋯ (Renombrar, Mover a carpeta, Cambiar tipo, Borrar). Los menús de más de 3 opciones y los pedidos de texto usan `src/ui/dialogos.tsx` (el Alert de Android muestra hasta 3 botones y no tiene campo de texto).
 - `src/lib/procesar.ts`: achica páginas (1600 px, JPG 0.7), lee el QR fiscal con `scanFromURLAsync`, separa documentos (`auto` usa `/api/segmentar` + `@lector/core/segmentar`). `leer()` / `leerYEsperar()` extraen de a uno con `/api/extract` (máx. 5 páginas: primeras 3 + últimas 2).
 - `src/lib/pdf.ts`: PDF A4 con una foto por página (`expo-print`, fotos en base64) para compartir o imprimir.
-- `src/lib/almacen.ts`: documentos en `documentos.json` y páginas en `paginas/` (expo-file-system). Nada se guarda en el servidor.
+- `src/lib/almacen.ts`: documentos en `documentos.json`, páginas en `paginas/`, PDF originales en `originales/` y carpetas en `carpetas.json` (expo-file-system). Nada se guarda en el servidor.
 - `src/lib/tipos-documento.ts`: el Remito es una plantilla fija (no fiscal) con campos propios; se manda como `plantilla` + `campos`.
 - `src/lib/exportar.ts`: Excel (`.xlsx` armado a mano con `fflate`: hoja Comprobantes + hoja Ítems, fechas e importes como números) y CSV con `;` y coma decimal (para importar en sistemas contables). Se comparten con expo-sharing.
 - `@lector/core` (`packages/core`): QR fiscal, separación y los tipos de la respuesta de `/api/extract`, compartidos con la web. `src/lib/tipos.ts` los reexporta.
@@ -60,18 +67,22 @@ App de escaneo de facturas, tickets y remitos. Es `apps/mobile` del monorepo y e
 ## Correr
 
 - **El dueño usa Android y compila siempre en local (nada de EAS Build en la nube, tarda mucho). No conecta el teléfono: compila un APK y se lo manda por WhatsApp.** No sugerir comandos de iOS, `eas build` sin `--local` ni nada que pida el teléfono conectado.
-  - APK de release (anda solo, API de producción, canal `preview`): `npx expo prebuild --platform android --clean && cd android && ./gradlew assembleRelease`. Queda en `android/app/build/outputs/apk/release/app-release.apk`. Hace falta `--clean` cuando cambian librerías nativas, `app.json` o los íconos.
+  - APK de release (anda solo, API de producción, canal `preview`): `npx expo prebuild --platform android --clean && cd android && ./gradlew assembleRelease`. El plugin `plugins/limites-de-compilacion.js` deja la caché de Gradle prendida, el paralelo apagado (no se come la memoria) y solo `arm64-v8a` (el APK no instala en teléfonos de 32 bits). Queda en `android/app/build/outputs/apk/release/app-release.apk`. Hace falta `--clean` cuando cambian librerías nativas, `app.json` o los íconos.
   - El APK sale firmado con la clave de debug de la plantilla: sirve para instalarlo a mano, no para Play Store.
   - Las builds locales no leen `eas.json`: el canal de EAS Update sale de `updates.requestHeaders` en `app.json`.
 - `.env.local`: `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` (la misma de la web) y `EXPO_PUBLIC_API_URL` (por defecto `http://localhost:3000`; en un celular real, la IP de la Mac o la URL de Vercel).
 - Levantar la web: `npm run dev:web` desde la raíz del monorepo.
 - `npm install` siempre desde la raíz. `npx expo run:ios` desde `apps/mobile` (dev build; necesita `LANG=en_US.UTF-8` para CocoaPods). No anda en Expo Go.
-- El simulador no tiene cámara: usar "Elegir fotos".
+- El simulador no tiene cámara: usar Importar.
 
 ## Actualizaciones por aire (EAS Update)
 
 - Proyecto de EAS: `@regamero87/lector-ocr-mobile`. Cada perfil de `eas.json` tiene su canal (`development`, `preview`, `production`).
-- Cambios solo de JS o imágenes: `npx eas-cli@latest update --channel preview --message "…"` desde `apps/mobile`. La app la baja al abrirse y la aplica en la próxima apertura.
+- Cambios solo de JS o imágenes: `npm run publicar -- "Qué cambió"` desde la raíz (canal preview; `--canal development` para otro). Antes de publicar compara la huella del proyecto con la del APK más nuevo del disco y **corta si no coinciden** (la actualización quedaría en el limbo). `--probar` solo controla; `--force` publica igual. La app la baja al abrirse y la aplica en la próxima apertura.
+- Ojo: los `scripts` del `package.json` de `apps/mobile` entran en la huella. Por eso `publicar` está en el `package.json` de la raíz.
+- `eas update --environment …` **no lee `.env.local`**: por eso `publicar` arma el paquete con `expo export`, controla que tenga las `EXPO_PUBLIC_*` y sube con `--skip-bundler`. No publicar con `eas update` a mano.
+- Antes de publicar algo que toca pantallas o librerías, probarlo en **Papelito Dev** por USB: `cd android && ./gradlew assembleDebug`, `adb install -r app/build/outputs/apk/debug/app-debug.apk`, `adb reverse tcp:8081 tcp:8081`, `npx expo start --dev-client` y abrir `lectorocr://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`. Los errores salen en `adb logcat` (`ReactNativeJS`).
+- Íconos: fuente de Material Symbols (`Icono` en `src/ui/libreta.tsx`). **No usar `expo-symbols`**: en Android deja la app en negro al cargarse.
 - `runtimeVersion` usa la política `fingerprint`: si cambia algo nativo (una librería con código nativo, `app.json`, plugins), la huella cambia y la actualización no le llega a los builds viejos. En ese caso hace falta un build nuevo (`eas build`).
 
 ## Trampas conocidas

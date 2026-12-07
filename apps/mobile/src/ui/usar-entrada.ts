@@ -1,0 +1,240 @@
+// Lo que hacen los botones Escanear e Importar (en el inicio y en "+ Hoja" de un documento),
+// y lo que pasa con un archivo compartido a Papelito: de dónde salen las hojas y adónde van.
+import { useAuth } from "@clerk/expo";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useState } from "react";
+import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
+import { actualizarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
+import { elegirArchivos, elegirFotos, esImagen, esPdf, MAX_HOJAS, paginasDePdf, revisarFotos, sinExtension, type Archivo, type Destino } from "@/lib/entrada";
+import { guardarHojas, importarHojas, type Duda, type Grupo, type ModoSeparacion } from "@/lib/procesar";
+import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
+import { avisar } from "./avisos";
+import { elegir, pedirTexto, type Opcion } from "./dialogos";
+import { errorDeClave } from "../../modules/hojas";
+
+/** Con varias hojas, una sola pregunta: cómo se reparten. "Separar sola" usa el servidor: solo con cuenta. Si se cierra, van juntas. */
+async function preguntarModo(hojas: number, conCuenta: boolean): Promise<ModoSeparacion> {
+  const opciones: Opcion<ModoSeparacion>[] = [
+    { texto: "Un documento", detalle: "Todas las hojas juntas", icono: "archivo", valor: "uno" },
+    { texto: "Una por hoja", detalle: "Cada hoja es un documento aparte", icono: "fotos", valor: "cada" },
+  ];
+  if (conCuenta) opciones.push({ texto: "Separar sola", detalle: "Papelito ve dónde empieza cada comprobante (usa internet)", icono: "leer", valor: "auto" });
+  return (await elegir(`Son ${hojas} hojas`, opciones)) ?? "uno";
+}
+
+const PAPEL = {
+  remito: { uno: "un remito", varios: "remitos", tipo: "Remito", dice: "REMITO", falta: "la palabra REMITO", seccion: "Remitos" },
+  factura: { uno: "una factura", varios: "facturas", tipo: "Factura", dice: "FACTURA o TICKET", falta: "FACTURA, TICKET ni CAE", seccion: "Facturas" },
+} as const;
+
+/**
+ * Se eligió Factura o Remito y la hoja dice otra cosa, o no dice nada: se pregunta, no se cambia solo.
+ * `si`: quedarse con lo elegido. `otra`: lo que dice la hoja o, si no dice nada, `sinClase` (Documento).
+ */
+export async function preguntarDuda({ elegida, clase }: Duda, cuantos: number, sinClase: string): Promise<"si" | "otra" | null> {
+  const e = PAPEL[elegida];
+  const varias = cuantos > 1;
+  const texto = clase
+    ? `${varias ? "Las hojas dicen" : "La hoja dice"} ${PAPEL[clase].dice}.`
+    : `No encontré ${e.falta} en ${varias ? "las hojas" : "la hoja"}. Si es otro papel, como un resumen de tarjeta, dejalo como ${sinClase}: no entra en ${e.seccion}.`;
+  return elegir(
+    varias ? `¿Son ${cuantos} ${e.varios}?` : `¿Es ${e.uno}?`,
+    [
+      { texto: `Sí, ${varias ? "son" : "es"} ${varias ? e.varios : e.uno}`, icono: "listo", valor: "si" as const },
+      { texto: `Cambiar a ${clase ? PAPEL[clase].tipo : sinClase}`, icono: "texto", valor: "otra" as const },
+    ],
+    texto,
+  );
+}
+
+export function useEntrada() {
+  const { getToken, isSignedIn } = useAuth();
+  const [ocupado, setOcupado] = useState<string | null>(null);
+
+  /**
+   * Guarda hojas ya listas (escaneadas o revisadas) en su destino.
+   * `antes`: se llama justo antes de abrir el documento nuevo (la revisión lo usa para cerrarse).
+   * `desdeRevision`: el documento nuevo reemplaza a la pantalla Revisar en lugar de quedar encima
+   * (volver atrás y abrir otra pantalla a la vez dejaba Revisar vacía debajo).
+   */
+  async function guardar(hojas: string[], destino: Destino, reparto?: ModoSeparacion | Grupo[], antes?: () => void, desdeRevision = false) {
+    if (!hojas.length) return;
+    try {
+      if (destino.tipo === "agregar") {
+        setOcupado("Agregando hojas…");
+        const doc = obtenerDocumentos().find((d) => d.id === destino.documento);
+        if (!doc) return;
+        const nuevas = await guardarHojas(hojas);
+        cambiarPaginas(doc.id, [...doc.paginas, ...nuevas]);
+        antes?.();
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        return;
+      }
+      const modo = reparto ?? (hojas.length > 1 ? await preguntarModo(hojas.length, !!isSignedIn) : "uno");
+      setOcupado("Guardando…");
+      const tipo = destino.clase === "factura" ? TIPO_FACTURA : destino.clase === "remito" ? TIPO_REMITO : undefined;
+      const { docs: nuevos, sospechas } = await importarHojas(hojas, modo, () => getToken(), setOcupado, destino.carpeta, tipo);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      antes?.();
+      if (nuevos.length === 1) {
+        const ir = { pathname: "/documento/[id]" as const, params: { id: nuevos[0].id } };
+        if (desdeRevision) router.replace(ir);
+        else router.push(ir);
+      } else {
+        if (desdeRevision) router.back();
+        avisar("ok", `${nuevos.length} documentos`, "Quedaron en la lista.");
+      }
+      // Guardado con el chip Facturas o Remitos, pero la hoja dice otra cosa o nada: una pregunta por caso.
+      for (const clase of ["remito", "factura", null] as const) {
+        const grupo = sospechas.filter((x) => x.clase === clase);
+        if (!grupo.length) continue;
+        const r = await preguntarDuda(grupo[0], grupo.length, TIPO_DOCUMENTO.nombre);
+        if (!r) continue;
+        const otro = clase === "remito" ? TIPO_REMITO : clase === "factura" ? TIPO_FACTURA : TIPO_DOCUMENTO;
+        grupo.forEach((x) => actualizarDocumento(x.id, r === "otra" ? { tipo: otro, tipoConfirmado: true } : { tipoConfirmado: true }));
+      }
+    } catch (err) {
+      avisar("error", "No se pudieron guardar las hojas", err instanceof Error ? err.message : String(err));
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function escanear(destino: Destino) {
+    const r = await DocumentScanner.scanDocument({ croppedImageQuality: 90, responseType: ResponseType.ImageFilePath }).catch((err) => {
+      avisar("error", "No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
+      return null;
+    });
+    if (!r || r.status === ScanDocumentResponseStatus.Cancel || !r.scannedImages?.length) return;
+    await guardar(r.scannedImages, destino);
+  }
+
+  async function importarFotos(destino: Destino) {
+    setOcupado("Abriendo fotos…");
+    try {
+      const fotos = await elegirFotos();
+      setOcupado(null);
+      if (fotos.length) revisarFotos(fotos, destino);
+    } catch (err) {
+      setOcupado(null);
+      avisar("error", "No se pudo abrir la galería", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /**
+   * PDF e imágenes. Los PDF entran directo (cada uno un documento, o todos en uno si se elige);
+   * las imágenes van a la revisión como cualquier foto.
+   */
+  async function recibirArchivos(archivos: Archivo[], destino: Destino) {
+    const elegidos = archivos.filter(esPdf);
+    const imagenes = archivos.filter((a) => !esPdf(a) && esImagen(a)).map((a) => a.uri);
+    if (!elegidos.length && !imagenes.length) return avisar("aviso", "No hay nada para agregar", "Elegí un PDF o una imagen.");
+
+    if (elegidos.length) {
+      // De a uno: si uno no abre (roto, o con contraseña que no se sabe), los demás entran igual.
+      const pdfs: Archivo[] = [];
+      const paginas: string[][] = [];
+      const abiertosConClave = new Set<string>();
+      const sinSoporte: string[] = [];
+      const rotos: string[] = [];
+      setOcupado("Abriendo PDF…");
+      for (const p of elegidos) {
+        const nombre = sinExtension(p.nombre);
+        let clave: string | undefined;
+        for (;;) {
+          try {
+            paginas.push(await paginasDePdf(p.uri, clave));
+            pdfs.push(p);
+            if (clave) abiertosConClave.add(p.uri);
+            break;
+          } catch (err) {
+            const motivo = errorDeClave(err);
+            if (motivo === "pide") {
+              // Con contraseña: se pide (los resúmenes de tarjeta suelen venir con el DNI). Cancelar lo saltea.
+              setOcupado(null);
+              const otra = await pedirTexto(
+                "Contraseña del PDF",
+                "",
+                "Abrir",
+                `${clave ? "Esa no es la contraseña. " : ""}«${nombre}» está protegido. En los resúmenes de tarjeta suele ser el DNI del titular, sin puntos.`,
+                { secreto: true },
+              );
+              if (!otra) break;
+              clave = otra;
+              setOcupado("Abriendo PDF…");
+              continue;
+            }
+            console.warn("[pdf]", p.nombre, err);
+            // Con clave y otro error: el APK no sabe abrir con contraseña (uno compilado antes).
+            (motivo === "sin-soporte" || clave ? sinSoporte : rotos).push(nombre);
+            break;
+          }
+        }
+      }
+      setOcupado(null);
+      if (sinSoporte.length)
+        avisar(
+          "error",
+          sinSoporte.length === 1 ? "Este PDF tiene contraseña" : `${sinSoporte.length} PDF tienen contraseña`,
+          `${sinSoporte.join(", ")}. Este teléfono no puede abrirlos: guardalo sin clave desde la app del banco o mandalo por captura.`,
+        );
+      if (rotos.length) avisar("error", rotos.length === 1 ? "No se pudo abrir el PDF" : `No se pudieron abrir ${rotos.length} PDF`, `${rotos.join(", ")}. Puede estar dañado.`);
+      if (!pdfs.length) {
+        if (imagenes.length) revisarFotos(imagenes, destino);
+        return;
+      }
+      let hojas = paginas.flat();
+      if (hojas.length > MAX_HOJAS) {
+        avisar("aviso", `Se tomaron las primeras ${MAX_HOJAS} hojas`);
+        hojas = hojas.slice(0, MAX_HOJAS);
+      }
+      let grupos: Grupo[];
+      const juntos =
+        destino.tipo === "nuevo" && pdfs.length > 1
+          ? (await elegir(`Son ${pdfs.length} archivos`, [
+              { texto: "Separados", detalle: "Cada archivo es un documento", icono: "archivo", valor: "separados" },
+              { texto: "En uno solo", detalle: "Todas las hojas en un documento", icono: "tabla", valor: "uno" },
+            ])) === "uno"
+          : false;
+      if (juntos || pdfs.length === 1) {
+        grupos = [{ hojas: hojas.map((_, i) => i), nombre: sinExtension(pdfs[0].nombre), original: pdfs.length === 1 && hojas.length === paginas[0].length && !abiertosConClave.has(pdfs[0].uri) ? pdfs[0].uri : undefined }];
+      } else {
+        let desde = 0;
+        grupos = [];
+        pdfs.forEach((p, k) => {
+          const n = Math.min(paginas[k].length, hojas.length - desde);
+          if (n > 0) grupos.push({ hojas: Array.from({ length: n }, (_, i) => desde + i), nombre: sinExtension(p.nombre), original: n === paginas[k].length && !abiertosConClave.has(p.uri) ? p.uri : undefined });
+          desde += n;
+        });
+      }
+      await guardar(hojas, destino, grupos);
+    }
+    if (imagenes.length) revisarFotos(imagenes, destino);
+  }
+
+  async function importarArchivos(destino: Destino) {
+    setOcupado("Abriendo archivos…");
+    const archivos = await elegirArchivos()
+      .catch((err) => {
+        avisar("error", "No se pudo abrir el selector", err instanceof Error ? err.message : String(err));
+        return [];
+      })
+      .finally(() => setOcupado(null));
+    if (archivos.length) await recibirArchivos(archivos, destino);
+  }
+
+  const importarDe = (de: "fotos" | "archivo", destino: Destino) => (de === "fotos" ? importarFotos(destino) : importarArchivos(destino));
+
+  /** El menú de Importar: fotos de la galería o un archivo. */
+  async function importar(destino: Destino) {
+    const de = await elegir("Importar", [
+      { texto: "Fotos de la galería", detalle: "Se recortan solas y quedan como fotocopia", icono: "fotos", valor: "fotos" as const },
+      { texto: "Archivo PDF", detalle: "Entra tal cual, con todas sus hojas", icono: "archivo", valor: "archivo" as const },
+    ]);
+    if (de === "fotos") await importarFotos(destino);
+    else if (de === "archivo") await importarArchivos(destino);
+  }
+
+  return { ocupado, escanear, importar, importarDe, recibirArchivos, guardar };
+}

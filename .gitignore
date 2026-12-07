@@ -57,3 +57,6 @@ yarn-error.log*
 # Builds de Android para probar
 *.apk
 *.aab
+
+# Paquete que arma scripts/publicar.mjs
+dist-ota/

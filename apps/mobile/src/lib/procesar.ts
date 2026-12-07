@@ -6,13 +6,23 @@ import { parseQrFiscal } from "@lector/core/qr";
 import { agrupar, combinarSenales, necesitaModelo, senalesDeTexto, type SenalesPagina } from "@lector/core/segmentar";
 import { extraer, segmentar, type ObtenerToken } from "./api";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
-import { actualizarDocumento, agregarDocumentos, guardarPagina, nuevoId, obtenerDocumentos, suscribir, uriPagina, type Documento } from "./almacen";
+import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, suscribir, uriPagina, type Documento } from "./almacen";
+import { claseDeTexto, type Clase } from "@lector/core/clasificar";
+import { leerTexto } from "../../modules/hojas";
+import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "./tipos-documento";
 import type { TipoElegido } from "./tipos";
 
 /** Cómo se reparten las páginas de un escaneo en documentos. */
 export type ModoSeparacion = "uno" | "cada" | "auto";
 
-async function achicar(uri: string, ancho: number, calidad: number): Promise<string> {
+/** Un documento armado de antemano (p. ej. un archivo importado): qué hojas lleva, su PDF original y su nombre. */
+export interface Grupo {
+  hojas: number[];
+  original?: string;
+  nombre?: string;
+}
+
+export async function achicar(uri: string, ancho: number, calidad: number): Promise<string> {
   const ctx = ImageManipulator.manipulate(uri);
   ctx.resize({ width: ancho });
   const img = await ctx.renderAsync();
@@ -48,17 +58,51 @@ async function separarConModelo(paginas: string[], qrs: (string | null)[], getTo
   return agrupar(senales).grupos;
 }
 
+/** Hojas nuevas para sumar a un documento que ya existe: achicadas y guardadas. Devuelve los nombres. */
+export async function guardarHojas(imagenes: string[]): Promise<string[]> {
+  const lote = nuevoId();
+  const nombres: string[] = [];
+  for (let i = 0; i < imagenes.length; i++) nombres.push(await guardarPagina(await achicar(imagenes[i], 1600, 0.7), `${lote}-${i + 1}.jpg`));
+  return nombres;
+}
+
+/** Se eligió Factura o Remito, pero la hoja dice otra cosa (`clase`) o no dice ninguna de las dos (null). */
+export interface Duda {
+  elegida: Clase;
+  clase: Clase | null;
+}
+
 /**
- * Toma las páginas de un escaneo, las guarda y arma los documentos, sin leer los datos.
- * Devuelve los documentos que quedaron.
+ * Compara el tipo elegido con las palabras de la hoja. Sin texto (no se pudo leer) no hay duda:
+ * no se molesta por algo que no se sabe. Una factura con QR fiscal tampoco se discute.
  */
-export async function importarEscaneo(
+export function dudaDeTipo(tipo: TipoElegido, texto: string, qr: string | null): Duda | null {
+  const elegida: Clase | null = tipo.clave === TIPO_REMITO.clave ? "remito" : tipo.clave === TIPO_FACTURA.clave ? "factura" : null;
+  if (!elegida || !texto.trim() || (elegida === "factura" && qr)) return null;
+  const clase = claseDeTexto(texto);
+  return clase === elegida ? null : { elegida, clase };
+}
+
+/** Lo mismo, para un documento ya guardado: lee su primera hoja en el teléfono. */
+export async function dudaDeDocumento(doc: Documento, tipo: TipoElegido): Promise<Duda | null> {
+  if (!doc.paginas.length) return null;
+  return dudaDeTipo(tipo, await leerTexto(uriPagina(doc.paginas[0])), doc.qr);
+}
+
+/**
+ * Toma las hojas (escaneadas, fotos o páginas de PDF), las guarda y arma los documentos, sin leer los datos.
+ * `reparto`: cómo separarlas, o los grupos ya armados. Un documento con QR fiscal entra como Factura;
+ * el resto, como Documento. Devuelve los documentos que quedaron.
+ */
+export async function importarHojas(
   escaneadas: string[],
-  tipo: TipoElegido,
-  modo: ModoSeparacion,
+  reparto: ModoSeparacion | Grupo[],
   getToken: ObtenerToken,
   onProgreso?: (txt: string) => void,
-): Promise<Documento[]> {
+  carpeta?: string | null,
+  /** El tipo ya elegido (escaneado desde el chip Facturas o Remitos). Sin esto: por las palabras de la hoja o el QR fiscal. */
+  tipoElegido?: TipoElegido,
+): Promise<{ docs: Documento[]; sospechas: (Duda & { id: string })[] }> {
   const lote = nuevoId();
   onProgreso?.("Preparando páginas…");
   const nombres: string[] = [];
@@ -70,30 +114,52 @@ export async function importarEscaneo(
   onProgreso?.("Buscando códigos QR…");
   const qrs = await Promise.all(paginas.map(leerQr));
 
-  let grupos: number[][];
-  if (modo === "uno" || paginas.length === 1) grupos = [paginas.map((_, i) => i)];
-  else if (modo === "cada") grupos = paginas.map((_, i) => [i]);
+  let grupos: Grupo[];
+  if (typeof reparto !== "string") grupos = reparto;
+  else if (reparto === "uno" || paginas.length === 1) grupos = [{ hojas: paginas.map((_, i) => i) }];
+  else if (reparto === "cada") grupos = paginas.map((_, i) => ({ hojas: [i] }));
   else {
     onProgreso?.("Separando documentos…");
     try {
-      grupos = await separarConModelo(paginas, qrs, getToken);
+      grupos = (await separarConModelo(paginas, qrs, getToken)).map((hojas) => ({ hojas }));
     } catch (e) {
       console.warn("[separar]", e);
-      grupos = paginas.map((_, i) => [i]); // si falla, una página por documento
+      grupos = paginas.map((_, i) => ({ hojas: [i] })); // si falla, una página por documento
     }
   }
 
   const creadoEn = new Date().toISOString();
-  const docs: Documento[] = grupos.map((g) => ({
-    id: nuevoId(),
-    creadoEn,
-    paginas: g.map((i) => nombres[i]),
-    qr: g.map((i) => qrs[i]).find(Boolean) ?? null,
-    tipo,
-    estado: "escaneado",
-  }));
+  const docs: Documento[] = [];
+  const sospechas: (Duda & { id: string })[] = [];
+  onProgreso?.("Mirando qué papel es…");
+  for (const g of grupos) {
+    const id = nuevoId();
+    const qr = g.hojas.map((i) => qrs[i]).find(Boolean) ?? null;
+    // Lo que dicen las palabras impresas de la primera hoja, leídas en el teléfono (gratis, sin internet).
+    const texto = await leerTexto(paginas[g.hojas[0]]);
+    const porTexto = claseDeTexto(texto);
+    let tipo: TipoElegido;
+    if (tipoElegido) {
+      tipo = tipoElegido;
+      const duda = dudaDeTipo(tipoElegido, texto, qr);
+      if (duda) sospechas.push({ id, ...duda });
+    } else if (porTexto === "remito") tipo = TIPO_REMITO;
+    else if (porTexto === "factura" || qr) tipo = TIPO_FACTURA;
+    else tipo = TIPO_DOCUMENTO;
+    docs.push({
+      id,
+      creadoEn,
+      nombre: g.nombre,
+      carpeta: carpeta ?? null,
+      original: g.original ? await guardarOriginal(g.original, `${id}.pdf`) : undefined,
+      paginas: g.hojas.map((i) => nombres[i]),
+      qr,
+      tipo,
+      estado: "escaneado",
+    });
+  }
   agregarDocumentos(docs);
-  return docs;
+  return { docs, sospechas };
 }
 
 let corriendo = false;
@@ -122,7 +188,7 @@ export async function procesarPendientes(getToken: ObtenerToken) {
 /** Manda a leer los documentos que todavía no tienen datos (sin leer o con error). */
 export function leer(ids: string[], getToken: ObtenerToken) {
   for (const d of obtenerDocumentos())
-    if (ids.includes(d.id) && (d.estado === "escaneado" || d.estado === "error")) actualizarDocumento(d.id, { estado: "pendiente", error: undefined });
+    if (ids.includes(d.id) && d.tipo.clave !== TIPO_DOCUMENTO.clave && (d.estado === "escaneado" || d.estado === "error")) actualizarDocumento(d.id, { estado: "pendiente", error: undefined });
   procesarPendientes(getToken);
 }
 
@@ -131,7 +197,9 @@ export function leer(ids: string[], getToken: ObtenerToken) {
  * `onProgreso` recibe cuántos van y cuántos había que leer.
  */
 export function leerYEsperar(ids: string[], getToken: ObtenerToken, onProgreso?: (hechos: number, total: number) => void): Promise<Documento[]> {
-  const aLeer = obtenerDocumentos().filter((d) => ids.includes(d.id) && d.estado !== "listo").map((d) => d.id);
+  const aLeer = obtenerDocumentos()
+    .filter((d) => ids.includes(d.id) && d.estado !== "listo" && d.tipo.clave !== TIPO_DOCUMENTO.clave)
+    .map((d) => d.id);
   leer(ids, getToken);
   return new Promise((resolve) => {
     const revisar = () => {
@@ -150,4 +218,13 @@ export function leerYEsperar(ids: string[], getToken: ObtenerToken, onProgreso?:
     const dejar = suscribir(() => void revisar());
     revisar();
   });
+}
+
+/** Gira la imagen 90° a la derecha. Devuelve un JPG nuevo. */
+export async function girar(uri: string): Promise<string> {
+  const ctx = ImageManipulator.manipulate(uri);
+  ctx.rotate(90);
+  const img = await ctx.renderAsync();
+  const r = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
+  return r.uri;
 }

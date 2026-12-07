@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["HojasModule"] },
+  "android": { "modules": ["expo.modules.hojas.HojasModule"] }
+}

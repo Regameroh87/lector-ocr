@@ -17,6 +17,16 @@ interface Columna {
 }
 
 const ivaTotal = (f: Factura) => (f.iva.length ? f.iva.reduce((s, a) => s + (a.importe ?? 0), 0) : null);
+/** IVA de una alícuota (21, 10,5, 27); null si la factura no la tiene. */
+const ivaDe = (f: Factura, alicuota: number) => {
+  const a = f.iva.filter((x) => Math.abs(x.alicuota - alicuota) < 0.01);
+  return a.length ? a.reduce((s, x) => s + (x.importe ?? 0), 0) : null;
+};
+/** Lo que no es 21, 10,5 ni 27 (2,5 y 5 %), sumado. */
+const ivaOtras = (f: Factura) => {
+  const a = f.iva.filter((x) => ![21, 10.5, 27].some((k) => Math.abs(x.alicuota - k) < 0.01));
+  return a.length ? a.reduce((s, x) => s + (x.importe ?? 0), 0) : null;
+};
 const col = (titulo: string, clase: Clase, valor: Columna["valor"]): Columna => ({ titulo, clase, valor });
 
 const COLUMNAS: Columna[] = [
@@ -31,8 +41,15 @@ const COLUMNAS: Columna[] = [
   col("Receptor", "texto", (_, f) => f.receptor.razonSocial),
   col("CUIT receptor", "texto", (_, f) => f.receptor.idFiscal),
   col("Moneda", "texto", (_, f) => f.moneda),
+  // Importes en el orden del Libro IVA Compras: neto, no gravado, exento, IVA por alícuota, percepciones, total.
   col("Neto gravado", "numero", (_, f) => f.netoGravado),
-  col("IVA", "numero", (_, f) => ivaTotal(f)),
+  col("No gravado", "numero", (_, f) => f.noGravado),
+  col("Exento", "numero", (_, f) => f.exento),
+  col("IVA 21%", "numero", (_, f) => ivaDe(f, 21)),
+  col("IVA 10,5%", "numero", (_, f) => ivaDe(f, 10.5)),
+  col("IVA 27%", "numero", (_, f) => ivaDe(f, 27)),
+  col("IVA otras alícuotas", "numero", (_, f) => ivaOtras(f)),
+  col("IVA total", "numero", (_, f) => ivaTotal(f)),
   col("Percepciones", "numero", (_, f) => f.percepciones),
   col("Total", "numero", (_, f) => f.total),
   col("CAE", "texto", (_, f) => f.cae),

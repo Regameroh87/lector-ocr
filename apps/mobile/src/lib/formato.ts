@@ -14,10 +14,26 @@ export function numeroComprobante(f: Factura): string | null {
   return `${f.letra && f.letra !== "otro" ? f.letra + " " : ""}${pv}-${nro}`;
 }
 
-/** Título corto para la lista: quién lo emitió, o el tipo si todavía no se leyó. */
-export function tituloDocumento(d: Documento): string {
+const dos = (n: number) => String(n).padStart(2, "0");
+
+/** "Escaneo 05/12 16:40": el nombre de un papel que todavía no tiene otro. */
+export function nombreAutomatico(creadoEn: string): string {
+  const f = new Date(creadoEn);
+  return `Escaneo ${dos(f.getDate())}/${dos(f.getMonth() + 1)} ${dos(f.getHours())}:${dos(f.getMinutes())}`;
+}
+
+/**
+ * Cómo se llama el documento: el nombre que le puso el usuario; si no, "Proveedor · Número"
+ * cuando ya se leyó; si no, el automático.
+ */
+export function titulo(d: Documento): string {
+  if (d.nombre) return d.nombre;
   const f = d.resultado?.factura;
-  return f?.emisor.razonSocial ?? d.tipo.nombre;
+  const numero = f ? numeroComprobante(f) : null;
+  const quien = f?.emisor.razonSocial;
+  if (quien && numero) return `${quien} · ${numero}`;
+  if (quien || numero) return (quien ?? numero)!;
+  return nombreAutomatico(d.creadoEn);
 }
 
 export function fechaCorta(iso: string | null | undefined): string {

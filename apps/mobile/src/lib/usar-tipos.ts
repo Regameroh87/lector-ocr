@@ -9,18 +9,18 @@ import type { TipoElegido } from "./tipos";
 let enMemoria: TipoElegido[] | null = null;
 
 export function useTipos(): TipoElegido[] {
-  const { getToken } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
   const [tipos, setTipos] = useState<TipoElegido[]>(enMemoria ?? TIPOS_FIJOS);
 
   useEffect(() => {
-    if (enMemoria) return;
+    if (enMemoria || !isSignedIn) return;
     listarPlantillas(() => getToken())
       .then((ps) => {
         enMemoria = [...TIPOS_FIJOS, ...ps.map(tipoDePlantilla)];
         setTipos(enMemoria);
       })
       .catch((err) => console.warn("[plantillas]", err));
-  }, [getToken]);
+  }, [getToken, isSignedIn]);
 
   return tipos;
 }

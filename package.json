@@ -11,7 +11,8 @@
     "ios": "npm run ios -w mobile",
     "test": "npm test -w web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present"
+    "lint": "npm run lint --workspaces --if-present",
+    "publicar": "node apps/mobile/scripts/publicar.mjs"
   },
   "engines": {
     "node": ">=22"

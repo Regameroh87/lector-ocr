@@ -1,16 +1,20 @@
 import { Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast, { type ToastConfig, type ToastConfigParams } from "react-native-toast-message";
-import { c } from "@/ui/estilos";
+import { libreta as L } from "@/ui/estilos";
+import { Icono, type NombreIcono } from "@/ui/libreta";
 
 // Avisos cortos (toasts) con react-native-toast-message, la misma librería que Gymtrack.
-// Son para informar; las decisiones (borrar, cerrar sesión) siguen siendo Alert.alert.
+// Son para informar; las decisiones (borrar, unir, salir) van en la hoja de dialogos.tsx.
+// En la libreta son una etiqueta blanca con contorno azul, sin sombra: se lee igual sobre la hoja
+// que sobre el pie azul (en Acomodar hoja o Revisar, el pie es más alto y el aviso le pasa por encima).
 
 type Tipo = "ok" | "aviso" | "error";
 
-const TONOS: Record<Tipo, { color: string; fondo: string; signo: string }> = {
-  ok: { color: c.ok, fondo: c.okFondo, signo: "✓" },
-  aviso: { color: c.aviso, fondo: c.avisoFondo, signo: "!" },
-  error: { color: c.error, fondo: c.errorFondo, signo: "×" },
+const TONOS: Record<Tipo, { color: string; icono: NombreIcono }> = {
+  ok: { color: L.ok, icono: "listo" },
+  aviso: { color: L.aviso, icono: "aviso" },
+  error: { color: L.error, icono: "cerrar" },
 };
 
 function Aviso({ tipo, text1, text2, onPress }: ToastConfigParams<unknown> & { tipo: Tipo }) {
@@ -22,24 +26,22 @@ function Aviso({ tipo, text1, text2, onPress }: ToastConfigParams<unknown> & { t
         accessibilityRole="alert"
         accessibilityLabel={[text1, text2].filter(Boolean).join(". ")}
         style={{
+          minHeight: 56,
           flexDirection: "row",
           alignItems: "center",
           gap: 12,
-          backgroundColor: c.tarjeta,
-          borderRadius: 12,
-          borderWidth: 1,
-          borderColor: c.borde,
-          paddingVertical: 12,
+          backgroundColor: L.papel,
+          borderRadius: 16,
+          borderWidth: 1.5,
+          borderColor: L.tapa,
+          paddingVertical: 10,
           paddingHorizontal: 14,
-          boxShadow: "0 6px 16px rgba(24, 24, 27, 0.12)",
         }}
       >
-        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.fondo, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: t.color, fontSize: 16, fontWeight: "700" }}>{t.signo}</Text>
-        </View>
+        <Icono nombre={t.icono} color={t.color} />
         <View style={{ flex: 1, gap: 2 }}>
-          {!!text1 && <Text style={{ fontSize: 15, fontWeight: "600", color: c.texto }}>{text1}</Text>}
-          {!!text2 && <Text style={{ fontSize: 13, color: c.suave }}>{text2}</Text>}
+          {!!text1 && <Text style={{ fontSize: 15, fontWeight: "600", color: L.tinta }}>{text1}</Text>}
+          {!!text2 && <Text style={{ fontSize: 13, color: L.lapiz }}>{text2}</Text>}
         </View>
       </Pressable>
     </View>
@@ -53,10 +55,14 @@ export const configAvisos: ToastConfig = {
 };
 
 export function avisar(tipo: Tipo, titulo: string, texto?: string) {
-  Toast.show({ type: tipo, text1: titulo, text2: texto, position: "bottom", visibilityTime: tipo === "error" ? 5000 : 3500 });
+  // Que quede en el registro: un aviso de error dura 5 segundos en pantalla.
+  if (tipo !== "ok") console.warn(`[aviso ${tipo}] ${titulo}${texto ? ` — ${texto}` : ""}`);
+  Toast.show({ type: tipo, text1: titulo, text2: texto, position: "bottom", onPress: () => Toast.hide(), visibilityTime: tipo === "error" ? 5000 : 3500 });
 }
 
 /** El lugar donde aparecen los avisos. Va en el layout raíz y también dentro de cada pantalla `modal`: el modal nativo tapa lo que está debajo. */
 export function Avisos() {
-  return <Toast config={configAvisos} />;
+  // Arriba del pie azul (12 + 56 + 12 dp más el área segura), para no tapar los botones.
+  const { bottom } = useSafeAreaInsets();
+  return <Toast config={configAvisos} bottomOffset={bottom + 92} />;
 }

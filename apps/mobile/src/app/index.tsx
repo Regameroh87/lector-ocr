@@ -1,95 +1,163 @@
 import { useAuth } from "@clerk/expo";
-import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
+import { UserButton } from "@clerk/expo/native-components";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, SectionList, Text, View } from "react-native";
-import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
+import { useShareIntentContext } from "expo-share-intent";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useDocumentos, type Documento } from "@/lib/almacen";
-import { esRemito, resumir, textoEstado } from "@/lib/control";
+import { borrarDocumento, unirDocumentos, useCarpetas, useDocumentos, type Documento } from "@/lib/almacen";
+import { esRemito, resumir, textoEstado, tipoSugerido, tonoControl } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
-import { importe, numeroComprobante } from "@/lib/formato";
-import { importarEscaneo, leerYEsperar, procesarPendientes, type ModoSeparacion } from "@/lib/procesar";
-import { TIPO_FACTURA } from "@/lib/tipos-documento";
-import { textoVersion } from "@/ui/Actualizador";
+import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
+import { leerYEsperar, procesarPendientes } from "@/lib/procesar";
+import { esFactura, seLee } from "@/lib/tipos-documento";
+import { mostrarDiagnostico, textoVersion } from "@/ui/Actualizador";
 import { avisar } from "@/ui/avisos";
+import { moverACarpeta, nuevaCarpeta, opcionesCarpeta } from "@/ui/carpetas";
+import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
+import { BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
+import { useEntrada } from "@/ui/usar-entrada";
 
-/** Con varias hojas, una sola pregunta: cómo se reparten. Si se cierra el cartel, quedan como un documento. */
-function preguntarModo(hojas: number): Promise<ModoSeparacion> {
-  return new Promise((resolve) =>
-    Alert.alert(
-      `Escaneaste ${hojas} hojas`,
-      "Un documento: todas juntas.\nUna por hoja: cada hoja es un documento.\nSeparar sola: la app detecta dónde empieza cada uno (usa internet).",
-      [
-        { text: "Separar sola", onPress: () => resolve("auto") },
-        { text: "Una por hoja", onPress: () => resolve("cada") },
-        { text: "Un documento", onPress: () => resolve("uno") },
-      ],
-      { cancelable: true, onDismiss: () => resolve("uno") },
-    ),
-  );
+/** Qué se muestra: todo, un tipo o una carpeta del usuario. */
+type Filtro = { tipo: "todos" } | { tipo: "facturas" } | { tipo: "remitos" } | { tipo: "carpeta"; id: string };
+
+function pasaFiltro(d: Documento, f: Filtro): boolean {
+  if (f.tipo === "facturas") return esFactura(d.tipo);
+  if (f.tipo === "remitos") return esRemito(d);
+  if (f.tipo === "carpeta") return d.carpeta === f.id;
+  return true;
+}
+
+/** Busca en el nombre y, en lo ya leído, en proveedor, CUIT y número. */
+function coincide(d: Documento, buscar: string): boolean {
+  if (!buscar) return true;
+  const f = d.resultado?.factura;
+  const sinAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const donde = [titulo(d), d.tipo.nombre, f?.emisor.razonSocial, f?.emisor.idFiscal, f?.emisor.idFiscal?.replace(/\D/g, ""), f ? numeroComprobante(f) : null, f?.numero?.toString()]
+    .filter(Boolean)
+    .join(" ");
+  return sinAcentos(donde).includes(sinAcentos(buscar.trim()));
 }
 
 export default function Inicio() {
-  const { getToken, signOut } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
   const docs = useDocumentos();
+  const carpetas = useCarpetas();
   const insets = useSafeAreaInsets();
-  // Documentos elegidos para exportar; null cuando no se está eligiendo.
+  const entrada = useEntrada();
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
+  const [elegido, setElegido] = useState<{ filtro: Filtro; en: string }>(() => ({ filtro: { tipo: "todos" }, en: new Date().toISOString() }));
+  const setFiltro = (f: Filtro) => setElegido({ filtro: f, en: new Date().toISOString() });
+  // Se vuelve a Todos si se borra la carpeta que se estaba mirando, o si entró un documento nuevo
+  // que el filtro esconde (una foto guardada con "Remitos" puesto no aparecía en ningún lado).
+  const filtro = useMemo<Filtro>(() => {
+    const f = elegido.filtro;
+    if (f.tipo === "carpeta" && !carpetas.some((c) => c.id === f.id)) return { tipo: "todos" };
+    if (docs.some((d) => d.creadoEn > elegido.en && !pasaFiltro(d, f))) return { tipo: "todos" };
+    return f;
+  }, [elegido, carpetas, docs]);
+  const [buscar, setBuscar] = useState("");
+  // Documentos elegidos (unir, mover, exportar); null cuando no se está eligiendo.
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null);
   const [progreso, setProgreso] = useState<string | null>(null);
-  // Mientras se guardan las hojas recién escaneadas.
-  const [guardando, setGuardando] = useState<string | null>(null);
-  const [abriendoFotos, setAbriendoFotos] = useState(false);
-  const elegidos = seleccion ? docs.filter((d) => seleccion.has(d.id)) : [];
+
+  const visibles = useMemo(() => docs.filter((d) => pasaFiltro(d, filtro) && coincide(d, buscar)), [docs, filtro, buscar]);
+  const elegidos = seleccion ? visibles.filter((d) => seleccion.has(d.id)) : [];
+  const todosVisibles = elegidos.length === visibles.length && visibles.length > 0;
+
+  // ---- Elegir arrastrando el dedo por la columna de los círculos (como en Google Fotos) ----
+  const lista = useRef<SectionList<Documento, Seccion>>(null);
+  const filas = useRef(new Map<string, Nodo>());
+  const posiciones = useRef<{ id: string; y0: number; y1: number }[]>([]);
+  const caja = useRef({ y0: 0, y1: 0 });
+  const desplazamiento = useRef(0);
+  const pintando = useRef<{ pintar: boolean; y: number } | null>(null);
+  const auto = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [arrastrando, setArrastrando] = useState(false);
+
+  /** Dónde está cada renglón en la pantalla (solo los que están dibujados). */
+  function medir() {
+    const res: { id: string; y0: number; y1: number }[] = [];
+    filas.current.forEach((v, id) => v.measureInWindow((_x, y, _w, h) => res.push({ id, y0: y, y1: y + h })));
+    posiciones.current = res;
+  }
+
+  function pintarEn(y: number) {
+    const p = pintando.current;
+    if (!p) return;
+    p.y = y;
+    const fila = posiciones.current.find((f) => y >= f.y0 && y < f.y1);
+    if (!fila) return;
+    setSeleccion((s) => {
+      if (!s || s.has(fila.id) === p.pintar) return s;
+      const n = new Set(s);
+      if (p.pintar) n.add(fila.id);
+      else n.delete(fila.id);
+      return n;
+    });
+  }
+
+  /** Cerca del borde de arriba o de abajo, la lista se mueve sola para seguir eligiendo. */
+  function moverSiHaceFalta(y: number) {
+    const borde = 72;
+    const paso = y > caja.current.y1 - borde ? 18 : y < caja.current.y0 + borde ? -18 : 0;
+    if (!paso) {
+      if (auto.current) clearInterval(auto.current);
+      auto.current = null;
+      return;
+    }
+    if (auto.current) return;
+    auto.current = setInterval(() => {
+      desplazamiento.current = Math.max(0, desplazamiento.current + paso);
+      lista.current?.getScrollResponder()?.scrollTo({ y: desplazamiento.current, animated: false });
+      medir();
+      if (pintando.current) pintarEn(pintando.current.y);
+    }, 40);
+  }
+
+  const arrastre: Arrastre = {
+    inicio(id, y) {
+      const pintar = !seleccion?.has(id);
+      pintando.current = { pintar, y };
+      setArrastrando(true);
+      setSeleccion((s) => {
+        const n = new Set(s);
+        if (pintar) n.add(id);
+        else n.delete(id);
+        return n;
+      });
+      medir();
+    },
+    mover(y) {
+      pintarEn(y);
+      moverSiHaceFalta(y);
+    },
+    fin() {
+      pintando.current = null;
+      if (auto.current) clearInterval(auto.current);
+      auto.current = null;
+      setArrastrando(false);
+    },
+  };
+  const carpetaActual = filtro.tipo === "carpeta" ? filtro.id : null;
+  // Lo nuevo entra en la carpeta que se está mirando.
+  // Escanear o importar con el chip Facturas o Remitos puesto ya dice qué es el papel.
+  const destino = { tipo: "nuevo" as const, carpeta: carpetaActual, clase: filtro.tipo === "facturas" ? ("factura" as const) : filtro.tipo === "remitos" ? ("remito" as const) : undefined };
 
   // Retomar lo que quedó en cola (p. ej. si se cerró la app a mitad de camino).
   useEffect(() => {
-    procesarPendientes(() => getToken());
-  }, [getToken]);
+    if (isSignedIn) procesarPendientes(() => getToken());
+  }, [getToken, isSignedIn]);
 
-  function salir() {
-    Alert.alert("Cerrar sesión", "Los documentos escaneados quedan guardados en este teléfono.", [
-      { text: "Cancelar", style: "cancel" },
-      { text: "Salir", style: "destructive", onPress: () => signOut() },
-    ]);
-  }
-
-  async function escanear() {
-    const r = await DocumentScanner.scanDocument({ croppedImageQuality: 90, responseType: ResponseType.ImageFilePath }).catch((err) => {
-      avisar("error", "No se pudo abrir la cámara", err instanceof Error ? err.message : String(err));
-      return null;
-    });
-    if (!r || r.status === ScanDocumentResponseStatus.Cancel || !r.scannedImages?.length) return;
-    await importar(r.scannedImages);
-  }
-
-  async function elegirFotos() {
-    // El selector de fotos tarda un momento en aparecer: el botón muestra que se está abriendo.
-    setAbriendoFotos(true);
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, orderedSelection: true, selectionLimit: 40, quality: 1 }).finally(() =>
-      setAbriendoFotos(false),
-    );
-    if (r.canceled || !r.assets.length) return;
-    await importar(r.assets.map((a) => a.uri));
-  }
-
-  /** Guarda las hojas como documento (sin leer datos) y, si queda uno solo, lo abre. */
-  async function importar(imagenes: string[]) {
-    const modo = imagenes.length > 1 ? await preguntarModo(imagenes.length) : "uno";
-    try {
-      setGuardando("Guardando…");
-      const nuevos = await importarEscaneo(imagenes, TIPO_FACTURA, modo, () => getToken(), setGuardando);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (nuevos.length === 1) router.push({ pathname: "/documento/[id]", params: { id: nuevos[0].id } });
-      else avisar("ok", `${nuevos.length} documentos`, "Quedaron en la lista.");
-    } catch (err) {
-      avisar("error", "No se pudieron guardar las hojas", err instanceof Error ? err.message : String(err));
-    } finally {
-      setGuardando(null);
-    }
-  }
+  // Un PDF o una foto compartidos a Papelito desde otra app.
+  useEffect(() => {
+    if (!hasShareIntent || !shareIntent.files?.length) return;
+    const archivos = shareIntent.files.map((f) => ({ uri: f.path, nombre: f.fileName, mime: f.mimeType }));
+    resetShareIntent();
+    void entrada.recibirArchivos(archivos, { tipo: "nuevo", carpeta: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasShareIntent]);
 
   function alternar(id: string) {
     setSeleccion((s) => {
@@ -100,121 +168,270 @@ export default function Inicio() {
     });
   }
 
-  /** Lee los elegidos que todavía no tienen datos y comparte el archivo con los que se pudieron leer. */
-  async function exportar(formato: Formato) {
+  async function borrarElegidos() {
+    const n = elegidos.length;
+    if (!n) return avisar("aviso", "No elegiste ningún documento");
+    const si = await confirmar({
+      titulo: n === 1 ? "Borrar el documento" : `Borrar ${n} documentos`,
+      texto: "Se borran las fotos y los datos de este teléfono. No se puede deshacer.",
+      boton: "Borrar",
+      peligro: true,
+    });
+    if (!si) return;
+    elegidos.forEach((d) => borrarDocumento(d.id));
+    setSeleccion(null);
+    avisar("ok", n === 1 ? "Documento borrado" : `${n} documentos borrados`);
+  }
+
+  async function unir() {
+    if (elegidos.length < 2) return avisar("aviso", "Elegí al menos dos documentos");
+    // En el orden de la lista de arriba hacia abajo queda lo más nuevo primero: se unen del más viejo al más nuevo.
+    // En el orden en que se eligieron (el Set lo guarda). Por día o con Todos se agregan del más viejo al más nuevo.
+    const visiblesIds = new Set(elegidos.map((d) => d.id));
+    const ids = [...(seleccion ?? [])].filter((id) => visiblesIds.has(id));
+    const propuesto = `Unido ${nombreAutomatico(new Date().toISOString()).replace("Escaneo ", "")}`;
+    const nombre = await pedirTexto(`Unir ${ids.length} documentos`, propuesto, "Unir", "Quedan en uno solo, con las hojas en el orden en que los elegiste. Los de antes desaparecen y los datos leídos se borran.");
+    if (!nombre) return;
+    const nuevo = unirDocumentos(ids, nombre);
+    setSeleccion(null);
+    if (nuevo) router.push({ pathname: "/documento/[id]", params: { id: nuevo.id } });
+  }
+
+  async function mover() {
     if (!elegidos.length) return avisar("aviso", "No elegiste ningún documento");
+    if (await moverACarpeta(elegidos.map((d) => d.id))) setSeleccion(null);
+  }
+
+  /** Lee las facturas elegidas que falten y comparte el archivo con las que se pudieron leer. Por ahora, solo facturas. */
+  /**
+   * Arma el Excel (o CSV) con las facturas que se ven en la sección. Antes avisa cuántas faltan leer,
+   * porque leerlas usa el servidor; si están todas leídas se arma sin gastar nada.
+   */
+  async function armarExcel(facturas: Documento[]) {
+    const n = facturas.length;
+    if (!n) return;
+    const sinLeer = facturas.filter((d) => d.estado !== "listo").length;
+    if (sinLeer && !isSignedIn) return router.push("/ingresar");
+    const formato = await elegir<Formato>(
+      `Armar Excel · ${n} ${n === 1 ? "factura" : "facturas"}`,
+      [
+        { texto: "Excel", detalle: "Para el contador: IVA por alícuota, como el Libro IVA Compras", icono: "tabla", valor: "xlsx" },
+        { texto: "CSV", detalle: "Para importar en el sistema contable", icono: "texto", valor: "csv" },
+      ],
+      sinLeer ? `${sinLeer === 1 ? "1 factura todavía no se leyó" : `${sinLeer} facturas todavía no se leyeron`}. Se ${sinLeer === 1 ? "lee" : "leen"} ahora con tu cuenta (usa internet, unos segundos cada una).` : undefined,
+    );
+    if (!formato) return;
     try {
-      const faltan = elegidos.filter((d) => d.estado !== "listo").length;
-      if (faltan) setProgreso(`Leyendo 1 de ${faltan}…`);
+      if (sinLeer) setProgreso(`Leyendo 1 de ${sinLeer}…`);
       const leidos = await leerYEsperar(
-        elegidos.map((d) => d.id),
+        facturas.map((d) => d.id),
         () => getToken(),
         (hechos, total) => setProgreso(`Leyendo ${Math.min(hechos + 1, total)} de ${total}…`),
       );
-      const listos = leidos.filter((d) => d.estado === "listo");
-      const fallaron = leidos.length - listos.length;
+      const leidas = leidos.filter((d) => d.estado === "listo");
+      // Las que parecen remitos no entran hasta que el usuario lo confirme en el documento.
+      const listos = leidas.filter((d) => tipoSugerido(d) !== "remito");
+      const fallaron = leidos.length - leidas.length;
+      const dudosas = leidas.length - listos.length;
       setProgreso(null);
-      if (!listos.length) return avisar("error", "No se pudo leer ningún documento", "Revisá la conexión y probá de nuevo.");
+      if (!listos.length) return avisar("error", fallaron ? "No se pudo leer ninguna factura" : "Ninguna parece factura", fallaron ? "Revisá la conexión y probá de nuevo." : "Entrá a cada una para confirmar el tipo.");
       await compartirExport(listos, formato);
-      setSeleccion(null);
-      if (fallaron) avisar("aviso", `${fallaron} ${fallaron === 1 ? "documento quedó" : "documentos quedaron"} afuera`, "No se pudieron leer. Abrilos para reintentar.");
+      const afuera = [fallaron ? `${fallaron} no se ${fallaron === 1 ? "pudo" : "pudieron"} leer` : "", dudosas ? `${dudosas} ${dudosas === 1 ? "parece remito" : "parecen remitos"}` : ""].filter(Boolean);
+      if (afuera.length) avisar("aviso", `${fallaron + dudosas} ${fallaron + dudosas === 1 ? "quedó" : "quedaron"} afuera`, `${afuera.join(" · ")}. Revisalas en la lista.`);
     } catch (err) {
-      avisar("error", "No se pudo exportar", err instanceof Error ? err.message : String(err));
+      avisar("error", "No se pudo armar el Excel", err instanceof Error ? err.message : String(err));
     } finally {
       setProgreso(null);
     }
   }
 
-  const secciones = agruparPorDia(docs);
-  const sinLeer = docs.filter((d) => d.estado === "escaneado").length;
+
+  const secciones = agruparPorDia(visibles);
+  const ocupado = progreso ?? entrada.ocupado;
 
   return (
     <View style={{ flex: 1, backgroundColor: L.hoja }}>
-      <View style={{ backgroundColor: L.tapa, paddingTop: insets.top, paddingLeft: 20, paddingRight: 8, paddingBottom: 16 }}>
-        <View style={{ height: 56, flexDirection: "row", alignItems: "center" }}>
+      <View style={{ backgroundColor: L.tapa, paddingTop: insets.top, paddingBottom: 12 }}>
+        {seleccion ? (
+          // Eligiendo: la barra de arriba es la de la elección.
+          <View style={{ height: 56, flexDirection: "row", alignItems: "center", paddingLeft: 4, paddingRight: 8 }}>
+            <Pressable onPress={() => setSeleccion(null)} accessibilityRole="button" accessibilityLabel="Dejar de elegir" style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? "rgba(255,255,255,0.12)" : "transparent" })}>
+              <Icono nombre="cerrar" color={L.sobreTapa} />
+            </Pressable>
+            <Text style={{ flex: 1, paddingLeft: 8, color: L.sobreTapa, fontSize: 22, fontFamily: L.condensada, fontVariant: ["tabular-nums"] }} accessibilityRole="header" accessibilityLiveRegion="polite">
+              {elegidos.length} {elegidos.length === 1 ? "elegido" : "elegidos"}
+            </Text>
+            <Pressable
+              onPress={() => setSeleccion(new Set(todosVisibles ? [] : [...visibles].reverse().map((d) => d.id)))}
+              accessibilityRole="button"
+              accessibilityLabel={todosVisibles ? "No elegir ninguno" : "Elegir todos los que se ven"}
+              style={({ pressed }) => ({ height: 48, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: 24, backgroundColor: pressed ? "rgba(255,255,255,0.12)" : "transparent" })}
+            >
+              <Icono nombre={todosVisibles ? "ninguno" : "todos"} color={L.sobreTapa} tam={22} />
+              <Text style={{ color: L.sobreTapa, fontSize: 15, fontWeight: "600" }}>{todosVisibles ? "Ninguno" : "Todos"}</Text>
+            </Pressable>
+          </View>
+        ) : (
+        <View style={{ height: 56, flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 8 }}>
           <Text style={{ flex: 1, color: L.sobreTapa, fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header">
             Papelito
           </Text>
-          <Pressable onPress={salir} hitSlop={8} style={{ minWidth: 48, height: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}>
-            <Text style={{ color: L.sobreTapaSuave, fontSize: 15 }}>Salir</Text>
-          </Pressable>
-        </View>
-        {docs.length > 0 && (
-          <View style={{ marginRight: 12, marginTop: 4, backgroundColor: L.sobreTapa, borderRadius: 8, paddingVertical: 10, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center" }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: L.condensada, fontSize: 15, letterSpacing: 0.6, color: L.tinta }}>COMPROBANTES</Text>
-              <Text style={{ fontSize: 13, color: L.lapiz }}>
-                {docs.length} en total{sinLeer ? ` · ${sinLeer} sin leer` : ""}
-              </Text>
+          {/* Con sesión, la foto de la cuenta: tocarla abre el perfil de Clerk (datos, cerrar sesión). */}
+          {isSignedIn ? (
+            <View accessibilityLabel="Tu cuenta" style={{ width: 48, height: 48, marginRight: 4, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ borderRadius: 20, borderWidth: 2, borderColor: L.sobreTapaSuave, padding: 0 }}>
+                <UserButton />
+              </View>
             </View>
-            {!seleccion && (
-              <Pressable onPress={() => setSeleccion(new Set(docs.map((d) => d.id)))} style={{ height: 48, justifyContent: "center", paddingHorizontal: 10 }}>
-                <Text style={{ color: L.tapa, fontSize: 15, fontWeight: "500" }}>Armar Excel</Text>
+          ) : (
+            <Pressable onPress={() => router.push("/ingresar")} hitSlop={8} style={{ minWidth: 48, height: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}>
+              <Text style={{ color: L.sobreTapa, fontSize: 15, fontWeight: "500" }}>Ingresar</Text>
+            </Pressable>
+          )}
+        </View>
+        )}
+        {docs.length > 0 && (
+          <View style={{ marginHorizontal: 16, height: 48, backgroundColor: L.sobreTapa, borderRadius: 8, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 }}>
+            <Icono nombre="buscar" color={L.lapiz} tam={20} />
+            <TextInput
+              value={buscar}
+              onChangeText={setBuscar}
+              placeholder="Buscar por nombre, proveedor, CUIT o número"
+              placeholderTextColor={L.lapiz}
+              returnKeyType="search"
+              accessibilityLabel="Buscar"
+              style={{ flex: 1, fontSize: 15, color: L.tinta, paddingVertical: 0 }}
+            />
+            {buscar ? (
+              <Pressable onPress={() => setBuscar("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Borrar búsqueda" style={{ width: 40, height: 40, marginRight: -8, alignItems: "center", justifyContent: "center" }}>
+                <Icono nombre="cerrar" color={L.lapiz} tam={20} />
               </Pressable>
-            )}
+            ) : null}
           </View>
         )}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, gap: 8 }}>
+          <Chip texto="Todos" activo={filtro.tipo === "todos"} onPress={() => setFiltro({ tipo: "todos" })} />
+          <Chip texto="Facturas" activo={filtro.tipo === "facturas"} onPress={() => setFiltro({ tipo: "facturas" })} />
+          <Chip texto="Remitos" activo={filtro.tipo === "remitos"} onPress={() => setFiltro({ tipo: "remitos" })} />
+          {carpetas.map((c) => (
+            <Chip key={c.id} texto={c.nombre} etiqueta={`Carpeta ${c.nombre}`} activo={carpetaActual === c.id} onPress={() => setFiltro({ tipo: "carpeta", id: c.id })} onLongPress={() => opcionesCarpeta(c)} />
+          ))}
+          <Chip
+            texto="+ Carpeta"
+            activo={false}
+            etiqueta="Nueva carpeta"
+            onPress={async () => {
+              const c = await nuevaCarpeta();
+              if (c) setFiltro({ tipo: "carpeta", id: c.id });
+            }}
+          />
+        </ScrollView>
+        {!seleccion && <EtiquetaSeccion filtro={filtro} docs={visibles} carpeta={carpetas.find((c) => c.id === carpetaActual)?.nombre} ocupado={!!ocupado} onExcel={armarExcel} />}
       </View>
 
       <SectionList
+        ref={lista}
         sections={secciones}
+        scrollEnabled={!arrastrando}
+        // Para mover la lista sola al arrastrar cerca del borde (abajo la tapa la cubre).
+        onLayout={(e) => {
+          const { y, height } = e.nativeEvent.layout;
+          caja.current = { y0: y, y1: y + height - (80 + insets.bottom) };
+        }}
+        onScroll={(e) => (desplazamiento.current = e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={32}
         keyExtractor={(d) => d.id}
         stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         ListEmptyComponent={
           <View style={{ paddingTop: 72, paddingLeft: L.margenX + 16, paddingRight: 24, gap: 8 }}>
-            <Text style={{ fontFamily: L.condensada, fontSize: 18, color: L.tapa }}>TODAVÍA NO ESCANEASTE NADA</Text>
-            <Text style={{ fontSize: 15, color: L.lapiz, lineHeight: 22 }}>
-              Escaneá facturas, tickets o remitos para compartirlos en PDF o imprimirlos. Cuando necesites los datos, la app los lee y arma el Excel.
-            </Text>
+            {docs.length === 0 ? (
+              <>
+                <Text style={{ fontFamily: L.condensada, fontSize: 18, color: L.tapa }}>TODAVÍA NO HAY NADA</Text>
+                <Text style={{ fontSize: 15, color: L.lapiz, lineHeight: 22 }}>
+                  Escaneá cualquier papel, o importá fotos y PDF. Se guardan en el teléfono para compartirlos o imprimirlos. De las facturas y los remitos, la app además lee los datos y arma el Excel.
+                </Text>
+              </>
+            ) : (
+              <Text style={{ fontSize: 15, color: L.lapiz, lineHeight: 22 }}>{buscar
+                  ? "No encontré nada con esa búsqueda."
+                  : filtro.tipo === "facturas" || filtro.tipo === "remitos"
+                    ? `Todavía no hay ${filtro.tipo}. Lo que escanees o importes desde acá se guarda como ${filtro.tipo === "facturas" ? "factura" : "remito"}.`
+                    : `No hay documentos acá. Tocá "Todos" para ver los ${docs.length}.`}</Text>
+            )}
           </View>
         }
-        renderSectionHeader={({ section }) => (
-          <View style={{ height: L.renglonAlto, flexDirection: "row", alignItems: "flex-end", paddingBottom: 8, paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon }}>
-            <Margen />
-            <Text style={{ flex: 1, paddingLeft: L.margenX + 12, fontFamily: L.condensada, fontSize: 14, letterSpacing: 0.7, color: L.tapa }}>{section.titulo}</Text>
-            {section.llevamos > 0 && <Text style={{ fontFamily: L.lapizFuente, fontSize: 22, color: L.lapiz }}>llevamos {importe(section.llevamos)}</Text>}
-          </View>
-        )}
+        renderSectionHeader={({ section }) => {
+          const delDia = seleccion ? section.data.filter((d) => seleccion.has(d.id)).length : 0;
+          const todoElDia = delDia === section.data.length && delDia > 0;
+          return (
+            <View style={{ height: L.renglonAlto, flexDirection: "row", alignItems: "flex-end", paddingBottom: 8, paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon }}>
+              <Margen />
+              <Text style={{ flex: 1, paddingLeft: L.margenX + 12, fontFamily: L.condensada, fontSize: 14, letterSpacing: 0.7, color: L.tapa }}>{section.titulo}</Text>
+              {seleccion && (
+                // Un toque elige todo el día; si ya estaba todo, lo suelta.
+                <Pressable
+                  onPress={() =>
+                    setSeleccion((s) => {
+                      const n = new Set(s);
+                      // Del más viejo al más nuevo: es el orden en que quedan las hojas al unir.
+                      [...section.data].reverse().forEach((d) => (todoElDia ? n.delete(d.id) : n.add(d.id)));
+                      return n;
+                    })
+                  }
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: todoElDia ? true : delDia ? "mixed" : false }}
+                  accessibilityLabel={`${todoElDia ? "Soltar" : "Elegir"} todo el día ${section.titulo.toLowerCase()}`}
+                  hitSlop={8}
+                  style={{ height: 40, marginBottom: -8, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12 }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: L.tapa }}>{todoElDia ? "Soltar el día" : "Elegir el día"}</Text>
+                  <Marca activa={todoElDia} media={delDia > 0 && !todoElDia} />
+                </Pressable>
+              )}
+            </View>
+          );
+        }}
         renderItem={({ item: d }) => (
           <Renglon
             doc={d}
             elegido={seleccion ? seleccion.has(d.id) : null}
             deshabilitado={!!progreso}
             onPress={() => (seleccion ? alternar(d.id) : router.push({ pathname: "/documento/[id]", params: { id: d.id } }))}
+            onLongPress={() => (seleccion ? alternar(d.id) : setSeleccion(new Set([d.id])))}
+            registrar={(v) => {
+              if (v) filas.current.set(d.id, v);
+              else filas.current.delete(d.id);
+            }}
+            arrastre={seleccion ? arrastre : undefined}
           />
         )}
-        ListFooterComponent={docs.length ? <Text style={{ textAlign: "center", color: L.lapiz, fontSize: 12, marginTop: 16 }}>{textoVersion()}</Text> : undefined}
+        ListFooterComponent={
+          <>
+          {seleccion && visibles.length > 1 && (
+            <Text style={{ marginTop: 16, marginLeft: L.margenX + 14, marginRight: 20, fontSize: 13, lineHeight: 19, color: L.lapiz }}>Arrastrá el dedo por los círculos para elegir varios seguidos.</Text>
+          )}
+          <Pressable onPress={mostrarDiagnostico} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ver detalles de la versión" style={{ alignSelf: "center", marginTop: 16, padding: 8 }}>
+            <Text style={{ color: L.lapiz, fontSize: 12 }}>{textoVersion()}</Text>
+          </Pressable>
+          </>
+        }
       />
 
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: L.tapa, paddingTop: 12, paddingHorizontal: 16, paddingBottom: insets.bottom + 12, gap: 8 }}>
-        {seleccion ? (
-          progreso ? (
-            <Estado texto={progreso} />
-          ) : (
-            <>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4 }}>
-                <Text style={{ color: L.sobreTapaSuave, fontSize: 13 }}>
-                  {elegidos.length} {elegidos.length === 1 ? "elegido" : "elegidos"}
-                  {elegidos.some((d) => d.estado !== "listo") ? " · se leen al exportar" : ""}
-                </Text>
-                <Pressable onPress={() => setSeleccion(new Set(elegidos.length === docs.length ? [] : docs.map((d) => d.id)))} hitSlop={12}>
-                  <Text style={{ color: L.sobreTapa, fontSize: 13, fontWeight: "600" }}>{elegidos.length === docs.length ? "Ninguno" : "Todos"}</Text>
-                </Pressable>
-              </View>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <Boton texto="Cancelar" onPress={() => setSeleccion(null)} />
-                <Boton texto="CSV" onPress={() => exportar("csv")} />
-                <Boton texto="Excel" principal onPress={() => exportar("xlsx")} />
-              </View>
-            </>
-          )
-        ) : guardando ? (
-          <Estado texto={guardando} />
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: L.tapa, paddingTop: seleccion && !ocupado ? 4 : 12, paddingHorizontal: seleccion && !ocupado ? 8 : 16, paddingBottom: insets.bottom + (seleccion && !ocupado ? 8 : 12), gap: 8 }}>
+        {ocupado ? (
+          <Estado texto={ocupado} />
+        ) : seleccion ? (
+          <View style={{ flexDirection: "row" }}>
+            <AccionTapa icono="mover" texto="Mover" etiqueta="Mover a carpeta" deshabilitado={!elegidos.length} onPress={mover} />
+            <AccionTapa icono="archivo" texto="Unir" etiqueta="Unir en un documento" deshabilitado={elegidos.length < 2} onPress={unir} />
+            <AccionTapa icono="borrar" texto="Borrar" etiqueta="Borrar los elegidos" deshabilitado={!elegidos.length} onPress={borrarElegidos} />
+          </View>
         ) : (
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Boton texto="Fotos" cargando={abriendoFotos} onPress={elegirFotos} etiqueta="Elegir fotos de la galería" />
-            <Boton texto="Escanear" principal ancho={2} onPress={escanear} />
+            <Boton texto="Importar" icono="importar" onPress={() => entrada.importar(destino)} etiqueta="Importar fotos o un archivo" />
+            <Boton texto="Escanear" icono="escanear" principal ancho={2} onPress={() => entrada.escanear(destino)} />
           </View>
         )}
       </View>
@@ -224,34 +441,23 @@ export default function Inicio() {
 
 interface Seccion {
   titulo: string;
-  llevamos: number;
   data: Documento[];
 }
 
 const DIAS = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
 
-/** Un encabezado por día de escaneo; "llevamos" suma los totales en pesos de lo que ya se leyó ese día. */
+/** Un encabezado por día. */
 function agruparPorDia(docs: Documento[]): Seccion[] {
   const hoy = new Date();
   const secciones: Seccion[] = [];
   for (const d of docs) {
     const f = new Date(d.creadoEn);
-    const titulo =
-      f.toDateString() === hoy.toDateString()
-        ? `HOY · ${DIAS[f.getDay()]} ${f.getDate()}`
-        : `${DIAS[f.getDay()]} ${f.getDate()}/${f.getMonth() + 1}`;
+    const t = f.toDateString() === hoy.toDateString() ? `HOY · ${DIAS[f.getDay()]} ${f.getDate()}` : `${DIAS[f.getDay()]} ${f.getDate()}/${f.getMonth() + 1}`;
     let s = secciones[secciones.length - 1];
-    if (!s || s.titulo !== titulo) secciones.push((s = { titulo, llevamos: 0, data: [] }));
-    const fac = d.resultado?.factura;
-    if (fac?.total != null && (!fac.moneda || fac.moneda === "ARS")) s.llevamos += fac.total;
+    if (!s || s.titulo !== t) secciones.push((s = { titulo: t, data: [] }));
     s.data.push(d);
   }
   return secciones;
-}
-
-/** La línea roja del margen, de punta a punta de cada renglón. */
-function Margen() {
-  return <View pointerEvents="none" style={{ position: "absolute", top: 0, bottom: 0, left: L.margenX, width: 2, backgroundColor: L.margen, opacity: 0.75 }} />;
 }
 
 function hora(iso: string): string {
@@ -259,36 +465,72 @@ function hora(iso: string): string {
   return `${String(f.getHours()).padStart(2, "0")}:${String(f.getMinutes()).padStart(2, "0")}`;
 }
 
-function Renglon({ doc: d, elegido, deshabilitado, onPress }: { doc: Documento; elegido: boolean | null; deshabilitado: boolean; onPress: () => void }) {
+/** Un View ya dibujado (para medir dónde quedó en la pantalla). */
+type Nodo = ComponentRef<typeof View>;
+
+interface Arrastre {
+  inicio: (id: string, y: number) => void;
+  mover: (y: number) => void;
+  fin: () => void;
+}
+
+function Renglon({
+  doc: d,
+  elegido,
+  deshabilitado,
+  onPress,
+  onLongPress,
+  registrar,
+  arrastre,
+}: {
+  doc: Documento;
+  elegido: boolean | null;
+  deshabilitado: boolean;
+  onPress: () => void;
+  onLongPress: () => void;
+  registrar: (v: Nodo | null) => void;
+  arrastre?: Arrastre;
+}) {
   const f = d.resultado?.factura;
-  const numero = f ? numeroComprobante(f) : null;
-  const titulo = numero ?? (f?.emisor.razonSocial || d.tipo.nombre);
-  const debajo = numero ? f?.emisor.razonSocial || d.tipo.nombre : `${d.tipo.nombre === titulo ? "" : d.tipo.nombre + " · "}${d.paginas.length} ${d.paginas.length === 1 ? "hoja" : "hojas"}`;
+  const debajo = `${d.tipo.nombre} · ${d.paginas.length} ${d.paginas.length === 1 ? "hoja" : "hojas"}`;
   const revisar = d.estado === "listo" && d.resultado?.advertencias.some((a) => a.nivel === "error");
   const control = d.control && esRemito(d) ? resumir(d) : null;
+  const sugerido = tipoSugerido(d);
 
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       disabled={deshabilitado}
       accessibilityRole={elegido === null ? "button" : "checkbox"}
       accessibilityState={elegido === null ? undefined : { checked: elegido }}
+      accessibilityHint={elegido === null ? "Mantené apretado para elegir varios" : undefined}
       style={({ pressed }) => ({ minHeight: L.renglonAlto, flexDirection: "row", alignItems: "center", paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon, backgroundColor: pressed || elegido ? L.seleccionado : "transparent" })}
     >
       <Margen />
-      <View style={{ width: L.margenX, alignItems: "center" }}>
+      {/* Eligiendo, la columna del círculo toma el dedo: tocar alterna, arrastrar elige de corrido. */}
+      <View
+        ref={registrar}
+        style={{ width: L.margenX, alignSelf: "stretch", alignItems: "center", justifyContent: "center" }}
+        onStartShouldSetResponder={() => !!arrastre}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e) => arrastre?.inicio(d.id, e.nativeEvent.pageY)}
+        onResponderMove={(e) => arrastre?.mover(e.nativeEvent.pageY)}
+        onResponderRelease={() => arrastre?.fin()}
+        onResponderTerminate={() => arrastre?.fin()}
+      >
         {elegido === null ? <Text style={{ fontSize: 12, color: L.lapiz, fontVariant: ["tabular-nums"] }}>{hora(d.creadoEn)}</Text> : <Marca activa={elegido} />}
       </View>
       <View style={{ flex: 1, paddingLeft: 14, paddingVertical: 8, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "500", color: d.estado === "listo" ? L.tinta : L.lapiz, fontVariant: ["tabular-nums"] }}>
-          {titulo}
+        <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "500", color: L.tinta, fontVariant: ["tabular-nums"] }}>
+          {titulo(d)}
         </Text>
         <Text numberOfLines={1} style={{ fontSize: 13, color: L.lapiz }}>
           {debajo}
         </Text>
       </View>
       <View style={{ alignItems: "flex-end", paddingLeft: 8 }}>
-        {d.estado === "escaneado" && <Text style={{ fontSize: 13, color: L.lapiz, textDecorationLine: "underline" }}>Sin leer</Text>}
+        {d.estado === "escaneado" && seLee(d.tipo) && <Text style={{ fontSize: 13, color: L.lapiz, textDecorationLine: "underline" }}>Sin leer</Text>}
         {(d.estado === "pendiente" || d.estado === "procesando") && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <ActivityIndicator size="small" color={L.lapiz} />
@@ -309,9 +551,13 @@ function Renglon({ doc: d, elegido, deshabilitado, onPress }: { doc: Documento; 
                 )}
               </View>
             )}
-            <Text style={{ fontSize: 12, fontWeight: "500", marginTop: 2, color: revisar ? L.aviso : control && control.estado !== "ok" && control.empezado ? L.error : L.ok }}>
-              {revisar ? "Revisar" : control?.empezado ? textoEstado(control) : d.resultado?.arca.estado === "valido" ? "Verificada" : "Lista"}
-            </Text>
+            {sugerido ? (
+              <Text style={{ fontSize: 12, fontWeight: "600", marginTop: 2, color: L.aviso }}>{sugerido === "remito" ? "¿Es remito?" : "¿Es factura?"}</Text>
+            ) : (
+              <Text style={{ fontSize: 12, fontWeight: "500", marginTop: 2, color: revisar ? L.aviso : control?.empezado ? colorControl(control) : L.ok }}>
+                {revisar ? "Revisar" : control?.empezado ? textoEstado(control) : d.resultado?.arca.estado === "valido" ? "Verificada" : "Lista"}
+              </Text>
+            )}
           </>
         )}
       </View>
@@ -319,55 +565,62 @@ function Renglon({ doc: d, elegido, deshabilitado, onPress }: { doc: Documento; 
   );
 }
 
-/** Botón del pie, sobre la tapa azul: el principal es blanco, los demás con borde. */
-function Boton({ texto, principal, ancho = 1, cargando, etiqueta, onPress }: { texto: string; principal?: boolean; ancho?: number; cargando?: boolean; etiqueta?: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={cargando}
-      accessibilityRole="button"
-      accessibilityLabel={etiqueta ?? texto}
-      style={({ pressed }) => ({
-        flex: ancho,
-        height: 56,
-        borderRadius: 16,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: principal ? L.sobreTapa : "transparent",
-        borderWidth: principal ? 0 : 1.5,
-        borderColor: L.tapaBorde,
-        opacity: cargando ? 0.6 : pressed ? 0.85 : 1,
-      })}
-    >
-      {cargando ? <ActivityIndicator color={L.sobreTapa} /> : <Text style={{ fontSize: 16, fontWeight: "600", color: principal ? L.tapa : L.sobreTapa }}>{texto}</Text>}
-    </Pressable>
-  );
-}
+/**
+ * La etiqueta blanca de la sección, abajo de los chips. Con Facturas: cuántas y cuántas faltan leer,
+ * y Armar Excel. Con Remitos: cómo viene el control. En una carpeta con facturas: cuántas, lo que
+ * suman las leídas y Armar Excel. Con Todos no hay etiqueta: es el escáner.
+ */
+function EtiquetaSeccion({ filtro, docs, carpeta, ocupado, onExcel }: { filtro: Filtro; docs: Documento[]; carpeta?: string; ocupado: boolean; onExcel: (facturas: Documento[]) => void }) {
+  let titulo: string;
+  let detalle: string;
+  let facturas: Documento[] = [];
+  const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  if (filtro.tipo === "facturas") {
+    facturas = docs;
+    const sinLeer = docs.filter((d) => d.estado !== "listo").length;
+    titulo = cuenta(docs.length, "factura", "facturas");
+    detalle = sinLeer ? cuenta(sinLeer, "sin leer", "sin leer") : "Todas leídas";
+  } else if (filtro.tipo === "remitos") {
+    const resumenes = docs.map((d) => resumir(d));
+    const sinControlar = resumenes.filter((r) => !r.empezado).length;
+    const conDif = resumenes.filter((r) => tonoControl(r) === "diferencia").length;
+    titulo = cuenta(docs.length, "remito", "remitos");
+    detalle = [sinControlar ? cuenta(sinControlar, "sin controlar", "sin controlar") : "", conDif ? cuenta(conDif, "con diferencias", "con diferencias") : ""].filter(Boolean).join(" · ") || "Todos controlados";
+  } else if (filtro.tipo === "carpeta" && carpeta) {
+    facturas = docs.filter((d) => esFactura(d.tipo));
+    if (!facturas.length) return null;
+    // Solo en pesos: sumar monedas distintas no dice nada.
+    const total = facturas.reduce((s, d) => {
+      const f = d.resultado?.factura;
+      return f?.total != null && (!f.moneda || f.moneda === "ARS") ? s + f.total : s;
+    }, 0);
+    titulo = carpeta;
+    detalle = [cuenta(facturas.length, "factura", "facturas"), total ? `${importe(total)} leídos` : ""].filter(Boolean).join(" · ");
+  } else return null;
+  if (!docs.length) return null;
 
-function Estado({ texto }: { texto: string }) {
   return (
-    <View style={{ height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}>
-      <ActivityIndicator color={L.sobreTapa} />
-      <Text style={{ color: L.sobreTapa, fontSize: 15 }}>{texto}</Text>
-    </View>
-  );
-}
-
-function Marca({ activa }: { activa: boolean }) {
-  return (
-    <View
-      style={{
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        borderWidth: activa ? 0 : 1.5,
-        borderColor: L.lapiz,
-        backgroundColor: activa ? L.tapa : "transparent",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {activa && <View style={{ width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: L.sobreTapa, transform: [{ rotate: "-45deg" }], marginTop: -2 }} />}
+    <View style={{ marginTop: 12, marginHorizontal: 16, minHeight: 60, backgroundColor: L.papel, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 6 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontFamily: L.condensada, fontSize: 15, letterSpacing: 0.6, color: L.tinta }}>
+          {titulo.toUpperCase()}
+        </Text>
+        <Text numberOfLines={1} style={{ fontSize: 13, color: L.lapiz, fontVariant: ["tabular-nums"] }}>
+          {detalle}
+        </Text>
+      </View>
+      {facturas.length > 0 && (
+        <Pressable
+          onPress={() => onExcel(facturas)}
+          disabled={ocupado}
+          accessibilityRole="button"
+          accessibilityLabel={`Armar Excel con ${cuenta(facturas.length, "factura", "facturas")}`}
+          style={({ pressed }) => ({ height: 48, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, borderRadius: 24, backgroundColor: L.tapa, opacity: ocupado ? 0.5 : pressed ? 0.85 : 1 })}
+        >
+          <Icono nombre="tabla" color={L.sobreTapa} tam={20} />
+          <Text style={{ fontSize: 14, fontWeight: "600", color: L.sobreTapa }}>Armar Excel</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

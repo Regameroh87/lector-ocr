@@ -1,5 +1,6 @@
 // Control de recepción: comparar lo que dice el remito con lo que se escanea al recibir la mercadería.
 import type { Documento } from "./almacen";
+import { esFactura } from "./tipos-documento";
 
 export interface ControlRecepcion {
   /** Unidades contadas por línea del remito (clave: índice del ítem). */
@@ -33,6 +34,26 @@ export interface ResumenControl {
 }
 
 export const CONTROL_VACIO: ControlRecepcion = { porItem: {}, ajenos: {}, actualizadoEn: "" };
+
+/**
+ * Si lo leído no cuadra con el tipo que se eligió, el tipo que parece ser. El usuario puede elegir mal
+ * (escanear un remito con el chip Facturas puesto). Solo sugiere: nunca cambia el tipo solo.
+ * - Elegido Factura, pero sin importes, IVA ni CAE y de clase "otro": parece un remito.
+ * - Elegido Remito, pero con CAE, o con letra A/B/C/M, IVA y total: parece una factura.
+ */
+export function tipoSugerido(doc: Documento): "remito" | "factura" | null {
+  const f = doc.resultado?.factura;
+  if (doc.estado !== "listo" || !f || doc.tipoConfirmado) return null;
+  if (esFactura(doc.tipo)) {
+    const sinImportes = f.total == null && !f.iva.length && !f.cae;
+    return f.tipoDocumento === "otro" && sinImportes ? "remito" : null;
+  }
+  if (esRemito(doc)) {
+    const fiscal = !!f.cae || (["A", "B", "C", "M"].includes(f.letra ?? "") && f.total != null && f.iva.length > 0);
+    return fiscal ? "factura" : null;
+  }
+  return null;
+}
 
 export function esRemito(doc: Documento): boolean {
   return doc.tipo.clave === "remito" || doc.tipo.plantilla?.tipoDocumento === "remito";
@@ -119,6 +140,16 @@ export function quitarAjeno(control: ControlRecepcion, codigo: string): ControlR
   const ajenos = { ...control.ajenos };
   delete ajenos[codigo];
   return { ...control, ajenos, actualizadoEn: new Date().toISOString() };
+}
+
+/**
+ * Cómo se marca el control en pantalla: completo, solo faltante (puede seguir llegando: lápiz)
+ * o con algo que no debía venir (sobrante o códigos fuera del remito: rojo).
+ */
+export function tonoControl(r: ResumenControl): "ok" | "falta" | "diferencia" | "sin_empezar" {
+  if (r.estado === "ok") return "ok";
+  if (r.conSobrante || r.ajenos.length) return "diferencia";
+  return r.empezado ? "falta" : "sin_empezar";
 }
 
 /** Texto corto para listas y CSV. */
