@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actualizarDocumento, useDocumento } from "@/lib/almacen";
-import { CONTROL_VACIO, quitarAjeno, registrarLectura, resumir, sumar, type LineaControl, type ResultadoLectura } from "@/lib/control";
+import { CONTROL_VACIO, codigosNumericos, quitarAjeno, registrarLectura, resumir, sumar, type LineaControl, type ResultadoLectura } from "@/lib/control";
 import { libreta as L } from "@/ui/estilos";
 import { BotonEncabezado, BotonTapa, colorControl, Icono, Renglon, Rotulo, type NombreIcono } from "@/ui/libreta";
 
@@ -127,6 +127,7 @@ export default function Controlar() {
 
   if (!doc) return null;
   const resumen = resumir(doc);
+  const numerico = codigosNumericos(doc);
   const control = doc.control ?? CONTROL_VACIO;
 
   function leer(codigo: string) {
@@ -257,6 +258,7 @@ export default function Controlar() {
           placeholder="Escribí el código si no se lee"
           placeholderTextColor={L.lapiz}
           accessibilityLabel="Código a mano"
+          keyboardType={numerico ? "number-pad" : "default"}
           autoCapitalize="characters"
           autoCorrect={false}
           returnKeyType="done"

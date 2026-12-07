@@ -77,6 +77,12 @@ function itemsDe(doc: Documento) {
   }));
 }
 
+/** Si todos los códigos del remito son números (EAN, UPC), el código a mano se escribe con el teclado numérico. */
+export function codigosNumericos(doc: Documento): boolean {
+  const claves = itemsDe(doc).flatMap((it) => (it.clave ? [it.clave] : []));
+  return claves.length > 0 && claves.every((c) => /^\d+$/.test(c));
+}
+
 export function resumir(doc: Documento): ResumenControl {
   const control = doc.control ?? CONTROL_VACIO;
   const lineas: LineaControl[] = itemsDe(doc).map((it) => {
