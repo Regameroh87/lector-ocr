@@ -3,8 +3,8 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actualizarDocumento, useDocumento } from "@/lib/almacen";
 import { CONTROL_VACIO, quitarAjeno, registrarLectura, resumir, sumar, type LineaControl, type ResultadoLectura } from "@/lib/control";
@@ -114,8 +114,16 @@ export default function Controlar() {
   const [manual, setManual] = useState("");
   // Mientras se escribe un código a mano, la cámara se guarda para que el teclado no tape el renglón.
   const [escribiendo, setEscribiendo] = useState(false);
+  const campo = useRef<ComponentRef<typeof TextInput>>(null);
   const insets = useSafeAreaInsets();
   const vistos = useRef(new Map<string, number>());
+
+  // Cerrar el teclado (con el gesto o la flecha de atrás de Android) no le saca el foco al renglón:
+  // se lo saca acá para que vuelva la cámara.
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardDidHide", () => campo.current?.blur());
+    return () => sub.remove();
+  }, []);
 
   if (!doc) return null;
   const resumen = resumir(doc);
@@ -213,7 +221,21 @@ export default function Controlar() {
         />
       </View>
       <Renglon
-        afuera={<Icono nombre="teclado" color={L.lapiz} />}
+        afuera={
+          escribiendo ? (
+            <Pressable
+              onPress={() => campo.current?.blur()}
+              accessibilityRole="button"
+              accessibilityLabel="Volver a la cámara"
+              hitSlop={4}
+              style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? L.seleccionado : "transparent" })}
+            >
+              <Icono nombre="camara" color={L.tapa} />
+            </Pressable>
+          ) : (
+            <Icono nombre="teclado" color={L.lapiz} />
+          )
+        }
         derecha={
           <Pressable
             onPress={cargarManual}
@@ -228,6 +250,7 @@ export default function Controlar() {
         }
       >
         <TextInput
+          ref={campo}
           value={manual}
           onChangeText={setManual}
           onSubmitEditing={cargarManual}
