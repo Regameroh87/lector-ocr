@@ -314,6 +314,14 @@ export default function Inicio() {
     }
   }
 
+  const controlables = elegidos.length > 1 && elegidos.every((d) => esRemito(d) && d.estado === "listo" && !!d.resultado?.factura.items.length);
+
+  function controlarJuntos() {
+    const ids = elegidos.map((d) => d.id).join(",");
+    setSeleccion(null);
+    router.push({ pathname: "/controlar/[id]", params: { id: ids } });
+  }
+
   async function unir() {
     if (elegidos.length < 2) return avisar("aviso", "Elegí al menos dos documentos");
     // En el orden de la lista de arriba hacia abajo queda lo más nuevo primero: se unen del más viejo al más nuevo.
@@ -588,6 +596,8 @@ export default function Inicio() {
             ) : (
               <AccionTapa icono="archivo" texto="Unir" etiqueta="Unir en un documento" deshabilitado={elegidos.length < 2} onPress={unir} />
             )}
+            {/* Varios remitos leídos: una entrega que trae varios se controla de una sola vez. */}
+            {controlables && <AccionTapa icono="escanear" texto="Controlar" etiqueta={`Controlar la mercadería de los ${elegidos.length} remitos juntos`} onPress={controlarJuntos} />}
             {/* Mientras caen los bollos el botón queda como estaba: es donde aterrizan. */}
             <Animated.View ref={botonBorrar} style={estiloBorrar}>
               <AccionTapa icono="borrar" texto="Borrar" etiqueta="Borrar los elegidos" deshabilitado={!elegidos.length && !bollos} onPress={borrarElegidos} />

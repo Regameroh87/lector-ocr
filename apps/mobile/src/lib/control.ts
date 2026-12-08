@@ -13,6 +13,8 @@ export interface ControlRecepcion {
 export type EstadoLinea = "ok" | "falta" | "sobra" | "sin_cantidad";
 
 export interface LineaControl {
+  /** Remito de donde sale la línea (en el control de varios remitos juntos). */
+  docId: string;
   indice: number;
   codigo: string | null;
   descripcion: string;
@@ -66,9 +68,24 @@ export function normalizarCodigo(codigo: string): string {
   return /^\d+$/.test(s) ? s.replace(/^0+(?=\d)/, "") : s;
 }
 
+/**
+ * Descarta lecturas a medias de la cámara: en EAN-13, EAN-8, UPC-A e ITF-14 el último dígito es de control
+ * (módulo 10, pesos 3 y 1 desde la derecha). Los demás tipos ya traen su control o no tienen; pasan.
+ */
+export function lecturaValida(tipo: string, codigo: string): boolean {
+  const t = tipo.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!/ean13|ean8|upca|itf14/.test(t)) return true;
+  if (!/^(\d{8}|\d{12,14})$/.test(codigo)) return false;
+  const digitos = [...codigo].map(Number);
+  const control = digitos.pop()!;
+  const suma = digitos.reverse().reduce((s, d, i) => s + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (suma % 10)) % 10 === control;
+}
+
 /** Ítems del remito con código normalizado (los remitos viejos no tienen el campo). */
 function itemsDe(doc: Documento) {
   return (doc.resultado?.factura.items ?? []).map((it, indice) => ({
+    docId: doc.id,
     indice,
     codigo: it.codigo ?? null,
     clave: it.codigo ? normalizarCodigo(it.codigo) : null,
@@ -77,23 +94,32 @@ function itemsDe(doc: Documento) {
   }));
 }
 
-/** Si todos los códigos del remito son números (EAN, UPC), el código a mano se escribe con el teclado numérico. */
-export function codigosNumericos(doc: Documento): boolean {
-  const claves = itemsDe(doc).flatMap((it) => (it.clave ? [it.clave] : []));
+/** Si todos los códigos de los remitos son números (EAN, UPC), el código a mano se escribe con el teclado numérico. */
+export function codigosNumericos(docs: Documento | Documento[]): boolean {
+  const claves = [docs].flat().flatMap((d) => itemsDe(d).flatMap((it) => (it.clave ? [it.clave] : [])));
   return claves.length > 0 && claves.every((c) => /^\d+$/.test(c));
 }
 
-export function resumir(doc: Documento): ResumenControl {
-  const control = doc.control ?? CONTROL_VACIO;
-  const lineas: LineaControl[] = itemsDe(doc).map((it) => {
-    const contado = control.porItem[it.indice] ?? 0;
+/**
+ * Lo contado contra uno o varios remitos (una entrega que trae varios). Cada remito guarda lo suyo en su
+ * propio `control`, así que abierto solo después se ve igual. Los códigos fuera del remito se juntan de todos,
+ * salvo los que sí están en otro remito del grupo (leídos antes, controlando ese remito solo).
+ */
+export function resumir(docs: Documento | Documento[]): ResumenControl {
+  const lista = [docs].flat();
+  const items = lista.flatMap(itemsDe);
+  const lineas: LineaControl[] = items.map((it) => {
+    const contado = controlDe(lista, it.docId).porItem[it.indice] ?? 0;
     const estado: EstadoLinea =
       it.esperado === null ? "sin_cantidad" : contado === it.esperado ? "ok" : contado < it.esperado ? "falta" : "sobra";
-    return { indice: it.indice, codigo: it.codigo, descripcion: it.descripcion, esperado: it.esperado, contado, estado };
+    return { docId: it.docId, indice: it.indice, codigo: it.codigo, descripcion: it.descripcion, esperado: it.esperado, contado, estado };
   });
-  const ajenos = Object.entries(control.ajenos)
-    .filter(([, veces]) => veces > 0)
-    .map(([codigo, veces]) => ({ codigo, veces }));
+  const claves = new Set(items.map((it) => it.clave).filter(Boolean));
+  const veces = new Map<string, number>();
+  for (const d of lista)
+    for (const [codigo, n] of Object.entries((d.control ?? CONTROL_VACIO).ajenos))
+      if (n > 0 && !(lista.length > 1 && claves.has(normalizarCodigo(codigo)))) veces.set(codigo, (veces.get(codigo) ?? 0) + n);
+  const ajenos = [...veces].map(([codigo, n]) => ({ codigo, veces: n }));
   const contado = lineas.reduce((s, l) => s + l.contado, 0) + ajenos.reduce((s, a) => s + a.veces, 0);
   const conFaltante = lineas.filter((l) => l.estado === "falta").length;
   const conSobrante = lineas.filter((l) => l.estado === "sobra").length;
@@ -116,20 +142,33 @@ export type ResultadoLectura =
   | { tipo: "sobra"; linea: LineaControl }
   | { tipo: "ajeno"; codigo: string };
 
-/** Suma una unidad del código leído. Si el código aparece en varias líneas, completa primero la que tiene faltante. */
-export function registrarLectura(doc: Documento, codigo: string): { control: ControlRecepcion; resultado: ResultadoLectura } {
-  const control = doc.control ?? CONTROL_VACIO;
+function controlDe(docs: Documento[], docId: string): ControlRecepcion {
+  return docs.find((d) => d.id === docId)?.control ?? CONTROL_VACIO;
+}
+
+/**
+ * Suma una unidad del código leído. Si el código aparece en varias líneas (del mismo remito o de varios),
+ * completa primero la que tiene faltante. Un código que no está en ningún remito se anota en el primero.
+ * Devuelve el remito que cambió y su control nuevo.
+ */
+export function registrarLectura(
+  docs: Documento | Documento[],
+  codigo: string,
+): { docId: string; control: ControlRecepcion; resultado: ResultadoLectura } {
+  const lista = [docs].flat();
   const clave = normalizarCodigo(codigo);
-  const candidatos = itemsDe(doc).filter((it) => it.clave === clave);
+  const candidatos = lista.flatMap(itemsDe).filter((it) => it.clave === clave);
   if (!candidatos.length) {
+    const control = controlDe(lista, lista[0].id);
     const ajenos = { ...control.ajenos, [codigo]: (control.ajenos[codigo] ?? 0) + 1 };
-    return { control: { ...control, ajenos, actualizadoEn: new Date().toISOString() }, resultado: { tipo: "ajeno", codigo } };
+    return { docId: lista[0].id, control: { ...control, ajenos, actualizadoEn: new Date().toISOString() }, resultado: { tipo: "ajeno", codigo } };
   }
   const elegido =
-    candidatos.find((it) => it.esperado === null || (control.porItem[it.indice] ?? 0) < it.esperado) ?? candidatos[0];
-  const nuevo = sumar(control, elegido.indice, 1);
+    candidatos.find((it) => it.esperado === null || (controlDe(lista, it.docId).porItem[it.indice] ?? 0) < it.esperado) ?? candidatos[0];
+  const nuevo = sumar(controlDe(lista, elegido.docId), elegido.indice, 1);
+  const doc = lista.find((d) => d.id === elegido.docId)!;
   const linea = resumir({ ...doc, control: nuevo }).lineas[elegido.indice];
-  return { control: nuevo, resultado: { tipo: linea.estado === "sobra" ? "sobra" : "ok", linea } };
+  return { docId: doc.id, control: nuevo, resultado: { tipo: linea.estado === "sobra" ? "sobra" : "ok", linea } };
 }
 
 /** Suma (o resta, con delta negativo) unidades a una línea, sin bajar de cero. */
@@ -143,6 +182,7 @@ export function fijarCantidad(control: ControlRecepcion, indice: number, cantida
 }
 
 export function quitarAjeno(control: ControlRecepcion, codigo: string): ControlRecepcion {
+  if (!(codigo in control.ajenos)) return control;
   const ajenos = { ...control.ajenos };
   delete ajenos[codigo];
   return { ...control, ajenos, actualizadoEn: new Date().toISOString() };

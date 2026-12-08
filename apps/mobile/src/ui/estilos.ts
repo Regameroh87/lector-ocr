@@ -19,6 +19,10 @@ export const libreta = {
   ok: "#1f7a4a",
   aviso: "#8a5f00",
   error: "#b91c1c",
+  // Las esquinas del visor de Controlar sobre la imagen oscurecida de la cámara: el verde y el rojo de
+  // la hoja no se ven sobre oscuro, estos sí.
+  okSobreCamara: "#4ade80",
+  errorSobreCamara: "#f87171",
   renglonAlto: 64,
   margenX: 64,
   // Las fuentes se cargan en el layout raíz; mientras tanto Android usa la del sistema.

@@ -1,21 +1,34 @@
 // Control de recepción: la cámara lee los códigos de barra de los productos y los compara con el remito.
-// La cámara es una ventana en la tapa azul; abajo, la hoja rayada con lo que dice el remito y lo contado.
+// La cámara es una ventana en la tapa azul con un visor que responde a cada lectura; abajo, la hoja rayada
+// con lo que dice el remito y lo contado.
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { actualizarDocumento, useDocumento } from "@/lib/almacen";
-import { CONTROL_VACIO, codigosNumericos, quitarAjeno, registrarLectura, resumir, sumar, type LineaControl, type ResultadoLectura } from "@/lib/control";
+import { actualizarDocumento, useDocumentos } from "@/lib/almacen";
+import { CONTROL_VACIO, codigosNumericos, lecturaValida, quitarAjeno, registrarLectura, resumir, sumar, type LineaControl, type ResultadoLectura } from "@/lib/control";
+import { titulo } from "@/lib/formato";
 import { libreta as L } from "@/ui/estilos";
 import { BotonEncabezado, BotonTapa, colorControl, Icono, Renglon, Rotulo, type NombreIcono } from "@/ui/libreta";
+import { ALTO_CAMARA, VisorCodigos } from "@/ui/VisorCodigos";
 
 // Códigos de producto y de bulto habituales (sin QR: en los remitos el QR es el fiscal, no un producto).
-const TIPOS = ["ean13", "ean8", "upc_a", "upc_e", "code128", "code39", "code93", "itf14", "codabar", "datamatrix"] as const;
+// Sin codabar: casi no se usa en productos y la cámara lo "ve" en cualquier raya.
+const TIPOS = ["ean13", "ean8", "upc_a", "upc_e", "code128", "code39", "code93", "itf14", "datamatrix"] as const;
 
 /** Mientras el mismo código siga a la vista no se cuenta de nuevo: hay que sacarlo del cuadro este tiempo. */
 const PAUSA_MS = 1200;
+/** Un código se cuenta recién cuando la cámara lo lee estas veces seguidas: descarta lecturas a medias. */
+const CONFIRMAR = 2;
+/** Dos lecturas iguales valen como seguidas si no pasó más que esto entre una y otra. */
+const SEGUIDAS_MS = 1000;
+/** Después de contar algo, no se cuenta ningún otro código por este tiempo: que no se cuele el producto de al lado. */
+const ESPERA_MS = 1000;
+
+/** La hora de cada lectura de la cámara. Afuera del componente: el lint de React toma `Date.now()` adentro como si corriera al dibujar, y acá solo corre al leer un código. */
+const ahoraMs = () => Date.now();
 
 /** Cómo se anota cada línea en el margen: la cuenta y una palabra, en el color del estado. */
 const ESTADO: Record<LineaControl["estado"], { color: string; palabra: string }> = {
@@ -24,70 +37,6 @@ const ESTADO: Record<LineaControl["estado"], { color: string; palabra: string }>
   sobra: { color: L.error, palabra: "Sobra" },
   sin_cantidad: { color: L.aviso, palabra: "Contar" },
 };
-
-/** La etiqueta blanca sobre la tapa con lo último que leyó la cámara. */
-function UltimaLectura({ r }: { r: ResultadoLectura | null }) {
-  let icono: NombreIcono = "codigoBarras";
-  let color = L.lapiz;
-  let arriba = "Apuntá al código de barras de cada producto";
-  let abajo: string | null = null;
-  if (r?.tipo === "ajeno") {
-    icono = "cerrar";
-    color = L.error;
-    arriba = "No está en el remito";
-    abajo = r.codigo;
-  } else if (r) {
-    const { linea } = r;
-    icono = r.tipo === "sobra" ? "aviso" : "listo";
-    color = r.tipo === "sobra" ? L.error : L.ok;
-    arriba = linea.descripcion;
-    const cuenta = linea.esperado !== null ? `${linea.contado} de ${linea.esperado}` : `${linea.contado} contados`;
-    abajo = r.tipo === "sobra" ? `${cuenta} · sobra` : linea.estado === "ok" ? `${cuenta} · completo` : cuenta;
-  }
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={{ flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: L.papel, borderRadius: 8, paddingVertical: 8, paddingLeft: 12, paddingRight: 12 }}
-    >
-      <Icono nombre={icono} color={color} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: r ? 15 : 14, fontWeight: r ? "600" : "400", color: r ? L.tinta : L.lapiz }} numberOfLines={r ? 1 : 2}>
-          {arriba}
-        </Text>
-        {abajo ? (
-          <Text style={{ fontSize: 13, fontWeight: "600", color, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
-            {abajo}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-/** Botón de ícono cuadrado sobre la tapa (la linterna). Prendido, se llena de blanco. */
-function BotonLuz({ prendida, onPress }: { prendida: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="switch"
-      accessibilityLabel="Linterna"
-      accessibilityState={{ checked: prendida }}
-      style={({ pressed }) => ({
-        width: 56,
-        height: 56,
-        borderRadius: 16,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: prendida ? L.sobreTapa : "transparent",
-        borderWidth: prendida ? 0 : 1.5,
-        borderColor: L.tapaBorde,
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      <Icono nombre={prendida ? "luz" : "luzApagada"} color={prendida ? L.tapa : L.sobreTapa} />
-    </Pressable>
-  );
-}
 
 /** − o + de una línea: 48 dp, solo el ícono en azul. */
 function BotonCuenta({ icono, etiqueta, deshabilitado, onPress }: { icono: NombreIcono; etiqueta: string; deshabilitado?: boolean; onPress: () => void }) {
@@ -107,7 +56,11 @@ function BotonCuenta({ icono, etiqueta, deshabilitado, onPress }: { icono: Nombr
 
 export default function Controlar() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const doc = useDocumento(id);
+  // Una entrega que trae varios remitos llega como "id1,id2,…" y se controla junta.
+  const todos = useDocumentos();
+  const docs = (id ?? "").split(",").flatMap((i) => todos.filter((d) => d.id === i));
+  const doc = docs[0];
+  const varios = docs.length > 1;
   const [permiso, pedirPermiso] = useCameraPermissions();
   const [linterna, setLinterna] = useState(false);
   const [ultimo, setUltimo] = useState<ResultadoLectura | null>(null);
@@ -116,7 +69,11 @@ export default function Controlar() {
   const [escribiendo, setEscribiendo] = useState(false);
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
   const insets = useSafeAreaInsets();
+  // Códigos ya contados y cuándo se vieron por última vez.
   const vistos = useRef(new Map<string, number>());
+  // El código que se está confirmando (cuántas veces seguidas se leyó) y hasta cuándo no se cuenta otro.
+  const candidato = useRef<{ codigo: string; veces: number; visto: number } | null>(null);
+  const bloqueo = useRef(0);
 
   // Cerrar el teclado (con el gesto o la flecha de atrás de Android) no le saca el foco al renglón:
   // se lo saca acá para que vuelva la cámara.
@@ -126,14 +83,13 @@ export default function Controlar() {
   }, []);
 
   if (!doc) return null;
-  const resumen = resumir(doc);
-  const numerico = codigosNumericos(doc);
-  const control = doc.control ?? CONTROL_VACIO;
+  const resumen = resumir(docs);
+  const numerico = codigosNumericos(docs);
 
   function leer(codigo: string) {
     if (!doc) return;
-    const { control: nuevo, resultado } = registrarLectura(doc, codigo);
-    actualizarDocumento(doc.id, { control: nuevo });
+    const { docId, control: nuevo, resultado } = registrarLectura(docs, codigo);
+    actualizarDocumento(docId, { control: nuevo });
     setUltimo(resultado);
     Haptics.notificationAsync(
       resultado.tipo === "ok"
@@ -144,13 +100,26 @@ export default function Controlar() {
     );
   }
 
-  function alLeer({ data }: BarcodeScanningResult) {
+  function alLeer({ data, type }: BarcodeScanningResult) {
     const codigo = data.trim();
-    if (!codigo) return;
-    const ahora = Date.now();
-    const antes = vistos.current.get(codigo) ?? 0;
+    if (!codigo || !lecturaValida(type, codigo)) return;
+    const ahora = ahoraMs();
+    // Ya contado y todavía a la vista: no se cuenta de nuevo hasta que salga del cuadro.
+    const contado = vistos.current.get(codigo);
+    if (contado !== undefined && ahora - contado <= PAUSA_MS) {
+      vistos.current.set(codigo, ahora);
+      return;
+    }
+    vistos.current.delete(codigo);
+    // Si se lee otro código en el medio, la cuenta de lecturas seguidas vuelve a empezar.
+    const c = candidato.current;
+    const veces = c && c.codigo === codigo && ahora - c.visto <= SEGUIDAS_MS ? c.veces + 1 : 1;
+    candidato.current = { codigo, veces, visto: ahora };
+    if (veces < CONFIRMAR || ahora < bloqueo.current) return;
+    candidato.current = null;
     vistos.current.set(codigo, ahora);
-    if (ahora - antes > PAUSA_MS) leer(codigo);
+    bloqueo.current = ahora + ESPERA_MS;
+    leer(codigo);
   }
 
   function cargarManual() {
@@ -160,7 +129,22 @@ export default function Controlar() {
     setManual("");
   }
 
-  const cambiar = (indice: number, delta: number) => actualizarDocumento(doc.id, { control: sumar(control, indice, delta) });
+  // Lo contado se guarda en el remito de la línea.
+  function cambiar(l: LineaControl, delta: number) {
+    const d = docs.find((x) => x.id === l.docId);
+    if (d) actualizarDocumento(d.id, { control: sumar(d.control ?? CONTROL_VACIO, l.indice, delta) });
+  }
+
+  // Un código de afuera puede estar anotado en cualquiera de los remitos: se saca de todos.
+  function quitar(codigo: string) {
+    for (const d of docs) {
+      if (!d.control) continue;
+      const nuevo = quitarAjeno(d.control, codigo);
+      if (nuevo !== d.control) actualizarDocumento(d.id, { control: nuevo });
+    }
+  }
+
+  const cuentaProductos = (n: number) => `${n} ${n === 1 ? "producto" : "productos"}`;
 
   const progreso = resumen.esperado ? Math.min(1, resumen.lineas.reduce((s, l) => s + Math.min(l.contado, l.esperado ?? 0), 0) / resumen.esperado) : 0;
   const completo = resumen.estado === "ok";
@@ -170,35 +154,27 @@ export default function Controlar() {
     : { txt: completo ? "Completo" : resumen.conSobrante || resumen.ajenos.length ? "Con diferencias" : `${resumen.conFaltante} con faltante`, color: colorControl(resumen) };
 
   const camara = (
-    <View style={{ backgroundColor: L.tapa, paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
-      <View style={{ height: 220, borderRadius: 16, overflow: "hidden", backgroundColor: "rgba(0,0,0,0.28)" }}>
-        {permiso?.granted ? (
-          <>
-            <CameraView style={{ flex: 1 }} facing="back" enableTorch={linterna} barcodeScannerSettings={{ barcodeTypes: [...TIPOS] }} onBarcodeScanned={alLeer} />
-            {/* La raya donde apuntar. Blanca: el rojo es solo el margen de la hoja. */}
-            <View pointerEvents="none" style={{ position: "absolute", left: 28, right: 28, top: "50%", height: 2, backgroundColor: L.sobreTapa, opacity: 0.8 }} />
-          </>
-        ) : (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 24 }}>
-            <Icono nombre="camara" color={L.sobreTapa} tam={32} />
-            <Text style={{ color: L.sobreTapa, fontSize: 15, lineHeight: 21, textAlign: "center" }}>
-              {permiso && !permiso.canAskAgain
-                ? "Le sacaste el permiso de la cámara a Papelito. Activalo en Ajustes para leer los códigos de barra."
-                : "Para leer los códigos de barra, Papelito necesita la cámara."}
-            </Text>
-            {permiso && (
-              // Si el usuario ya lo negó, el sistema no vuelve a preguntar: hay que mandarlo a Ajustes.
-              <View style={{ flexDirection: "row", width: 220 }}>
-                <BotonTapa principal texto={permiso.canAskAgain ? "Permitir cámara" : "Abrir Ajustes"} onPress={permiso.canAskAgain ? pedirPermiso : () => Linking.openSettings()} />
-              </View>
-            )}
-          </View>
-        )}
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "stretch", gap: 10 }}>
-        <UltimaLectura r={ultimo} />
-        {permiso?.granted && <BotonLuz prendida={linterna} onPress={() => setLinterna((v) => !v)} />}
-      </View>
+    <View style={{ backgroundColor: L.tapa, paddingHorizontal: 16, paddingBottom: 16 }}>
+      {permiso?.granted ? (
+        <VisorCodigos lectura={ultimo} esperaMs={ESPERA_MS} linterna={linterna} onLinterna={() => setLinterna((v) => !v)}>
+          <CameraView style={{ flex: 1 }} facing="back" enableTorch={linterna} barcodeScannerSettings={{ barcodeTypes: [...TIPOS] }} onBarcodeScanned={alLeer} />
+        </VisorCodigos>
+      ) : (
+        <View style={{ height: ALTO_CAMARA, borderRadius: 16, overflow: "hidden", backgroundColor: "rgba(0,0,0,0.28)", alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 24 }}>
+          <Icono nombre="camara" color={L.sobreTapa} tam={32} />
+          <Text style={{ color: L.sobreTapa, fontSize: 15, lineHeight: 21, textAlign: "center" }}>
+            {permiso && !permiso.canAskAgain
+              ? "Le sacaste el permiso de la cámara a Papelito. Activalo en Ajustes para leer los códigos de barra."
+              : "Para leer los códigos de barra, Papelito necesita la cámara."}
+          </Text>
+          {permiso && (
+            // Si el usuario ya lo negó, el sistema no vuelve a preguntar: hay que mandarlo a Ajustes.
+            <View style={{ flexDirection: "row", width: 220 }}>
+              <BotonTapa principal texto={permiso.canAskAgain ? "Permitir cámara" : "Abrir Ajustes"} onPress={permiso.canAskAgain ? pedirPermiso : () => Linking.openSettings()} />
+            </View>
+          )}
+        </View>
+      )}
     </View>
   );
 
@@ -269,21 +245,22 @@ export default function Controlar() {
           style={{ height: 48, padding: 0, fontSize: 16, color: L.tinta, fontVariant: ["tabular-nums"] }}
         />
       </Renglon>
-      <Rotulo texto={`Remito · ${resumen.lineas.length} ${resumen.lineas.length === 1 ? "producto" : "productos"}`} />
+      {/* Con varios remitos, cada uno lleva su rótulo arriba de sus líneas. */}
+      {!varios && <Rotulo texto={`Remito · ${cuentaProductos(resumen.lineas.length)}`} />}
     </>
   );
 
   const pie =
     resumen.ajenos.length > 0 ? (
       <>
-        <Rotulo texto="Fuera del remito" derecha={<Text style={{ fontSize: 13, fontWeight: "600", color: L.error, fontVariant: ["tabular-nums"] }}>{resumen.ajenos.length}</Text>} />
+        <Rotulo texto={varios ? "Fuera de los remitos" : "Fuera del remito"} derecha={<Text style={{ fontSize: 13, fontWeight: "600", color: L.error, fontVariant: ["tabular-nums"] }}>{resumen.ajenos.length}</Text>} />
         {resumen.ajenos.map((a) => (
           <Renglon
             key={a.codigo}
             afuera={<Icono nombre="aviso" color={L.error} tam={20} />}
             derecha={
               <Pressable
-                onPress={() => actualizarDocumento(doc.id, { control: quitarAjeno(control, a.codigo) })}
+                onPress={() => quitar(a.codigo)}
                 accessibilityRole="button"
                 accessibilityLabel={`Quitar ${a.codigo}`}
                 style={({ pressed }) => ({ height: 48, justifyContent: "center", paddingHorizontal: 4, opacity: pressed ? 0.7 : 1 })}
@@ -304,23 +281,24 @@ export default function Controlar() {
   return (
     // En Android el renglón queda arriba de todo al esconder la cámara: no hace falta correr nada.
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: L.hoja }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Stack.Screen options={{ title: "Controlar mercadería", headerRight: () => <BotonEncabezado icono="listo" etiqueta="Listo" onPress={() => router.back()} /> }} />
+      <Stack.Screen options={{ title: varios ? `Controlar ${docs.length} remitos` : "Controlar mercadería", headerRight: () => <BotonEncabezado icono="listo" etiqueta="Listo" onPress={() => router.back()} /> }} />
       {!escribiendo && camara}
       <FlatList
         data={resumen.lineas}
-        keyExtractor={(l) => String(l.indice)}
+        keyExtractor={(l) => `${l.docId}:${l.indice}`}
         contentContainerStyle={{ paddingBottom: 40 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={cabecera}
         ListFooterComponent={pie}
         ListEmptyComponent={
           <Renglon>
-            <Text style={{ fontSize: 15, color: L.lapiz }}>El remito no tiene productos leídos.</Text>
+            <Text style={{ fontSize: 15, color: L.lapiz }}>{varios ? "Los remitos no tienen productos leídos." : "El remito no tiene productos leídos."}</Text>
           </Renglon>
         }
-        renderItem={({ item: l }) => {
+        renderItem={({ item: l, index }) => {
           const est = ESTADO[l.estado];
-          return (
+          const d = varios && (index === 0 || resumen.lineas[index - 1].docId !== l.docId) ? docs.find((x) => x.id === l.docId) : undefined;
+          const renglon = (
             <Renglon
               afuera={
                 <View style={{ alignItems: "center" }}>
@@ -332,8 +310,8 @@ export default function Controlar() {
               }
               derecha={
                 <View style={{ flexDirection: "row", alignItems: "center", marginRight: -8 }}>
-                  <BotonCuenta icono="menos" etiqueta={`Restar uno a ${l.descripcion}`} deshabilitado={l.contado === 0} onPress={() => cambiar(l.indice, -1)} />
-                  <BotonCuenta icono="mas" etiqueta={`Sumar uno a ${l.descripcion}`} onPress={() => cambiar(l.indice, 1)} />
+                  <BotonCuenta icono="menos" etiqueta={`Restar uno a ${l.descripcion}`} deshabilitado={l.contado === 0} onPress={() => cambiar(l, -1)} />
+                  <BotonCuenta icono="mas" etiqueta={`Sumar uno a ${l.descripcion}`} onPress={() => cambiar(l, 1)} />
                 </View>
               }
             >
@@ -344,6 +322,13 @@ export default function Controlar() {
                 {l.codigo ?? "Sin código: contalo a mano"}
               </Text>
             </Renglon>
+          );
+          if (!d) return renglon;
+          return (
+            <>
+              <Rotulo texto={`${titulo(d)} · ${cuentaProductos(d.resultado?.factura.items.length ?? 0)}`} />
+              {renglon}
+            </>
           );
         }}
       />

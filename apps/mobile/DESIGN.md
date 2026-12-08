@@ -217,13 +217,13 @@ Viven sobre la tapa azul.
 Campo blanco de 48 dp con esquinas de 8 dp dentro de la tapa, lupa en lápiz y "Buscar por nombre, proveedor, CUIT o número". Debajo, los chips de filtro (`ChipTapa`): contorno blanco, el activo lleno de blanco con texto azul.
 
 ### Etiqueta sobre la tapa
-Rectángulo blanco con esquinas de 8 dp apoyado en la tapa, sin sombra. Lo usan el buscador y, en Controlar, lo último que leyó la cámara (ícono y palabra en el color del estado, descripción en tinta).
+Rectángulo blanco con esquinas de 8 dp apoyado en la tapa, sin sombra. Lo usa el buscador.
 
 ### Avisos
 Etiqueta blanca con contorno azul tapa de 1,5 dp y esquinas de 16 dp, sin sombra, arriba del pie. El ícono va en el color del estado (verde listo, ámbar aviso, rojo error), el título en tinta y el detalle en lápiz. Se lee igual sobre la hoja que sobre el pie azul. Al tocarlo se va.
 
 ### Controlar mercadería
-La cámara es una ventana con esquinas de 16 dp dentro de la tapa, con una raya blanca para apuntar; debajo, la etiqueta con la última lectura y la linterna (56 dp, contorno; prendida, llena de blanco). En la hoja: el rótulo "Contado" con la cuenta, y su raya se llena de azul con lo recibido (verde al completar). Cada producto anota en la columna del margen "contado/esperado" y una palabra ("Listo" verde, "Falta" lápiz, "Sobra" rojo, "Contar" ámbar), con − y + de 48 dp a la derecha. Mientras se escribe un código a mano la cámara se esconde.
+La cámara es una ventana de 292 dp con esquinas de 16 dp dentro de la tapa (`VisorCodigos`). Adentro, un visor ancho de cuatro esquinas blancas (4 dp, punta de 12 dp) con lo de afuera oscurecido; mientras espera, las esquinas laten (0,55 a 1 en 0,8 s). Con cada lectura dan un golpe chico y quedan del color del resultado durante la espera entre códigos (`okSobreCamara` / `errorSobreCamara`, que se leen sobre oscuro), y después vuelven a blanco. Abajo, en la misma ventana, la franja oscura con la descripción en celeste, la cuenta en condensada blanca de 24 dp (salta al cambiar) y una chapita blanca con ícono y palabra en el color del estado; se apaga sola a los 2,4 s y deja ver "Apuntá al código de barras". La linterna es un botón redondo de 48 dp en la esquina de la ventana (prendida, llena de blanco). Con Reducir movimiento no hay latido ni golpe. En la hoja: el rótulo "Contado" con la cuenta, y su raya se llena de azul con lo recibido (verde al completar). Cada producto anota en la columna del margen "contado/esperado" y una palabra ("Listo" verde, "Falta" lápiz, "Sobra" rojo, "Contar" ámbar), con − y + de 48 dp a la derecha. Mientras se escribe un código a mano la cámara se esconde.
 
 ### Color del control de un remito
 Uno solo en todas las pantallas (`colorControl`): verde si está completo, lápiz si solo falta (puede seguir llegando), rojo si llegó algo de más o fuera del remito.
