@@ -39,7 +39,7 @@ export function esRechazoDeEsquema(err: unknown): boolean {
   return /schema|anyOf|union|response_format|json_schema|structured output/i.test(texto);
 }
 
-const SYSTEM = `Sos un sistema de extracción de datos de comprobantes fiscales (facturas, notas de crédito/débito, tickets y facturas del exterior).
+const SYSTEM = `Sos un sistema de extracción de datos de comprobantes fiscales (facturas, notas de crédito/débito, tickets, remitos y facturas del exterior).
 Reglas:
 - Devolvé SOLO datos que estén visibles en el comprobante. Si un dato no aparece o no se lee, usá null. Nunca inventes ni completes por deducción.
 - Si un valor se lee parcialmente o con dudas, cargalo igual y agregá el nombre del campo a "camposDudosos".
@@ -47,7 +47,8 @@ Reglas:
 - CUIT: solo los 11 dígitos, sin guiones.
 - Para comprobantes argentinos electrónicos identificá letra (A/B/C/M/E), punto de venta, número, CAE y vencimiento del CAE.
 - "iva": una entrada por cada alícuota discriminada. Si el IVA no está discriminado (típico en B y C), dejá el array vacío.
-- Si hay varias páginas, son del mismo comprobante.`;
+- Si hay varias páginas, son del mismo comprobante. El detalle de productos suele seguir de una hoja a la otra: "items" lleva las líneas de TODAS las páginas, en orden, no solo las de la primera.
+- Si el encabezado se repite en cada hoja, no repitas los datos ni las líneas. Los renglones de "transporte", "subtotal de hoja" o "van/vienen" son arrastres de importes, no productos: no van en "items".`;
 
 /** Capa de texto de un PDF digital: los caracteres son exactos, evita errores de lectura en CUIT, CAE e importes. */
 function instruccionesTexto(texto?: string | null): string {
