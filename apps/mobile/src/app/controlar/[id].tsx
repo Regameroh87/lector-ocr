@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actualizarDocumento, useDocumentos } from "@/lib/almacen";
-import { CONTROL_VACIO, codigosNumericos, lecturaValida, quitarAjeno, registrarLectura, resumir, sumar, type LineaControl, type ResultadoLectura } from "@/lib/control";
+import { CONTROL_VACIO, cambiosDeEntrega, codigosNumericos, entregaDe, lecturaValida, quitarAjeno, registrarLectura, resumir, sumar, textoCorto, type ControlRecepcion, type LineaControl, type ResultadoLectura } from "@/lib/control";
 import { titulo } from "@/lib/formato";
 import { libreta as L } from "@/ui/estilos";
 import { BotonEncabezado, BotonTapa, colorControl, Icono, Renglon, Rotulo, type NombreIcono } from "@/ui/libreta";
@@ -57,8 +57,10 @@ function BotonCuenta({ icono, etiqueta, deshabilitado, onPress }: { icono: Nombr
 export default function Controlar() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Una entrega que trae varios remitos llega como "id1,id2,…" y se controla junta.
+  // Un remito solo que ya se controló con otros abre la entrega entera.
   const todos = useDocumentos();
-  const docs = (id ?? "").split(",").flatMap((i) => todos.filter((d) => d.id === i));
+  const pedidos = (id ?? "").split(",").flatMap((i) => todos.filter((d) => d.id === i));
+  const docs = pedidos.length === 1 ? entregaDe(pedidos[0], todos) : pedidos;
   const doc = docs[0];
   const varios = docs.length > 1;
   const [permiso, pedirPermiso] = useCameraPermissions();
@@ -74,6 +76,8 @@ export default function Controlar() {
   // El código que se está confirmando (cuántas veces seguidas se leyó) y hasta cuándo no se cuenta otro.
   const candidato = useRef<{ codigo: string; veces: number; visto: number } | null>(null);
   const bloqueo = useRef(0);
+  // La entrega se anota en los remitos con el primer cambio (abrir y salir sin contar nada no la arma).
+  const entregaAnotada = useRef(false);
 
   // Cerrar el teclado (con el gesto o la flecha de atrás de Android) no le saca el foco al renglón:
   // se lo saca acá para que vuelva la cámara.
@@ -89,7 +93,7 @@ export default function Controlar() {
   function leer(codigo: string) {
     if (!doc) return;
     const { docId, control: nuevo, resultado } = registrarLectura(docs, codigo);
-    actualizarDocumento(docId, { control: nuevo });
+    guardar(docId, nuevo);
     setUltimo(resultado);
     Haptics.notificationAsync(
       resultado.tipo === "ok"
@@ -129,10 +133,21 @@ export default function Controlar() {
     setManual("");
   }
 
+  /** Guarda el control de un remito. Con varios, la primera vez deja anotada la entrega en todos. */
+  function guardar(docId: string, control: ControlRecepcion) {
+    if (!varios) return actualizarDocumento(docId, { control });
+    const ids = docs.map((d) => d.id);
+    if (!entregaAnotada.current) {
+      for (const c of cambiosDeEntrega(ids, todos)) if (c.id !== docId) actualizarDocumento(c.id, { control: c.control });
+      entregaAnotada.current = true;
+    }
+    actualizarDocumento(docId, { control: { ...control, entrega: ids } });
+  }
+
   // Lo contado se guarda en el remito de la línea.
   function cambiar(l: LineaControl, delta: number) {
     const d = docs.find((x) => x.id === l.docId);
-    if (d) actualizarDocumento(d.id, { control: sumar(d.control ?? CONTROL_VACIO, l.indice, delta) });
+    if (d) guardar(d.id, sumar(d.control ?? CONTROL_VACIO, l.indice, delta));
   }
 
   // Un código de afuera puede estar anotado en cualquiera de los remitos: se saca de todos.
@@ -140,7 +155,7 @@ export default function Controlar() {
     for (const d of docs) {
       if (!d.control) continue;
       const nuevo = quitarAjeno(d.control, codigo);
-      if (nuevo !== d.control) actualizarDocumento(d.id, { control: nuevo });
+      if (nuevo !== d.control) guardar(d.id, nuevo);
     }
   }
 
@@ -151,7 +166,7 @@ export default function Controlar() {
   // Mismo color que en el inicio y en el documento: lápiz si solo falta, rojo si vino algo de más.
   const estadoTexto = !resumen.empezado
     ? null
-    : { txt: completo ? "Completo" : resumen.conSobrante || resumen.ajenos.length ? "Con diferencias" : `${resumen.conFaltante} con faltante`, color: colorControl(resumen) };
+    : { txt: textoCorto(resumen), color: colorControl(resumen) };
 
   const camara = (
     <View style={{ backgroundColor: L.tapa, paddingHorizontal: 16, paddingBottom: 16 }}>

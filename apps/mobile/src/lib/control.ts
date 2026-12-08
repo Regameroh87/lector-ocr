@@ -8,6 +8,11 @@ export interface ControlRecepcion {
   /** Códigos leídos que no están en el remito, con cuántas veces se leyeron. */
   ajenos: Record<string, number>;
   actualizadoEn: string;
+  /**
+   * Si se controló junto con otros remitos (una entrega que trae varios): los ids de todos, este incluido,
+   * en el orden en que se eligieron. Sin esto, el remito se controla solo.
+   */
+  entrega?: string[];
 }
 
 export type EstadoLinea = "ok" | "falta" | "sobra" | "sin_cantidad";
@@ -36,6 +41,42 @@ export interface ResumenControl {
 }
 
 export const CONTROL_VACIO: ControlRecepcion = { porItem: {}, ajenos: {}, actualizadoEn: "" };
+
+/**
+ * Los remitos de la entrega de este documento, en el orden en que se eligieron, o solo él si se controla solo.
+ * Un remito cuenta si todavía existe y también se anota en la misma entrega (si lo borraron, lo separaron
+ * o después se controló con otros, queda afuera).
+ */
+export function entregaDe(doc: Documento, todos: Documento[]): Documento[] {
+  const ids = doc.control?.entrega;
+  if (!ids || ids.length < 2) return [doc];
+  const docs = ids.flatMap((id) => {
+    if (id === doc.id) return [doc];
+    const otro = todos.find((d) => d.id === id);
+    return otro?.control?.entrega?.includes(doc.id) ? [otro] : [];
+  });
+  return docs.length > 1 ? docs : [doc];
+}
+
+/**
+ * Lo que hay que guardar para que estos remitos queden como una entrega: a cada uno se le anotan los demás,
+ * y los que estaban en una entrega con alguno de ellos la dejan (si les queda uno solo, vuelven a ir solos).
+ */
+export function cambiosDeEntrega(ids: string[], todos: Documento[]): { id: string; control: ControlRecepcion }[] {
+  const grupo = new Set(ids);
+  const entrega = ids.length > 1 ? ids : undefined;
+  const cambios: { id: string; control: ControlRecepcion }[] = [];
+  for (const d of todos) {
+    const actual = d.control?.entrega;
+    if (grupo.has(d.id)) {
+      if ((actual ?? []).join(",") !== (entrega ?? []).join(",")) cambios.push({ id: d.id, control: { ...(d.control ?? CONTROL_VACIO), entrega } });
+    } else if (actual?.some((id) => grupo.has(id))) {
+      const resto = actual.filter((id) => !grupo.has(id));
+      cambios.push({ id: d.id, control: { ...d.control!, entrega: resto.length > 1 ? resto : undefined } });
+    }
+  }
+  return cambios;
+}
 
 /**
  * Si lo leído no cuadra con el tipo que se eligió, el tipo que parece ser. El usuario puede elegir mal
@@ -198,7 +239,18 @@ export function tonoControl(r: ResumenControl): "ok" | "falta" | "diferencia" | 
   return r.empezado ? "falta" : "sin_empezar";
 }
 
-/** Texto corto para listas y CSV. */
+/**
+ * Cómo viene el control en dos o tres palabras, para pantallas donde convive con un nombre o un rótulo
+ * (la lista del inicio, el documento, Controlar). El detalle de qué falta o sobra va aparte.
+ */
+export function textoCorto(r: ResumenControl): string {
+  if (r.estado === "sin_empezar") return "Sin controlar";
+  if (r.estado === "ok") return "Completo";
+  if (r.conSobrante || r.ajenos.length) return "Con diferencias";
+  return `${r.conFaltante} con faltante`;
+}
+
+/** Texto completo, con cada diferencia contada: para el CSV y el Excel. */
 export function textoEstado(r: ResumenControl): string {
   switch (r.estado) {
     case "sin_empezar":

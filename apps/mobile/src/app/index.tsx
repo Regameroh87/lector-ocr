@@ -9,7 +9,7 @@ import { LayoutAnimation, Pressable, ScrollView, SectionList, Text, TextInput, u
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actualizarDocumento, borrarDocumento, unirDocumentos, useCarpetas, useDocumentos, type Documento } from "@/lib/almacen";
-import { esRemito, resumir, textoEstado, tipoSugerido, tonoControl } from "@/lib/control";
+import { entregaDe, esRemito, resumir, textoCorto, tipoSugerido, tonoControl } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdfs } from "@/lib/pdf";
@@ -487,7 +487,7 @@ export default function Inicio() {
             }}
           />
         </ScrollView>
-        {!seleccion && <EtiquetaSeccion filtro={filtro} docs={visibles} carpeta={carpetas.find((c) => c.id === carpetaActual)?.nombre} ocupado={!!ocupado} onExcel={armarExcel} />}
+        {!seleccion && <EtiquetaSeccion filtro={filtro} docs={visibles} todos={docs} carpeta={carpetas.find((c) => c.id === carpetaActual)?.nombre} ocupado={!!ocupado} onExcel={armarExcel} />}
       </View>
 
       <SectionList
@@ -557,6 +557,7 @@ export default function Inicio() {
         renderItem={({ item: d }) => (
           <Renglon
             doc={d}
+            entrega={entregaDe(d, docs)}
             elegido={seleccion ? seleccion.has(d.id) : null}
             deshabilitado={!!progreso}
             onPress={() => (seleccion ? alternar(d.id) : router.push({ pathname: "/documento/[id]", params: { id: d.id } }))}
@@ -661,6 +662,7 @@ interface Arrastre {
 
 function Renglon({
   doc: d,
+  entrega,
   elegido,
   deshabilitado,
   onPress,
@@ -669,6 +671,8 @@ function Renglon({
   arrastre,
 }: {
   doc: Documento;
+  /** Los remitos que se controlaron junto con este (él incluido): el estado es el de la entrega. */
+  entrega?: Documento[];
   elegido: boolean | null;
   deshabilitado: boolean;
   onPress: () => void;
@@ -679,7 +683,7 @@ function Renglon({
   const f = d.resultado?.factura;
   const debajo = `${d.tipo.nombre} · ${d.paginas.length} ${d.paginas.length === 1 ? "hoja" : "hojas"}`;
   const revisar = d.estado === "listo" && d.resultado?.advertencias.some((a) => a.nivel === "error");
-  const control = d.control && esRemito(d) ? resumir(d) : null;
+  const control = d.control && esRemito(d) ? resumir(entrega ?? d) : null;
   const sugerido = tipoSugerido(d);
 
   return (
@@ -714,7 +718,8 @@ function Renglon({
           {debajo}
         </Text>
       </View>
-      <View style={{ alignItems: "flex-end", paddingLeft: 8 }}>
+      {/* El nombre manda: el estado de la derecha no pasa de la mitad del renglón. */}
+      <View style={{ alignItems: "flex-end", paddingLeft: 8, maxWidth: "50%" }}>
         {d.estado === "escaneado" && seLee(d.tipo) && <Text style={{ fontSize: 13, color: L.lapiz, textDecorationLine: "underline" }}>Sin leer</Text>}
         {(d.estado === "pendiente" || d.estado === "procesando") && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -740,7 +745,7 @@ function Renglon({
               <Text style={{ fontSize: 12, fontWeight: "600", marginTop: 2, color: L.aviso }}>{sugerido === "remito" ? "¿Es remito?" : "¿Es factura?"}</Text>
             ) : (
               <Text style={{ fontSize: 12, fontWeight: "500", marginTop: 2, color: revisar ? L.aviso : control?.empezado ? colorControl(control) : L.ok }}>
-                {revisar ? "Revisar" : control?.empezado ? textoEstado(control) : d.resultado?.arca.estado === "valido" ? "Verificada" : "Lista"}
+                {revisar ? "Revisar" : control?.empezado ? textoCorto(control) : d.resultado?.arca.estado === "valido" ? "Verificada" : "Lista"}
               </Text>
             )}
           </>
@@ -755,7 +760,7 @@ function Renglon({
  * y Armar Excel. Con Remitos: cómo viene el control. En una carpeta con facturas: cuántas, lo que
  * suman las leídas y Armar Excel. Con Todos no hay etiqueta: es el escáner.
  */
-function EtiquetaSeccion({ filtro, docs, carpeta, ocupado, onExcel }: { filtro: Filtro; docs: Documento[]; carpeta?: string; ocupado: boolean; onExcel: (facturas: Documento[], desde: { x: number; y: number }) => void }) {
+function EtiquetaSeccion({ filtro, docs, todos, carpeta, ocupado, onExcel }: { filtro: Filtro; docs: Documento[]; todos: Documento[]; carpeta?: string; ocupado: boolean; onExcel: (facturas: Documento[], desde: { x: number; y: number }) => void }) {
   let titulo: string;
   let detalle: string;
   let facturas: Documento[] = [];
@@ -766,7 +771,7 @@ function EtiquetaSeccion({ filtro, docs, carpeta, ocupado, onExcel }: { filtro: 
     titulo = cuenta(docs.length, "factura", "facturas");
     detalle = sinLeer ? cuenta(sinLeer, "sin leer", "sin leer") : "Todas leídas";
   } else if (filtro.tipo === "remitos") {
-    const resumenes = docs.map((d) => resumir(d));
+    const resumenes = docs.map((d) => resumir(entregaDe(d, todos)));
     const sinControlar = resumenes.filter((r) => !r.empezado).length;
     const conDif = resumenes.filter((r) => tonoControl(r) === "diferencia").length;
     titulo = cuenta(docs.length, "remito", "remitos");

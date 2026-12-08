@@ -2,8 +2,8 @@ import { useAuth } from "@clerk/expo";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { actualizarDocumento, borrarDocumento, cambiarPaginas, hojasDudosas, uriFoto, uriPagina, useCarpetas, useDocumento, useFuentes } from "@/lib/almacen";
-import { esRemito, resumir, textoEstado, tipoSugerido } from "@/lib/control";
+import { actualizarDocumento, borrarDocumento, cambiarPaginas, hojasDudosas, uriFoto, uriPagina, useCarpetas, useDocumento, useDocumentos, useFuentes } from "@/lib/almacen";
+import { entregaDe, esRemito, resumir, textoCorto, tipoSugerido } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
@@ -71,6 +71,7 @@ function pestanaDe(campo: string): Pestana {
 export default function DocumentoPantalla() {
   const { id, elegir: elegirAlAbrir } = useLocalSearchParams<{ id: string; elegir?: string }>();
   const doc = useDocumento(id);
+  const todos = useDocumentos();
   const { getToken, isSignedIn } = useAuth();
   const { height } = useWindowDimensions();
   const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | "separar" | "filtro" | null>(null);
@@ -251,11 +252,14 @@ export default function DocumentoPantalla() {
   const r = doc.resultado;
   const f = r?.factura;
   const arca = r ? ARCA[r.arca.estado] : null;
-  const control = f && esRemito(doc) && f.items.length > 0 ? resumir(doc) : null;
+  // Si se controló junto con otros remitos, lo que se ve y se sigue es la entrega entera.
+  const entrega = entregaDe(doc, todos);
+  const control = f && esRemito(doc) && f.items.length > 0 ? resumir(entrega) : null;
   const sugerido = tipoSugerido(doc);
 
   async function reiniciarControl() {
-    if (await confirmar({ titulo: "Empezar de nuevo", texto: "Se borra lo contado en este remito.", boton: "Borrar conteo", peligro: true })) actualizarDocumento(doc!.id, { control: undefined });
+    const texto = entrega.length > 1 ? `Se borra lo contado en los ${entrega.length} remitos de la entrega, y cada uno vuelve a controlarse solo.` : "Se borra lo contado en este remito.";
+    if (await confirmar({ titulo: "Empezar de nuevo", texto, boton: "Borrar conteo", peligro: true })) for (const d of entrega) actualizarDocumento(d.id, { control: undefined });
   }
 
   async function accion(que: "pdf" | "imprimir") {
@@ -465,8 +469,8 @@ export default function DocumentoPantalla() {
                 {control && (
                   <>
                     <Rotulo
-                      texto="Control de recepción"
-                      derecha={<Text style={{ fontSize: 13, fontWeight: "600", color: colorControl(control) }}>{textoEstado(control)}</Text>}
+                      texto={entrega.length > 1 ? `Control de la entrega · ${entrega.length} remitos` : "Control de recepción"}
+                      derecha={<Text style={{ fontSize: 13, fontWeight: "600", color: colorControl(control) }}>{textoCorto(control)}</Text>}
                     />
                     {control.empezado && <Dato etiqueta="Escaneado" valor={`${control.contado} de ${control.esperado} unidades`} />}
                     {control.empezado &&
@@ -474,22 +478,37 @@ export default function DocumentoPantalla() {
                         .filter((l) => l.estado === "falta" || l.estado === "sobra")
                         .slice(0, 6)
                         .map((l) => (
-                          <Renglon key={l.indice} afuera={<Text style={{ fontSize: 13, fontWeight: "600", color: l.estado === "falta" ? L.lapiz : L.error }}>{l.estado === "falta" ? "Falta" : "Sobra"}</Text>}>
+                          <Renglon key={`${l.docId}-${l.indice}`} afuera={<Text style={{ fontSize: 13, fontWeight: "600", color: l.estado === "falta" ? L.lapiz : L.error }}>{l.estado === "falta" ? "Falta" : "Sobra"}</Text>}>
                             <Text style={{ fontSize: 15, color: L.tinta }} numberOfLines={1}>
                               {Math.abs((l.esperado ?? 0) - l.contado)} · {l.descripcion}
                             </Text>
+                            {/* De otro remito de la entrega: se dice de cuál. */}
+                            {l.docId !== doc.id && (
+                              <Text style={{ fontSize: 13, color: L.lapiz }} numberOfLines={1}>
+                                {titulo(entrega.find((d) => d.id === l.docId) ?? doc)}
+                              </Text>
+                            )}
                           </Renglon>
                         ))}
+                    {/* Lo que llegó y no está en el remito: con el texto corto arriba, acá se ve qué fue. */}
+                    {control.empezado &&
+                      control.ajenos.slice(0, 3).map((a) => (
+                        <Renglon key={`ajeno-${a.codigo}`} afuera={<Text style={{ fontSize: 13, fontWeight: "600", color: L.error }}>Afuera</Text>}>
+                          <Text style={{ fontSize: 15, color: L.tinta, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
+                            {a.veces} · {a.codigo}
+                          </Text>
+                        </Renglon>
+                      ))}
                     {control.sinCodigo > 0 && (
                       <Renglon>
                         <Text style={{ fontSize: 13, color: L.lapiz }}>
                           {control.sinCodigo === control.lineas.length
-                            ? "El remito no muestra códigos: se cuenta a mano con + y −."
-                            : `${control.sinCodigo} ${control.sinCodigo === 1 ? "producto no tiene" : "productos no tienen"} código en el remito: se cuentan a mano.`}
+                            ? `${entrega.length > 1 ? "Los remitos no muestran" : "El remito no muestra"} códigos: se cuenta a mano con + y −.`
+                            : `${control.sinCodigo} ${control.sinCodigo === 1 ? "producto no tiene" : "productos no tienen"} código en ${entrega.length > 1 ? "los remitos" : "el remito"}: se cuentan a mano.`}
                         </Text>
                       </Renglon>
                     )}
-                    <AccionHoja icono="escanear" texto={control.empezado ? "Seguir controlando" : "Controlar mercadería"} onPress={() => router.push({ pathname: "/controlar/[id]", params: { id: doc.id } })} />
+                    <AccionHoja icono="escanear" texto={control.empezado ? "Seguir controlando" : "Controlar mercadería"} onPress={() => router.push({ pathname: "/controlar/[id]", params: { id: entrega.map((d) => d.id).join(",") } })} />
                     {control.empezado && <AccionHoja icono="borrar" texto="Empezar de nuevo" peligro onPress={reiniciarControl} />}
                   </>
                 )}
