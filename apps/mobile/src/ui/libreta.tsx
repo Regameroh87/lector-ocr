@@ -289,23 +289,54 @@ export function Marca({ activa, media }: { activa: boolean; media?: boolean }) {
   );
 }
 
-/** Acción de la barra de abajo mientras se elige: ícono arriba y nombre abajo, sobre la tapa. */
-export function AccionTapa({ icono, texto, etiqueta, deshabilitado, onPress }: { icono: NombreIcono; texto: string; etiqueta?: string; deshabilitado?: boolean; onPress: () => void }) {
+/**
+ * Acción de una barra de abajo: ícono arriba y nombre abajo, sobre la tapa.
+ * `destacada` (una sola por barra) lleva el ícono en una pastilla blanca, como el botón principal.
+ */
+export function AccionTapa({
+  icono,
+  texto,
+  etiqueta,
+  deshabilitado,
+  cargando,
+  destacada,
+  onPress,
+}: {
+  icono: NombreIcono;
+  texto: string;
+  etiqueta?: string;
+  deshabilitado?: boolean;
+  cargando?: boolean;
+  destacada?: boolean;
+  onPress: () => void;
+}) {
+  const color = destacada ? L.tapa : L.sobreTapa;
   return (
     <Pressable
       onPress={onPress}
-      disabled={deshabilitado}
+      disabled={deshabilitado || cargando}
       accessibilityRole="button"
       accessibilityLabel={etiqueta ?? texto}
-      accessibilityState={{ disabled: !!deshabilitado }}
+      accessibilityState={{ disabled: !!(deshabilitado || cargando), busy: !!cargando }}
       style={{ flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 4, opacity: deshabilitado ? 0.45 : 1 }}
     >
       {({ pressed }) => (
         <>
-          <View style={{ width: 56, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? "rgba(255,255,255,0.16)" : "transparent" }}>
-            <Icono nombre={icono} color={L.sobreTapa} />
+          <View
+            style={{
+              width: 56,
+              height: 32,
+              borderRadius: 16,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: destacada ? (pressed ? L.sobreTapaSuave : L.sobreTapa) : pressed ? "rgba(255,255,255,0.16)" : "transparent",
+            }}
+          >
+            {cargando ? <ActivityIndicator color={color} /> : <Icono nombre={icono} color={color} />}
           </View>
-          <Text style={{ fontSize: 12, fontWeight: "500", color: L.sobreTapa }}>{texto}</Text>
+          <Text style={{ fontSize: 12, fontWeight: destacada ? "700" : "500", color: L.sobreTapa }} numberOfLines={1}>
+            {texto}
+          </Text>
         </>
       )}
     </Pressable>

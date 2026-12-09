@@ -1,59 +1,31 @@
 import { useAuth } from "@clerk/expo";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { actualizarDocumento, borrarDocumento, cambiarPaginas, hojasDudosas, uriFoto, uriPagina, useCarpetas, useDocumento, useDocumentos, useFuentes } from "@/lib/almacen";
-import { entregaDe, esRemito, resumir, textoCorto, tipoSugerido } from "@/lib/control";
-import { compartirExport, type Formato } from "@/lib/exportar";
-import { fechaCorta, importe, numeroComprobante, titulo } from "@/lib/formato";
+import { entregaDe, esRemito, resumir, textoCorto } from "@/lib/control";
+import { importe, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
 import { elegirPeso } from "@/ui/compartir";
 import { dudaDeDocumento, guardarHojas, leer, separarGuardado } from "@/lib/procesar";
 import { procesarHoja, type Filtro } from "../../../modules/hojas";
 import { esFactura, seLee, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
 import { useTipos } from "@/lib/usar-tipos";
-import type { EstadoArca } from "@/lib/tipos";
 import { avisar } from "@/ui/avisos";
 import { PieEleccion } from "@/ui/PieEleccion";
-import { ALTO_TIRA, TiraHojas } from "@/ui/TiraHojas";
+import { TiraHojas } from "@/ui/TiraHojas";
 import { VisorHojas } from "@/ui/VisorHojas";
 import { moverACarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
+import { ESTADO_ARCA } from "@/ui/estado-arca";
 import { libreta as L } from "@/ui/estilos";
-import { AccionHoja, AccionTapa, BotonEncabezado, colorControl, BotonTapa, Dato, EstadoTapa, Icono, Pie, Renglon, Rotulo, useColchonPie } from "@/ui/libreta";
+import { AccionTapa, BotonEncabezado, colorControl, EstadoTapa, Icono, Pie } from "@/ui/libreta";
 import { preguntarDuda, useEntrada } from "@/ui/usar-entrada";
 import { preguntarSeparacion } from "@/ui/separar";
-import { Esquina, volarAvion } from "@/ui/origami";
+import { Esquina } from "@/ui/origami";
 
-/** Lo que dijo ARCA, como palabra en su color (no como pastilla). */
-const ARCA: Record<EstadoArca["estado"], { txt: string; color: string } | null> = {
-  valido: { txt: "Verificada", color: L.ok },
-  rechazado: { txt: "La rechazó", color: L.error },
-  error: { txt: "No respondió", color: L.aviso },
-  pendiente: { txt: "Pendiente", color: L.lapiz },
-  no_verificable: { txt: "No verificable", color: L.lapiz },
-  desactivado: null,
-};
-
-/** Un renglón que se toca para cambiar un dato del documento (tipo, carpeta). */
-function Campo({ etiqueta, valor, onPress }: { etiqueta: string; valor: string; onPress: () => void }) {
-  return (
-    <Renglon
-      onPress={onPress}
-      etiqueta={`${etiqueta}: ${valor}. Cambiar`}
-      derecha={
-        <View style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "500", color: L.tinta }} numberOfLines={2}>{valor}</Text>
-          <Icono nombre="derecha" color={L.lapiz} tam={20} />
-        </View>
-      }
-    >
-      <Text style={{ fontSize: 13, color: L.lapiz }}>{etiqueta}</Text>
-    </Renglon>
-  );
-}
-
-type Pestana = "datos" | "importes" | "items";
+// El detalle de un documento es la hoja escaneada, grande, como en un escáner: abajo, una línea con lo leído
+// y la barra de acciones. Los datos se ven en su propia pantalla (datos/[id]).
 
 /** "1, 3 y 4" (números de hoja, contando desde 1). */
 function listaHojas(indices: number[]): string {
@@ -61,11 +33,29 @@ function listaHojas(indices: number[]): string {
   return n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}` : n[0];
 }
 
-/** En qué pestaña se ve el dato que señala un aviso (`campo` viene de la validación: "total", "iva", "emisor.idFiscal"…). */
-function pestanaDe(campo: string): Pestana {
-  if (/^(total|iva|netoGravado|netoNoGravado|exento|percepciones)/.test(campo)) return "importes";
-  if (campo.startsWith("items")) return "items";
-  return "datos";
+/** La línea sobre la barra: lo leído, lo que se está haciendo o lo que hay que mirar. */
+function LineaTapa({ children, onPress, etiqueta }: { children: ReactNode; onPress?: () => void; etiqueta?: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={etiqueta}
+      accessibilityLiveRegion="polite"
+      style={({ pressed }) => ({
+        minHeight: 56,
+        marginHorizontal: 16,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        borderTopWidth: 1,
+        borderColor: "rgba(255,255,255,0.16)",
+        opacity: pressed ? 0.75 : 1,
+      })}
+    >
+      {children}
+    </Pressable>
+  );
 }
 
 export default function DocumentoPantalla() {
@@ -73,7 +63,7 @@ export default function DocumentoPantalla() {
   const doc = useDocumento(id);
   const todos = useDocumentos();
   const { getToken, isSignedIn } = useAuth();
-  const { height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | "separar" | "filtro" | null>(null);
   // Modo elegir hojas (sacar varias o mover una): null cuando no se está eligiendo.
   // Desde la lista ("Separar" → "Elegir hojas") se abre ya eligiendo.
@@ -81,11 +71,9 @@ export default function DocumentoPantalla() {
   const tipos = useTipos();
   const carpetas = useCarpetas();
   const entrada = useEntrada();
-  const colchon = useColchonPie(elegidas ? 3 : 1);
-  // La hoja ocupa casi la mitad de la pantalla (con la tira); los datos se desplazan abajo.
-  const altoHoja = Math.max(220, Math.round(height * 0.44) - ALTO_TIRA);
+  // La hoja ocupa todo el alto que dejan el encabezado, la línea del resumen y la barra: se mide al armar la pantalla.
+  const [altoVisor, setAltoVisor] = useState(0);
   const [hoja, setHoja] = useState(0);
-  const [pestana, setPestana] = useState<Pestana>("datos");
 
   const fuentes = useFuentes();
 
@@ -105,18 +93,26 @@ export default function DocumentoPantalla() {
   }, [cuenta]);
 
   if (!doc) return null;
-  const carpeta = carpetas.find((x) => x.id === doc.carpeta);
 
-  function leerDatos() {
+  function verDatos() {
+    router.push({ pathname: "/datos/[id]", params: { id: doc!.id } });
+  }
+
+  /** Lee los datos y abre su pantalla, donde se ve "Leyendo…" hasta que llegan. */
+  function extraer() {
     if (!isSignedIn) return router.push("/ingresar");
     leer([doc!.id], () => getToken());
+    verDatos();
   }
+
+  const carpetaActual = carpetas.find((x) => x.id === doc.carpeta)?.nombre;
 
   async function menu() {
     const que = await elegir(titulo(doc!), [
       { texto: "Renombrar", valor: "renombrar" as const },
-      { texto: "Mover a carpeta", valor: "mover" as const },
-      { texto: "Cambiar tipo", valor: "tipo" as const },
+      { texto: "Mover a carpeta", detalle: carpetaActual ?? "Ninguna", valor: "mover" as const },
+      { texto: "Cambiar tipo", detalle: doc!.tipo.nombre, valor: "tipo" as const },
+      ...(doc!.paginas.length > 1 ? [{ texto: "Elegir hojas", detalle: "Para mover, sacar o separar", valor: "elegir" as const }] : []),
       ...(doc!.paginas.length > 1 ? [{ texto: "Separar hojas", valor: "separar" as const }] : []),
       ...(doc!.paginas.some((p) => fuentes[p]) ? [{ texto: "Filtro de todas las hojas", valor: "filtro" as const }] : []),
       { texto: "Borrar documento", valor: "borrar" as const, peligro: true },
@@ -125,6 +121,7 @@ export default function DocumentoPantalla() {
       await renombrar();
     } else if (que === "mover") await moverACarpeta([doc!.id]);
     else if (que === "tipo") await cambiarTipo();
+    else if (que === "elegir") setElegidas(new Set());
     else if (que === "separar") await separar();
     else if (que === "filtro") await filtroDeTodas();
     else if (que === "borrar") await borrar();
@@ -249,19 +246,6 @@ export default function DocumentoPantalla() {
     if (de === "escanear") await entrada.escanear(destino);
     else if (de) await entrada.importarDe(de, destino);
   }
-  const r = doc.resultado;
-  const f = r?.factura;
-  const arca = r ? ARCA[r.arca.estado] : null;
-  // Si se controló junto con otros remitos, lo que se ve y se sigue es la entrega entera.
-  const entrega = entregaDe(doc, todos);
-  const control = f && esRemito(doc) && f.items.length > 0 ? resumir(entrega) : null;
-  const sugerido = tipoSugerido(doc);
-
-  async function reiniciarControl() {
-    const texto = entrega.length > 1 ? `Se borra lo contado en los ${entrega.length} remitos de la entrega, y cada uno vuelve a controlarse solo.` : "Se borra lo contado en este remito.";
-    if (await confirmar({ titulo: "Empezar de nuevo", texto, boton: "Borrar conteo", peligro: true })) for (const d of entrega) actualizarDocumento(d.id, { control: undefined });
-  }
-
   async function accion(que: "pdf" | "imprimir") {
     const peso = que === "pdf" ? await elegirPeso([doc!]) : null;
     if (que === "pdf" && !peso) return;
@@ -275,316 +259,147 @@ export default function DocumentoPantalla() {
     }
   }
 
-  async function exportar(formato: Formato, desde: { x: number; y: number }) {
-    try {
-      // El avión sale de donde se tocó y el menú de compartir se abre cuando ya está volando.
-      await volarAvion(desde);
-      await compartirExport([doc!], formato);
-    } catch (err) {
-      avisar("error", "No se pudo exportar", err instanceof Error ? err.message : String(err));
-    }
-  }
-
   async function borrar() {
     if (!(await confirmar({ titulo: "Borrar documento", texto: "Se borran las fotos y los datos de este teléfono.", boton: "Borrar", peligro: true }))) return;
     borrarDocumento(doc!.id); // la pantalla vuelve sola al quedarse sin documento
   }
 
-  // Cada aviso va a la pestaña del dato que señala; esa pestaña se marca con la doble raya ámbar.
-  const avisos = r?.advertencias ?? [];
-  // Si esa pestaña no está (no hay importes leídos), el aviso queda en Datos.
-  const avisosDe = (p: Pestana) => avisos.filter((a) => (pestanas.some((x) => x.clave === pestanaDe(a.campo)) ? pestanaDe(a.campo) : "datos") === p);
-  const conImportes = !!f && (f.total !== null || f.iva.length > 0);
-  const conItems = !!f && f.items.length > 0;
-  const pestanas: { clave: Pestana; texto: string }[] = [
-    { clave: "datos", texto: "Datos" },
-    ...(conImportes ? [{ clave: "importes" as const, texto: "Importes" }] : []),
-    ...(conItems ? [{ clave: "items" as const, texto: `Ítems · ${f!.items.length}` }] : []),
-  ];
-  const vista: Pestana = pestanas.some((p) => p.clave === pestana) ? pestana : "datos";
+  const r = doc.resultado;
+  const f = r?.factura;
   const actual = Math.min(hoja, doc.paginas.length - 1);
-  // Hojas cuyos bordes no se encontraron bien al prepararlas: se marcan en la tira y en Datos.
+  // Hojas cuyos bordes no se encontraron bien al prepararlas: se marcan en la tira y en la línea de abajo.
   const dudosas = hojasDudosas(doc.paginas, fuentes);
 
-  const paraRevisar = (p: Pestana) => {
-    const lista = avisosDe(p);
-    if (!lista.length) return null;
-    return (
-      <>
-        <Rotulo texto="Para revisar" />
-        {lista.map((a, i) => (
-          <Renglon key={i} afuera={<Icono nombre="aviso" color={a.nivel === "error" ? L.error : L.aviso} tam={20} />}>
-            <Text style={{ fontSize: 15, color: a.nivel === "error" ? L.error : L.aviso }}>{a.mensaje}</Text>
-          </Renglon>
-        ))}
-      </>
-    );
-  };
+  // Lo leído en una línea: "Factura C · $ 379.500,00" y, al costado, lo que hay que saber en su color
+  // (el control del remito, "Revisar" si la lectura dejó avisos, o lo que dijo ARCA). Es la misma marca que en el inicio.
+  const letra = f?.letra && f.letra !== "otro" && esFactura(doc.tipo) ? ` ${f.letra}` : "";
+  const resumen = f ? [`${doc.tipo.nombre}${letra}`, f.total !== null ? importe(f.total, f.moneda) : numeroComprobante(f)].filter(Boolean).join(" · ") : "";
+  const control = f && esRemito(doc) && f.items.length > 0 ? resumir(entregaDe(doc, todos)) : null;
+  const arca = r ? ESTADO_ARCA[r.arca.estado] : null;
+  const marca = control
+    ? { txt: textoCorto(control), color: colorControl(control) }
+    : r?.advertencias.length
+      ? { txt: "Revisar", color: L.aviso }
+      : arca;
 
-  const paraElContador =
-    f && esFactura(doc.tipo) ? (
-      <>
-        <Rotulo texto="Para el contador" />
-        <AccionHoja icono="tabla" texto="Excel" detalle="Esta factura en una planilla" onPress={(e) => exportar("xlsx", { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })} />
-        <AccionHoja icono="tabla" texto="CSV" detalle="Para importar en el sistema contable" onPress={(e) => exportar("csv", { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })} />
-      </>
-    ) : null;
+  let linea: ReactNode = null;
+  if (entrada.ocupado) {
+    linea = (
+      <LineaTapa>
+        <Esquina color={L.sobreTapa} />
+        <Text style={{ flex: 1, fontSize: 14, color: L.sobreTapaSuave }} numberOfLines={2}>
+          {entrada.ocupado}
+        </Text>
+      </LineaTapa>
+    );
+  } else if (dudosas.length > 0 && !elegidas) {
+    const texto = dudosas.length === 1 ? `En la hoja ${dudosas[0] + 1} no encontré bien los bordes` : `En las hojas ${listaHojas(dudosas)} no encontré bien los bordes`;
+    linea = (
+      <LineaTapa onPress={() => router.push({ pathname: "/hoja", params: { doc: doc.id, pagina: String(dudosas[0]) } })} etiqueta={`${texto}. Acomodar`}>
+        <Icono nombre="aviso" color={L.sobreTapaSuave} tam={20} />
+        <Text style={{ flex: 1, fontSize: 14, color: L.sobreTapa }} numberOfLines={2}>
+          {texto}
+        </Text>
+        <Text style={{ fontSize: 14, fontWeight: "600", color: L.sobreTapa }}>Acomodar</Text>
+      </LineaTapa>
+    );
+  } else if (doc.estado === "pendiente" || doc.estado === "procesando") {
+    linea = (
+      <LineaTapa onPress={verDatos} etiqueta="Leyendo el documento. Ver datos">
+        <Esquina color={L.sobreTapa} />
+        <Text style={{ flex: 1, fontSize: 15, color: L.sobreTapa }}>Leyendo el documento…</Text>
+      </LineaTapa>
+    );
+  } else if (doc.estado === "error") {
+    linea = (
+      <LineaTapa onPress={verDatos} etiqueta="No se pudo leer. Ver el error y reintentar">
+        <Icono nombre="aviso" color={L.sobreTapaSuave} tam={20} />
+        <Text style={{ flex: 1, fontSize: 15, color: L.sobreTapa }}>No se pudo leer</Text>
+        <Text style={{ fontSize: 14, fontWeight: "600", color: L.sobreTapa }}>Reintentar</Text>
+      </LineaTapa>
+    );
+  } else if (f) {
+    linea = (
+      <LineaTapa onPress={verDatos} etiqueta={`${resumen}${marca ? `. ${marca.txt}` : ""}. Ver datos`}>
+        <Text style={{ flex: 1, fontFamily: L.condensada, fontSize: 17, letterSpacing: 0.3, color: L.sobreTapa, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
+          {resumen.toUpperCase()}
+        </Text>
+        {/* Una hoja de papel blanca con la palabra en su color: el verde, el ámbar y el rojo no se leen sobre la tapa. */}
+        {marca && (
+          <View style={{ backgroundColor: L.papel, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 9 }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: marca.color }}>{marca.txt}</Text>
+          </View>
+        )}
+      </LineaTapa>
+    );
+  }
+
+  // La acción de los datos va destacada: Extraer si todavía no se leyó; si no, Ver datos.
+  const accionDatos = !seLee(doc.tipo)
+    ? null
+    : doc.estado === "escaneado"
+      ? { icono: "leer" as const, texto: "Extraer", etiqueta: isSignedIn ? "Extraer los datos: CUIT, importes y CAE" : "Ingresar para extraer los datos", onPress: extraer }
+      : { icono: "tabla" as const, texto: "Ver datos", etiqueta: "Ver los datos leídos", onPress: verDatos };
 
   return (
-    <View style={{ flex: 1, backgroundColor: L.hoja }}>
-      <Stack.Screen options={{ title: titulo(doc), headerRight: () => <BotonEncabezado icono="menu" etiqueta="Más opciones" onPress={menu} /> }} />
-
-      {/* La hoja fija arriba, sobre la tapa: se corrobora el dato contra el papel sin cambiar de pantalla. */}
-      <VisorHojas paginas={doc.paginas} uri={uriPagina} indice={actual} onIndice={setHoja} alto={altoHoja} />
-      <TiraHojas
-        paginas={doc.paginas}
-        uri={uriPagina}
-        actual={actual}
-        onVer={setHoja}
-        eligiendo={!!elegidas}
-        elegidas={elegidas}
-        onAlternar={alternar}
-        onMantener={(nombre) => setElegidas(new Set([nombre]))}
-        dudosas={new Set(dudosas.map((i) => doc.paginas[i]))}
-        onAgregar={agregarHoja}
-        agregando={!!entrada.ocupado}
-        derecha={
-          entrada.ocupado ? (
-            <Text style={{ maxWidth: 120, paddingRight: 16, fontSize: 13, color: L.sobreTapaSuave }} accessibilityLiveRegion="polite" numberOfLines={2}>
-              {entrada.ocupado}
-            </Text>
-          ) : elegidas ? null : (
-            // Acciones de la hoja, sobre la tapa (nada flota sobre el papel). Eligiendo, la salida es Cancelar en el pie.
-            <View style={{ flexDirection: "row", paddingRight: 4 }}>
-              <View style={{ width: 76 }}>
-                <AccionTapa icono="bordes" texto="Acomodar" etiqueta={`Acomodar la hoja ${actual + 1}: puntas, giro y filtro`} onPress={() => router.push({ pathname: "/hoja", params: { doc: doc.id, pagina: String(actual) } })} />
-              </View>
-              {doc.paginas.length > 1 && (
-                <View style={{ width: 76 }}>
-                  <AccionTapa icono="todos" texto="Elegir" etiqueta="Elegir hojas para mover, sacar o separar" onPress={() => setElegidas(new Set())} />
-                </View>
-              )}
-            </View>
-          )
-        }
+    <View style={{ flex: 1, backgroundColor: L.tapa }}>
+      <Stack.Screen
+        options={{
+          title: titulo(doc),
+          // El nombre se cambia tocándolo, como en un escáner: el lápiz lo avisa.
+          headerTitle: () => (
+            <Pressable
+              onPress={renombrar}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`${titulo(doc)}. Cambiar el nombre`}
+              style={({ pressed }) => ({ maxWidth: width - 136, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.7 : 1 })}
+            >
+              <Text style={{ flexShrink: 1, fontFamily: L.condensada, fontSize: 20, color: L.sobreTapa }} numberOfLines={1}>
+                {titulo(doc)}
+              </Text>
+              <Icono nombre="renombrar" color={L.sobreTapaSuave} tam={18} />
+            </Pressable>
+          ),
+          headerRight: () => <BotonEncabezado icono="menu" etiqueta="Más opciones" onPress={menu} />,
+        }}
       />
 
-      {pestanas.length > 1 && (
-        <View accessibilityRole="tablist" style={{ height: 52, flexDirection: "row", borderBottomWidth: 1, borderColor: L.renglon }}>
-          {pestanas.map((p) => {
-            const activa = p.clave === vista;
-            const revisar = avisosDe(p.clave).length > 0 || (p.clave === "datos" && dudosas.length > 0);
-            return (
-              <Pressable
-                key={p.clave}
-                onPress={() => setPestana(p.clave)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activa }}
-                accessibilityLabel={revisar ? `${p.texto}, hay algo para revisar` : p.texto}
-                style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? L.seleccionado : "transparent" })}
-              >
-                <View>
-                  <Text style={{ fontFamily: L.condensada, fontSize: 14, letterSpacing: 0.7, color: activa ? L.tapa : L.lapiz }}>{p.texto.toUpperCase()}</Text>
-                  {/* Algo para revisar en esta pestaña: la misma doble raya ámbar que bajo un importe en la lista. */}
-                  {revisar && (
-                    <View style={{ marginTop: 2, gap: 1.5 }}>
-                      <View style={{ height: 1.5, backgroundColor: L.aviso }} />
-                      <View style={{ height: 1.5, backgroundColor: L.aviso }} />
-                    </View>
-                  )}
-                </View>
-                {activa && <View style={{ position: "absolute", left: 0, right: 0, bottom: -1, height: 3, backgroundColor: L.tapa }} />}
-              </Pressable>
-            );
-          })}
-        </View>
+      <View style={{ flex: 1 }} onLayout={(e) => setAltoVisor(Math.round(e.nativeEvent.layout.height))}>
+        {altoVisor > 0 && <VisorHojas paginas={doc.paginas} uri={uriPagina} indice={actual} onIndice={setHoja} alto={altoVisor} />}
+        {doc.paginas.length > 1 && (
+          <View
+            pointerEvents="none"
+            accessibilityLabel={`Hoja ${actual + 1} de ${doc.paginas.length}`}
+            style={{ position: "absolute", top: 8, left: 16, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 8, backgroundColor: "rgba(13,16,23,0.55)" }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: "500", color: L.sobreTapa, fontVariant: ["tabular-nums"] }}>
+              {actual + 1}/{doc.paginas.length}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Eligiendo hojas (desde el menú o desde la lista), aparece la tira para marcarlas. */}
+      {elegidas && (
+        <TiraHojas
+          paginas={doc.paginas}
+          uri={uriPagina}
+          actual={actual}
+          onVer={setHoja}
+          eligiendo
+          elegidas={elegidas}
+          onAlternar={alternar}
+          onMantener={(nombre) => setElegidas(new Set([nombre]))}
+          dudosas={new Set(dudosas.map((i) => doc.paginas[i]))}
+          onAgregar={agregarHoja}
+          agregando={!!entrada.ocupado}
+        />
       )}
 
-      <ScrollView key={vista} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: colchon }}>
-        {vista === "datos" && (
-          <>
-            {dudosas.length > 0 && (
-              <Renglon
-                afuera={<Icono nombre="aviso" color={L.aviso} />}
-                onPress={() => router.push({ pathname: "/hoja", params: { doc: doc.id, pagina: String(dudosas[0]) } })}
-                etiqueta={`Acomodar la hoja ${dudosas[0] + 1}`}
-                derecha={<Icono nombre="derecha" color={L.lapiz} tam={20} />}
-              >
-                <Text style={{ fontSize: 15, fontWeight: "600", color: L.aviso }}>
-                  {dudosas.length === 1 ? `En la hoja ${dudosas[0] + 1} no encontré bien los bordes` : `En las hojas ${listaHojas(dudosas)} no encontré bien los bordes`}
-                </Text>
-                <Text style={{ fontSize: 13, color: L.lapiz }}>Tocá para acomodar{dudosas.length > 1 ? " la primera" : "la"}. Si está bien, tocá Listo.</Text>
-              </Renglon>
-            )}
-            <Campo etiqueta="Nombre" valor={titulo(doc)} onPress={renombrar} />
-            <Campo etiqueta="Tipo" valor={doc.tipo.nombre} onPress={cambiarTipo} />
-            <Campo etiqueta="Carpeta" valor={carpeta?.nombre ?? "Ninguna"} onPress={() => moverACarpeta([doc.id])} />
+      {linea}
 
-            {sugerido && (
-              // Lo leído no cuadra con el tipo elegido: se avisa y decide el usuario. Lo leído se conserva.
-              <>
-                <Renglon afuera={<Icono nombre="aviso" color={L.aviso} />}>
-                  <Text style={{ fontSize: 15, fontWeight: "600", color: L.aviso }}>{sugerido === "remito" ? "Parece un remito, no una factura" : "Parece una factura, no un remito"}</Text>
-                  <Text style={{ fontSize: 13, color: L.lapiz }}>
-                    {sugerido === "remito" ? "No tiene importes, IVA ni CAE. Mientras sea factura, no entra al Excel." : "Tiene CAE o IVA discriminado, como una factura."}
-                  </Text>
-                </Renglon>
-                <AccionHoja
-                  icono="listo"
-                  texto={sugerido === "remito" ? "Cambiar a Remito" : "Cambiar a Factura"}
-                  onPress={() => actualizarDocumento(doc.id, { tipo: sugerido === "remito" ? TIPO_REMITO : TIPO_FACTURA, tipoConfirmado: true })}
-                />
-                <AccionHoja icono="cerrar" texto={sugerido === "remito" ? "Es una factura, dejarla así" : "Es un remito, dejarlo así"} onPress={() => actualizarDocumento(doc.id, { tipoConfirmado: true })} />
-              </>
-            )}
-
-            {doc.estado === "escaneado" && seLee(doc.tipo) && (
-              <AccionHoja
-                icono="leer"
-                texto={isSignedIn ? "Leer datos" : "Ingresar para leer datos"}
-                detalle={esRemito(doc) ? "Para controlar la mercadería o pasarlo a Excel" : "CUIT, importes y CAE, para el Excel o para verlos acá"}
-                onPress={leerDatos}
-              />
-            )}
-
-            {(doc.estado === "pendiente" || doc.estado === "procesando") && (
-              <Renglon afuera={<Esquina color={L.lapiz} />}>
-                <Text style={{ fontSize: 16, color: L.lapiz }}>Leyendo el documento…</Text>
-              </Renglon>
-            )}
-
-            {doc.estado === "error" && (
-              <>
-                <Renglon afuera={<Icono nombre="aviso" color={L.error} />}>
-                  <Text style={{ fontSize: 15, color: L.error }}>{doc.error}</Text>
-                </Renglon>
-                <AccionHoja icono="leer" texto="Reintentar" onPress={leerDatos} />
-              </>
-            )}
-
-            {r && f && (
-              <>
-                {paraRevisar("datos")}
-
-                {control && (
-                  <>
-                    <Rotulo
-                      texto={entrega.length > 1 ? `Control de la entrega · ${entrega.length} remitos` : "Control de recepción"}
-                      derecha={<Text style={{ fontSize: 13, fontWeight: "600", color: colorControl(control) }}>{textoCorto(control)}</Text>}
-                    />
-                    {control.empezado && <Dato etiqueta="Escaneado" valor={`${control.contado} de ${control.esperado} unidades`} />}
-                    {control.empezado &&
-                      control.lineas
-                        .filter((l) => l.estado === "falta" || l.estado === "sobra")
-                        .slice(0, 6)
-                        .map((l) => (
-                          <Renglon key={`${l.docId}-${l.indice}`} afuera={<Text style={{ fontSize: 13, fontWeight: "600", color: l.estado === "falta" ? L.lapiz : L.error }}>{l.estado === "falta" ? "Falta" : "Sobra"}</Text>}>
-                            <Text style={{ fontSize: 15, color: L.tinta }} numberOfLines={1}>
-                              {Math.abs((l.esperado ?? 0) - l.contado)} · {l.descripcion}
-                            </Text>
-                            {/* De otro remito de la entrega: se dice de cuál. */}
-                            {l.docId !== doc.id && (
-                              <Text style={{ fontSize: 13, color: L.lapiz }} numberOfLines={1}>
-                                {titulo(entrega.find((d) => d.id === l.docId) ?? doc)}
-                              </Text>
-                            )}
-                          </Renglon>
-                        ))}
-                    {/* Lo que llegó y no está en el remito: con el texto corto arriba, acá se ve qué fue. */}
-                    {control.empezado &&
-                      control.ajenos.slice(0, 3).map((a) => (
-                        <Renglon key={`ajeno-${a.codigo}`} afuera={<Text style={{ fontSize: 13, fontWeight: "600", color: L.error }}>Afuera</Text>}>
-                          <Text style={{ fontSize: 15, color: L.tinta, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
-                            {a.veces} · {a.codigo}
-                          </Text>
-                        </Renglon>
-                      ))}
-                    {control.sinCodigo > 0 && (
-                      <Renglon>
-                        <Text style={{ fontSize: 13, color: L.lapiz }}>
-                          {control.sinCodigo === control.lineas.length
-                            ? `${entrega.length > 1 ? "Los remitos no muestran" : "El remito no muestra"} códigos: se cuenta a mano con + y −.`
-                            : `${control.sinCodigo} ${control.sinCodigo === 1 ? "producto no tiene" : "productos no tienen"} código en ${entrega.length > 1 ? "los remitos" : "el remito"}: se cuentan a mano.`}
-                        </Text>
-                      </Renglon>
-                    )}
-                    <AccionHoja icono="escanear" texto={control.empezado ? "Seguir controlando" : "Controlar mercadería"} onPress={() => router.push({ pathname: "/controlar/[id]", params: { id: entrega.map((d) => d.id).join(",") } })} />
-                    {control.empezado && <AccionHoja icono="borrar" texto="Empezar de nuevo" peligro onPress={reiniciarControl} />}
-                  </>
-                )}
-
-                <Rotulo texto="Comprobante" derecha={arca && <Text style={{ fontSize: 13, fontWeight: "600", color: arca.color }}>ARCA: {arca.txt}</Text>} />
-                <Dato etiqueta="Número" valor={numeroComprobante(f)} />
-                <Dato etiqueta="Fecha" valor={fechaCorta(f.fechaEmision)} />
-                <Dato etiqueta="Emisor" valor={f.emisor.razonSocial} />
-                <Dato etiqueta="CUIT emisor" valor={f.emisor.idFiscal} />
-                <Dato etiqueta="Receptor" valor={f.receptor.razonSocial} />
-                <Dato etiqueta="CUIT receptor" valor={f.receptor.idFiscal} />
-                <Dato etiqueta="CAE" valor={f.cae} />
-                {doc.qr && <Dato etiqueta="QR fiscal" valor="Leído" />}
-
-                {r.campos.length > 0 && (
-                  <>
-                    <Rotulo texto={doc.tipo.nombre} />
-                    {r.campos.map((campo) => {
-                      const v = f.extras?.[campo.clave] ?? null;
-                      const txt = v === null ? "—" : campo.tipo === "fecha" && typeof v === "string" ? fechaCorta(v) : v;
-                      return <Dato key={campo.clave} etiqueta={campo.nombre} valor={txt} />;
-                    })}
-                  </>
-                )}
-
-                {f.notas ? (
-                  <Renglon>
-                    <Text style={{ fontSize: 13, color: L.lapiz }}>{f.notas}</Text>
-                  </Renglon>
-                ) : null}
-
-                {!conImportes && paraElContador}
-                <Text style={{ fontSize: 12, color: L.lapiz, textAlign: "center", marginTop: 16 }}>
-                  Leída con {r.uso.modelo} · {(r.uso.ms / 1000).toFixed(1).replace(".", ",")} s
-                </Text>
-              </>
-            )}
-          </>
-        )}
-
-        {vista === "importes" && f && (
-          <>
-            {paraRevisar("importes")}
-            <Rotulo texto="Importes" />
-            <Dato etiqueta="Neto gravado" valor={f.netoGravado !== null ? importe(f.netoGravado, f.moneda) : null} />
-            {f.iva.map((a) => (
-              <Dato key={a.alicuota} etiqueta={`IVA ${String(a.alicuota).replace(".", ",")}%`} valor={importe(a.importe, f.moneda)} />
-            ))}
-            <Dato etiqueta="Percepciones" valor={f.percepciones ? importe(f.percepciones, f.moneda) : null} />
-            {f.total !== null && (
-              <Renglon derecha={<Text style={{ fontSize: 20, fontWeight: "700", color: L.tinta, fontVariant: ["tabular-nums"] }} selectable>{importe(f.total, f.moneda)}</Text>}>
-                <Text style={{ fontSize: 16, fontWeight: "600", color: L.tinta }}>Total</Text>
-              </Renglon>
-            )}
-            {paraElContador}
-          </>
-        )}
-
-        {vista === "items" && f && (
-          <>
-            {paraRevisar("items")}
-            {f.items.map((it, i) => (
-              <Renglon
-                key={i}
-                afuera={<Text style={{ fontSize: 13, color: L.lapiz, fontVariant: ["tabular-nums"] }}>{it.cantidad ?? ""}</Text>}
-                derecha={it.subtotal !== null ? <Text style={{ fontSize: 15, color: L.tinta, fontVariant: ["tabular-nums"] }}>{importe(it.subtotal, f.moneda)}</Text> : undefined}
-              >
-                <Text style={{ fontSize: 15, color: L.tinta }}>{it.descripcion}</Text>
-                {it.codigo ? <Text style={{ fontSize: 13, color: L.lapiz, fontVariant: ["tabular-nums"] }}>{it.codigo}</Text> : null}
-              </Renglon>
-            ))}
-          </>
-        )}
-      </ScrollView>
-
-      <Pie>
+      <Pie flotante={false}>
         {ocupado === "separar" || ocupado === "filtro" ? (
           <EstadoTapa texto={ocupado === "separar" ? "Separando…" : "Aplicando el filtro…"} />
         ) : elegidas ? (
@@ -604,10 +419,19 @@ export default function DocumentoPantalla() {
             nota={elegidas.size === doc.paginas.length ? "Para sacar todas, borrá el documento (menú ⋯)" : null}
           />
         ) : (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <BotonTapa texto="Imprimir" icono="imprimir" cargando={ocupado === "imprimir"} deshabilitado={!!ocupado} onPress={() => accion("imprimir")} />
-          <BotonTapa texto="Compartir PDF" icono="compartir" principal ancho={1.6} cargando={ocupado === "pdf"} deshabilitado={!!ocupado} onPress={() => accion("pdf")} />
-        </View>
+          <View style={{ flexDirection: "row", marginHorizontal: -8 }}>
+            <AccionTapa icono="mas" texto="Agregar" etiqueta="Agregar hojas" cargando={!!entrada.ocupado} deshabilitado={!!ocupado} onPress={agregarHoja} />
+            <AccionTapa
+              icono="bordes"
+              texto="Acomodar"
+              etiqueta={`Acomodar la hoja ${actual + 1}: puntas, giro y filtro`}
+              deshabilitado={!!ocupado}
+              onPress={() => router.push({ pathname: "/hoja", params: { doc: doc.id, pagina: String(actual) } })}
+            />
+            <AccionTapa icono="imprimir" texto="Imprimir" cargando={ocupado === "imprimir"} deshabilitado={!!ocupado} onPress={() => accion("imprimir")} />
+            <AccionTapa icono="compartir" texto="Compartir" etiqueta="Compartir en PDF" cargando={ocupado === "pdf"} deshabilitado={!!ocupado} onPress={() => accion("pdf")} />
+            {accionDatos && <AccionTapa destacada icono={accionDatos.icono} texto={accionDatos.texto} etiqueta={accionDatos.etiqueta} deshabilitado={!!ocupado} onPress={accionDatos.onPress} />}
+          </View>
         )}
       </Pie>
     </View>

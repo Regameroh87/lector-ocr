@@ -51,6 +51,7 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
     <Stack screenOptions={encabezadoTapa}>
       <Stack.Screen name="index" options={{ title: "Papelito", headerShown: false, gestureEnabled: false, statusBarStyle: "light" }} />
       <Stack.Screen name="documento/[id]" options={{ title: "Documento" }} />
+      <Stack.Screen name="datos/[id]" options={{ title: "Datos" }} />
       <Stack.Screen name="controlar/[id]" options={{ title: "Controlar mercadería" }} />
       <Stack.Screen name="escanear" options={{ title: "Escanear", headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
