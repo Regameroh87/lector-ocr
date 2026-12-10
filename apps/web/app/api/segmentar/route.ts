@@ -1,4 +1,5 @@
 import { exigirAcceso } from "@/lib/auth/acceso";
+import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { senalesConModelo } from "@/lib/senales-modelo";
 import type { Imagen } from "@/lib/extract";
 import { getModeloConfig } from "@/lib/models";
@@ -13,6 +14,8 @@ const MAX_BYTES = 4 * 1024 * 1024;
 export async function POST(req: Request) {
   const sinAcceso = await exigirAcceso();
   if (sinAcceso) return sinAcceso;
+  const cupo = await controlarCupo();
+  if (cupo instanceof Response) return cupo;
   try {
     const form = await req.formData();
     const modelo = String(form.get("modelo") ?? "");
@@ -31,7 +34,9 @@ export async function POST(req: Request) {
       if (f.size > MAX_BYTES) return Response.json({ error: "Imagen demasiado grande" }, { status: 413 });
       imagenes.push({ data: new Uint8Array(await f.arrayBuffer()), mediaType: f.type });
     }
-    return Response.json(await senalesConModelo(imagenes, modelo));
+    const r = await senalesConModelo(imagenes, modelo);
+    await registrarLectura(cupo.userId, cupo.plan, "segmentar", r.costoUsd);
+    return Response.json(r);
   } catch (err) {
     console.error("[segmentar]", err);
     return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });

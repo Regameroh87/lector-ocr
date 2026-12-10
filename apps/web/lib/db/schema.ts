@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { TipoCampoPersonalizado } from "@lector/core/campos";
 import type { ConfigColumnas } from "../export";
 
@@ -58,3 +58,23 @@ export const arcaTickets = pgTable("arca_tickets", {
   expira: timestamp("expira", { withTimezone: true }).notNull(),
   actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Cada pedido que usa IA (leer un comprobante o separar páginas), con su costo.
+ * De acá salen las lecturas de regalo usadas por cada cuenta y el gasto del mes de las cuentas gratis.
+ */
+export const lecturas = pgTable(
+  "lecturas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** userId de Clerk. */
+    usuario: text("usuario").notNull(),
+    /** "extract" (un comprobante leído) o "segmentar" (separar páginas). */
+    tipo: text("tipo").notNull(),
+    /** Plan con el que se hizo: "gratis", "pro" o "admin". */
+    plan: text("plan").notNull(),
+    costoUsd: numeric("costo_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lecturas_usuario_idx").on(t.usuario, t.creadaEn), index("lecturas_plan_idx").on(t.plan, t.creadaEn)],
+);

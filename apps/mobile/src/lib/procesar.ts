@@ -4,7 +4,8 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { scanFromURLAsync } from "expo-camera";
 import { parseQrFiscal } from "@lector/core/qr";
 import { agrupar, combinarSenales, necesitaModelo, senalesDeTexto, type SenalesPagina } from "@lector/core/segmentar";
-import { extraer, segmentar, type ObtenerToken } from "./api";
+import { esSinCupo, extraer, segmentar, type ObtenerToken } from "./api";
+import { abrirPlanes, refrescarCupo } from "./cobros";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
 import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, ponerFuente, separarDocumento, suscribir, uriPagina, type Documento } from "./almacen";
 import { claseDeTexto, type Clase } from "@lector/core/clasificar";
@@ -95,7 +96,14 @@ async function separarConModelo(paginas: string[], qrs: (string | null)[], getTo
   for (let k = 0; conCuenta && k < faltan.length; k += MAX_PAGINAS_SEGMENTAR) {
     const tanda = faltan.slice(k, k + MAX_PAGINAS_SEGMENTAR);
     const minis = await Promise.all(tanda.map((i) => achicar(paginas[i], 1000, 0.6)));
-    const r = await segmentar(minis, getToken);
+    let r: Awaited<ReturnType<typeof segmentar>>;
+    try {
+      r = await segmentar(minis, getToken);
+    } catch (e) {
+      // Sin cupo para la IA: se separa igual que sin cuenta (las hojas sin pistas siguen a la anterior).
+      if (esSinCupo(e)) break;
+      throw e;
+    }
     r.senales.forEach((s, j) => (senales[tanda[j]] = combinarSenales(senales[tanda[j]], s)));
   }
   return agrupar(senales).grupos;
@@ -299,6 +307,7 @@ let corriendo = false;
 export async function procesarPendientes(getToken: ObtenerToken) {
   if (corriendo) return;
   corriendo = true;
+  let leidos = 0;
   try {
     for (;;) {
       const doc = obtenerDocumentos().find((d) => d.estado === "pendiente");
@@ -308,12 +317,23 @@ export async function procesarPendientes(getToken: ObtenerToken) {
         const subir = await Promise.all(paginasParaExtraer(doc.paginas).map((p) => paraSubir(uriPagina(p))));
         const resultado = await extraer(subir, doc.tipo, doc.qr, getToken);
         actualizarDocumento(doc.id, { estado: "listo", resultado });
+        leidos++;
       } catch (e) {
+        if (esSinCupo(e)) {
+          // Sin lecturas: este y los que esperaban vuelven a "sin leer" (no es un error del papel)
+          // y se ofrece Pro. Se leen cuando la persona vuelva a tocar Leer.
+          for (const d of obtenerDocumentos()) if (d.id === doc.id || d.estado === "pendiente") actualizarDocumento(d.id, { estado: "escaneado", error: undefined });
+          refrescarCupo(getToken);
+          abrirPlanes();
+          break;
+        }
         actualizarDocumento(doc.id, { estado: "error", error: e instanceof Error ? e.message : String(e) });
       }
     }
   } finally {
     corriendo = false;
+    // Cada lectura de regalo descuenta: el renglón del inicio muestra lo que queda.
+    if (leidos) refrescarCupo(getToken);
   }
 }
 

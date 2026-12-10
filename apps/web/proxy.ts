@@ -4,7 +4,8 @@ import { usuarioPermitido } from "@/lib/auth/acceso";
 
 // Toda la app requiere sesión de Clerk y que el mail esté en la whitelist (APP_EMAILS_PERMITIDOS).
 // Registro e ingreso son públicos; /sin-acceso es para quien inició sesión pero no está habilitado.
-const esPublica = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
+// El webhook de RevenueCat no trae sesión: se valida con su propio header (REVENUECAT_WEBHOOK_AUTH).
+const esPublica = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/revenuecat"]);
 const esSinAcceso = createRouteMatcher(["/sin-acceso"]);
 
 export default clerkMiddleware(async (auth, req) => {

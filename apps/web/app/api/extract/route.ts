@@ -1,4 +1,5 @@
 import { exigirAcceso } from "@/lib/auth/acceso";
+import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { extraerFactura, type Imagen } from "@/lib/extract";
 import { parseQrFiscal, type QrFiscal } from "@lector/core/qr";
 import { aplicarQr, compararConQr, corregirCuitsConTexto, validarFactura } from "@lector/core/validate";
@@ -31,6 +32,9 @@ const MAX_TEXTO = 30_000;
 export async function POST(req: Request) {
   const sinAcceso = await exigirAcceso();
   if (sinAcceso) return sinAcceso;
+  // Sin cupo (regalo usado, regalos pausados o tope de Pro): 402 con `codigo`, y la app ofrece Pro.
+  const cupo = await controlarCupo();
+  if (cupo instanceof Response) return cupo;
   try {
     const form = await req.formData();
     const modelo = String(form.get("modelo") ?? "");
@@ -79,6 +83,7 @@ export async function POST(req: Request) {
     const fiscal = plantilla?.fiscal ?? true;
 
     const r = await extraerFactura(imagenes, modelo, { campos, texto, contexto: plantilla ? instruccionesPlantilla(plantilla) : null });
+    await registrarLectura(cupo.userId, cupo.plan, "extract", r.costoUsd);
     // Correcciones: primero el QR (exacto), después CUITs mal leídos contra el texto del PDF.
     const conQr = qr ? aplicarQr(r.factura, qr) : r.factura;
     const { factura, avisos } = corregirCuitsConTexto(conQr, texto);

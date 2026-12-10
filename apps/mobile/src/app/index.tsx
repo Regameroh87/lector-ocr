@@ -22,7 +22,8 @@ import { avisar } from "@/ui/avisos";
 import { moverACarpeta, nuevaCarpeta, opcionesCarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
-import { BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
+import { AccionHoja, BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
+import { useCupo } from "@/lib/cobros";
 import { BOLLO_MS, Bollo, Esquina, MarcaBarquito, volarAvion, type PiezaBollo } from "@/ui/origami";
 import { useEntrada } from "@/ui/usar-entrada";
 
@@ -505,6 +506,7 @@ export default function Inicio() {
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
+        ListHeaderComponent={seleccion ? undefined : <RenglonCupo />}
         ListEmptyComponent={
           <View style={{ paddingTop: 72, paddingLeft: L.margenX + 16, paddingRight: 24, gap: 8 }}>
             {docs.length === 0 ? (
@@ -813,4 +815,13 @@ function EtiquetaSeccion({ filtro, docs, todos, carpeta, ocupado, onExcel }: { f
       )}
     </View>
   );
+}
+
+/** Arriba de la lista, con el plan gratis: cuántas lecturas de regalo quedan. Abre los planes. */
+function RenglonCupo() {
+  const cupo = useCupo();
+  if (cupo?.plan !== "gratis" || cupo.regaloRestante === null) return null;
+  const r = cupo.regaloRestante;
+  const texto = r === 0 ? "Se terminaron tus lecturas de regalo" : cupo.pausaGratis ? "Lecturas de regalo en pausa" : r === 1 ? "Te queda 1 lectura de regalo" : `Te quedan ${r} lecturas de regalo`;
+  return <AccionHoja icono="leer" texto={texto} detalle="Con Papelito Pro leés todos los que quieras" onPress={() => router.push("/planes")} />;
 }

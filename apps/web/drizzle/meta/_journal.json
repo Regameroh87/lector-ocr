@@ -15,6 +15,13 @@
       "when": 1795805897430,
       "tag": "0001_arca_tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796866538422,
+      "tag": "0002_lecturas",
+      "breakpoints": true
     }
   ]
 }

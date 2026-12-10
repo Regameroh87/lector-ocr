@@ -100,6 +100,8 @@ export function Renglon({
   deshabilitado,
   etiqueta,
   estilo,
+  rol,
+  marcado,
 }: {
   afuera?: ReactNode;
   children: ReactNode;
@@ -110,13 +112,17 @@ export function Renglon({
   deshabilitado?: boolean;
   etiqueta?: string;
   estilo?: StyleProp<ViewStyle>;
+  /** "radio" para elegir una opción entre varias (con `marcado`): TalkBack dice cuál está elegida. */
+  rol?: "radio";
+  marcado?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       disabled={deshabilitado || (!onPress && !onLongPress)}
-      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityRole={rol ?? (onPress ? "button" : undefined)}
+      accessibilityState={rol ? { checked: !!marcado } : undefined}
       accessibilityLabel={etiqueta}
       style={({ pressed }) => [
         { minHeight: L.renglonAlto, flexDirection: "row", alignItems: "center", paddingRight: 20, borderBottomWidth: 1, borderColor: L.renglon, backgroundColor: pressed || elegido ? L.seleccionado : "transparent" },

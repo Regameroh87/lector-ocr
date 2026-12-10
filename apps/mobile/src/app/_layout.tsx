@@ -9,6 +9,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SesionCobros } from "@/lib/cobros";
 import { Actualizador } from "@/ui/Actualizador";
 import { Avisos } from "@/ui/avisos";
 import { Dialogos } from "@/ui/dialogos";
@@ -56,6 +57,7 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
       <Stack.Screen name="escanear" options={{ title: "Escanear", headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
       <Stack.Screen name="ingresar" options={{ headerShown: false, presentation: "modal" }} />
+      <Stack.Screen name="planes" options={{ headerShown: false, statusBarStyle: "light" }} />
     </Stack>
   );
 }
@@ -69,6 +71,7 @@ export default function RootLayout() {
       <ShareIntentProvider>
         <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
           <Rutas fuentesListas={cargadas || !!error} />
+          <SesionCobros />
           <Dialogos />
           <Avisos />
           <Avion />

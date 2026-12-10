@@ -5,6 +5,20 @@ import type { SenalesPagina } from "@lector/core/segmentar";
 
 export type ObtenerToken = () => Promise<string | null>;
 
+/** Error que devolvió el servidor. `codigo` viene en los 402 de cupo: "regalo_agotado", "pausa_gratis" o "tope_pro". */
+export class ErrorServidor extends Error {
+  constructor(
+    mensaje: string,
+    readonly status: number,
+    readonly codigo: string | null,
+  ) {
+    super(mensaje);
+  }
+}
+
+/** true si el servidor rechazó el pedido por falta de cupo (la app ofrece Pro). */
+export const esSinCupo = (e: unknown) => e instanceof ErrorServidor && e.status === 402;
+
 async function pedir<T>(ruta: string, getToken: ObtenerToken, init?: RequestInit): Promise<T> {
   const token = await getToken();
   let r: Response;
@@ -25,9 +39,9 @@ async function pedir<T>(ruta: string, getToken: ObtenerToken, init?: RequestInit
     // respuesta no JSON (p. ej. HTML de error)
   }
   if (!r.ok) {
-    const msg = (json as { error?: string } | null)?.error;
-    if (r.status === 413) throw new Error("Las páginas pesan demasiado");
-    throw new Error(msg ?? `Error del servidor (HTTP ${r.status})`);
+    const { error: msg, codigo } = (json as { error?: string; codigo?: string } | null) ?? {};
+    if (r.status === 413) throw new ErrorServidor("Las páginas pesan demasiado", 413, null);
+    throw new ErrorServidor(msg ?? `Error del servidor (HTTP ${r.status})`, r.status, codigo ?? null);
   }
   return json as T;
 }
@@ -57,4 +71,19 @@ export async function extraer(paginas: string[], tipo: TipoElegido, qr: string |
   if (tipo.campos.length) fd.append("campos", JSON.stringify(tipo.campos));
   paginas.forEach((uri, i) => adjuntar(fd, "imagenes", uri, `pagina-${i + 1}.jpg`));
   return pedir<RespuestaExtraccion>("/api/extract", getToken, { method: "POST", body: fd });
+}
+
+/** El plan de la cuenta y las lecturas de regalo que le quedan (GET /api/cupo). */
+export interface Cupo {
+  plan: "gratis" | "pro" | "admin";
+  regaloTotal: number;
+  /** null salvo en el plan gratis. */
+  regaloRestante: number | null;
+  /** Las lecturas de regalo de todos están en pausa hasta el mes que viene. */
+  pausaGratis: boolean;
+  proVence: string | null;
+}
+
+export function leerCupo(getToken: ObtenerToken) {
+  return pedir<Cupo>("/api/cupo", getToken);
 }
