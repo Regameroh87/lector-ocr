@@ -24,6 +24,12 @@ describe("whitelist de mails", () => {
     expect(emailPermitido([], lista)).toBe(false);
   });
 
+  it("con * entra cualquiera, aunque haya mails en la lista", () => {
+    const abierta = leerPermitidos({ NODE_ENV: "production", APP_EMAILS_PERMITIDOS: "*, ana@estudio.com" });
+    expect(emailPermitido(["x@gmail.com"], abierta)).toBe(true);
+    expect(resolverAcceso({ emails: ["x@gmail.com"], guardado: "bloqueado", invitado: false }, abierta, new Set()).permitido).toBe(false);
+  });
+
   it("sin lista: abierta en desarrollo, cerrada en producción", () => {
     expect(emailPermitido(["x@y.com"], leerPermitidos({ NODE_ENV: "development" }))).toBe(true);
     expect(emailPermitido(["x@y.com"], leerPermitidos({ NODE_ENV: "production" }))).toBe(false);

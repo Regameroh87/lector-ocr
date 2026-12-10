@@ -1,10 +1,11 @@
 // Whitelist de acceso: APP_EMAILS_PERMITIDOS="ana@estudio.com, @miempresa.com.ar"
 //   - un mail completo habilita a esa persona
 //   - "@dominio" habilita a cualquier mail de ese dominio
-// Cualquiera puede registrarse en Clerk, pero solo entra a la app quien esté en la lista.
+//   - "*" abre la app: entra cualquiera que se registre (salvo los bloqueados desde /admin)
+// Cualquiera puede registrarse en Clerk, pero sin "*" solo entra a la app quien esté en la lista.
 
 export type ListaPermitidos =
-  | { modo: "abierta" } // desarrollo sin lista: entra cualquiera registrado
+  | { modo: "abierta" } // "*" o desarrollo sin lista: entra cualquiera registrado
   | { modo: "vacia" } // producción sin lista: no entra nadie
   | { modo: "lista"; emails: Set<string>; dominios: Set<string> };
 
@@ -14,6 +15,7 @@ export function leerPermitidos(env: Record<string, string | undefined> = process
     .map((x) => x.trim().toLowerCase())
     .filter(Boolean);
   if (!items.length) return env.NODE_ENV === "production" ? { modo: "vacia" } : { modo: "abierta" };
+  if (items.includes("*")) return { modo: "abierta" };
   const emails = new Set<string>();
   const dominios = new Set<string>();
   for (const it of items) {
