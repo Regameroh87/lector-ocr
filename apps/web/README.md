@@ -22,10 +22,13 @@ npm run dev                  # http://localhost:3000
 El registro, el ingreso, la verificación por mail y la recuperación de contraseña los maneja [Clerk](https://clerk.com) (gratis hasta ~10.000 usuarios activos por mes).
 
 1. Creá una app en https://dashboard.clerk.com y copiá `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` y `CLERK_SECRET_KEY` a `.env.local`.
-2. Definí quién puede usar la app en `APP_EMAILS_PERMITIDOS`: mails completos y/o dominios con `@` (ej. `ana@estudio.com,@miempresa.com.ar`). Cualquiera puede registrarse, pero quien no esté en la lista ve "Tu cuenta todavía no tiene acceso".
-3. Solo cuentan los mails **verificados**. Los cambios en la lista tardan hasta 5 minutos en aplicarse a una sesión abierta.
+2. Cualquiera que se registre puede usar la app. Todo lo que define a un usuario se guarda en su **metadata pública de Clerk**, así que no hace falta base de datos ni reiniciar la app:
+   - `admin: true`: administrador. Se pone a mano en el dashboard de Clerk (Users → el usuario → Metadata → Public).
+   - `acceso: "bloqueado"`: no puede usar la app. Lo pone y lo saca el panel `/admin`.
+   - `pro`: la suscripción a Papelito Pro, la escribe el webhook de RevenueCat.
+3. Para cerrar la app a una lista de mails, usá el modo restringido o la lista de permitidos del dashboard de Clerk (Configure → Restrictions); no hace falta tocar el código. Los cambios tardan hasta un minuto en aplicarse a una sesión abierta.
 
-**Panel de usuarios (`/admin`):** los mails de `APP_ADMINS` ven el botón "Usuarios" arriba a la derecha. Desde ahí se habilita un mail (si todavía no se registró, entra directo cuando lo haga; no se manda ningún mail), se da acceso a quien se registró y está esperando, o se le quita a alguien. Ese estado se guarda en Clerk (metadata pública del usuario), así que no hace falta base de datos ni reiniciar la app. Prioridad: admin > bloqueado en el panel > habilitado en el panel > `APP_EMAILS_PERMITIDOS` > mail habilitado antes de registrarse.
+**Panel de usuarios (`/admin`):** los admins ven el botón "Usuarios" arriba a la derecha. Desde ahí se le quita o se le devuelve el acceso a alguien. Prioridad: admin > bloqueado > todos los demás entran.
 
 Para entrar con Google u otros proveedores, activalos en el dashboard de Clerk (User & authentication → SSO connections); no hace falta tocar el código.
 
@@ -88,7 +91,7 @@ lib/validate.ts, lib/qr.ts     validaciones y QR fiscal
 lib/arca/                      WSAA (login) + WSCDC (constatación)
 lib/client/preprocess.ts       PDF→imagen y lectura del QR en el navegador
 lib/export.ts                  CSV y XLSX (columnas configurables)
-lib/auth/, proxy.ts            login con Clerk + whitelist de mails
+lib/auth/, proxy.ts            login con Clerk + admins y bloqueos (metadata de Clerk)
 lib/db/, drizzle/              base de datos (Neon + Drizzle) y migraciones
 scripts/bench.ts               comparativa de modelos
 ```

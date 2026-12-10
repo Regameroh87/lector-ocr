@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { Mail, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import EncabezadoPagina from "../ui/EncabezadoPagina";
-import { accesoDe, leerGuardado } from "@/lib/auth/acceso";
-import { leerAdmins, leerPermitidos, resolverAcceso, type OrigenAcceso } from "@/lib/auth/permitidos";
-import { BotonAccion, CopiarLink, FormInvitar } from "./Controles";
-import { cambiarAcceso, revocarInvitacion } from "./acciones";
+import { accesoDe } from "@/lib/auth/acceso";
+import { leerAdmin, leerGuardado, resolverAcceso, type OrigenAcceso } from "@/lib/auth/permitidos";
+import { BotonAccion } from "./Controles";
+import { cambiarAcceso } from "./acciones";
 
 export const metadata: Metadata = { title: "Usuarios · Papelito" };
 
@@ -24,12 +24,9 @@ export default function Admin() {
 }
 
 const ORIGEN: Record<OrigenAcceso, { txt: string; cls: string; ayuda: string }> = {
-  admin: { txt: "Admin", cls: "bg-zinc-900 text-white ring-zinc-900", ayuda: "Definido en APP_ADMINS" },
-  habilitado: { txt: "Con acceso", cls: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", ayuda: "Habilitado desde este panel" },
-  lista: { txt: "Con acceso", cls: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", ayuda: "Por la lista APP_EMAILS_PERMITIDOS" },
-  invitado: { txt: "Con acceso", cls: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", ayuda: "Su mail fue habilitado desde este panel" },
+  admin: { txt: "Admin", cls: "bg-zinc-900 text-white ring-zinc-900", ayuda: "Marcado como admin en Clerk" },
+  libre: { txt: "Con acceso", cls: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", ayuda: "Cualquiera que se registra entra" },
   bloqueado: { txt: "Bloqueado", cls: "bg-red-50 text-red-800 ring-red-600/20", ayuda: "Se le quitó el acceso desde este panel" },
-  sin_acceso: { txt: "Esperando acceso", cls: "bg-amber-50 text-amber-800 ring-amber-600/20", ayuda: "Se registró pero nadie lo habilitó" },
 };
 
 const fecha = (ms: number | null) =>
@@ -45,78 +42,44 @@ async function Panel() {
           <ShieldAlert className="size-4 text-amber-700" />
           Solo para administradores
         </p>
-        <p className="mt-1.5 text-zinc-600">Para administrar usuarios, tu mail tiene que estar en la variable APP_ADMINS del servidor.</p>
+        <p className="mt-1.5 text-zinc-600">Para administrar usuarios, tu usuario tiene que tener admin: true en su metadata pública de Clerk.</p>
       </div>
     );
   }
 
   const clerk = await clerkClient();
-  const [{ data: usuarios, totalCount }, { data: invitaciones }] = await Promise.all([
-    clerk.users.getUserList({ limit: 200, orderBy: "-created_at" }),
-    clerk.invitations.getInvitationList({ status: "pending", limit: 100 }),
-  ]);
-  const admins = leerAdmins();
-  const lista = leerPermitidos();
-  const invitados = new Set(invitaciones.map((i) => i.emailAddress.toLowerCase()));
+  const { data: usuarios, totalCount } = await clerk.users.getUserList({ limit: 200, orderBy: "-created_at" });
 
   const filas = usuarios.map((u) => {
     const emails = u.emailAddresses.filter((e) => e.verification?.status === "verified").map((e) => e.emailAddress);
     const principal = u.emailAddresses.find((e) => e.id === u.primaryEmailAddressId)?.emailAddress ?? emails[0] ?? "(sin mail)";
-    const guardado = leerGuardado(u.publicMetadata);
-    const r = resolverAcceso({ emails, guardado, invitado: emails.some((e) => invitados.has(e.toLowerCase())) }, lista, admins);
-    return { u, principal, guardado, ...r, nombre: [u.firstName, u.lastName].filter(Boolean).join(" ") };
+    const r = resolverAcceso({ admin: leerAdmin(u.publicMetadata), guardado: leerGuardado(u.publicMetadata) });
+    return { u, principal, ...r, nombre: [u.firstName, u.lastName].filter(Boolean).join(" ") };
   });
-  const esperando = filas.filter((f) => f.origen === "sin_acceso");
-  const resto = filas.filter((f) => f.origen !== "sin_acceso");
+  const bloqueados = filas.filter((f) => f.origen === "bloqueado");
+  const resto = filas.filter((f) => f.origen !== "bloqueado");
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl bg-white p-4 ring-1 ring-zinc-200 sm:p-5">
-        <h2 className="text-sm font-semibold text-zinc-900">Dar acceso a alguien</h2>
-        <p className="mb-3 mt-0.5 text-sm text-zinc-600">
-          Si ya tiene cuenta, se habilita al instante. Si no, queda habilitado: cuando se registre con ese mail (con Google o con contraseña), entra directo.
-        </p>
-        <FormInvitar />
-      </section>
+      <Seccion titulo={`Usuarios (${resto.length}${totalCount > usuarios.length ? ` de ${totalCount}` : ""})`}>
+        {resto.length ? (
+          resto.map((f) => <FilaUsuario key={f.u.id} f={f} yo={userId!} />)
+        ) : (
+          <li className="px-4 py-6 text-center text-sm text-zinc-500">Todavía no hay usuarios.</li>
+        )}
+      </Seccion>
 
-      {esperando.length > 0 && (
-        <Seccion titulo={`Esperando acceso (${esperando.length})`} descripcion="Se registraron pero no están habilitados: no pueden usar la app.">
-          {esperando.map((f) => (
+      {bloqueados.length > 0 && (
+        <Seccion titulo={`Bloqueados (${bloqueados.length})`} descripcion="No pueden usar la app hasta que les devuelvas el acceso.">
+          {bloqueados.map((f) => (
             <FilaUsuario key={f.u.id} f={f} yo={userId!} />
           ))}
         </Seccion>
       )}
 
-      <Seccion titulo={`Usuarios (${resto.length}${totalCount > usuarios.length ? ` de ${totalCount}` : ""})`}>
-        {resto.length ? (
-          resto.map((f) => <FilaUsuario key={f.u.id} f={f} yo={userId!} />)
-        ) : (
-          <li className="px-4 py-6 text-center text-sm text-zinc-500">Todavía no hay usuarios con acceso.</li>
-        )}
-      </Seccion>
-
-      {invitaciones.length > 0 && (
-        <Seccion titulo={`Habilitados que todavía no se registraron (${invitaciones.length})`} descripcion="Van a tener acceso apenas se registren con ese mail. El link opcional abre el registro con el mail ya cargado.">
-          {invitaciones.map((i) => (
-            <li key={i.id} className="flex items-center gap-3 px-4 py-2.5">
-              <Mail className="size-4 shrink-0 text-zinc-400" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] text-zinc-900">{i.emailAddress}</p>
-                <p className="text-xs text-zinc-500">Habilitado el {fecha(i.createdAt)}</p>
-              </div>
-              {i.url && <CopiarLink url={i.url} />}
-              <form action={revocarInvitacion}>
-                <input type="hidden" name="invitacionId" value={i.id} />
-                <BotonAccion peligro>Quitar</BotonAccion>
-              </form>
-            </li>
-          ))}
-        </Seccion>
-      )}
-
       <p className="text-xs text-zinc-500">
-        Los administradores se definen en <code className="rounded bg-zinc-100 px-1">APP_ADMINS</code>. Los mails o dominios de{" "}
-        <code className="rounded bg-zinc-100 px-1">APP_EMAILS_PERMITIDOS</code> también tienen acceso, salvo que los bloquees acá.
+        Cualquiera que se registra puede usar la app. Los administradores se marcan en Clerk con{" "}
+        <code className="rounded bg-zinc-100 px-1">admin: true</code> en la metadata pública del usuario.
       </p>
     </div>
   );
@@ -126,7 +89,6 @@ type Fila = {
   u: { id: string; imageUrl: string; createdAt: number; lastSignInAt: number | null };
   principal: string;
   nombre: string;
-  guardado: "habilitado" | "bloqueado" | null;
   permitido: boolean;
   origen: OrigenAcceso;
 };
@@ -159,8 +121,8 @@ function FilaUsuario({ f, yo }: { f: Fila; yo: string }) {
         ) : (
           <form action={cambiarAcceso}>
             <input type="hidden" name="userId" value={f.u.id} />
-            <input type="hidden" name="acceso" value="habilitado" />
-            <BotonAccion>{f.origen === "bloqueado" ? "Devolver acceso" : "Dar acceso"}</BotonAccion>
+            <input type="hidden" name="acceso" value="" />
+            <BotonAccion>Devolver acceso</BotonAccion>
           </form>
         )}
       </div>

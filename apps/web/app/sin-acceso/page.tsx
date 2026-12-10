@@ -11,9 +11,9 @@ export default function SinAcceso() {
         <span className="flex size-10 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-600/20">
           <ShieldAlert className="size-5" />
         </span>
-        <h1 className="mt-4 text-[15px] font-semibold text-zinc-900">Tu cuenta todavía no tiene acceso</h1>
+        <h1 className="mt-4 text-[15px] font-semibold text-zinc-900">Tu cuenta no tiene acceso</h1>
         <p className="mt-1.5 text-zinc-600">
-          Te registraste bien, pero tu mail no está habilitado para usar la app. Pedile al administrador que lo agregue y después volvé a entrar.
+          Un administrador le quitó el acceso a esta cuenta. Podés salir y entrar con otra.
         </p>
         <SignOutButton>
           <button className="mt-6 inline-flex h-9 w-full items-center justify-center rounded-md bg-zinc-900 text-sm font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900">

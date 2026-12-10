@@ -42,7 +42,7 @@ Esta app es `apps/web` del monorepo (ver el `AGENTS.md` de la raíz). El esquema
 - `@lector/core/campos`: campos personalizados (van en `factura.extras`). `lib/export.ts`: catálogo de columnas y `ConfigColumnas`.
 - `lib/plantillas.ts` (validación y textos, cliente y servidor), `lib/db/plantillas.ts` (consultas), `app/plantillas/` (pantallas y acciones).
 - `lib/arca/`: WSAA + WSCDC (constatación). El ticket de WSAA se comparte entre instancias en Neon (`arca_tickets`, `lib/arca/tickets-db.ts`): ARCA da uno solo vigente por certificado. Ver `docs/arca-certificado.md`.
-- `lib/auth/`: acceso. Orden: admin (`APP_ADMINS`) > bloqueado > habilitado (metadata de Clerk) > lista (`APP_EMAILS_PERMITIDOS`) > mail habilitado (invitación sin mail). `proxy.ts` filtra todo; `exigirAcceso()`, `exigirAdmin()` y `usuarioConAcceso()` son la segunda barrera.
+- `lib/auth/`: acceso, todo desde la metadata pública de Clerk. Orden: admin (`admin: true`) > bloqueado (`acceso: "bloqueado"`, desde /admin) > entra cualquiera con sesión. Para cerrar la app se usa la lista de permitidos de Clerk, no código. `proxy.ts` filtra todo; `exigirAcceso()`, `exigirAdmin()` y `usuarioConAcceso()` son la segunda barrera.
 - `app/admin/`: panel de usuarios. `app/configuracion/`: preferencias guardadas en localStorage (`lib/client/preferencias.ts`).
 
 ## Reglas
