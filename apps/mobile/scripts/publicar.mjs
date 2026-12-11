@@ -17,6 +17,10 @@
 //    actualizaciones sin la clave de Clerk que se caían al arrancar y volvían solas al APK.
 // 5. Sube ese mismo paquete (`--skip-bundler`), solo Android (no hay build de iPhone).
 //
+// Canal production: compara con el .aab más nuevo (los de tienda se compilan con
+// `npm run compilar:aab`) y arma el paquete con las variables del perfil production de eas.json
+// (pk_live, goog_), no con .env.local, que tiene las de desarrollo (test_ apaga los cobros).
+//
 // Límite: toma el APK más nuevo sin mirar de qué canal es. Si el último que compilaste es el de
 // development y querés publicar a preview, compará a mano o usá --force a sabiendas.
 //
@@ -54,14 +58,17 @@ if (!mensaje && !probar) {
   process.exit(1);
 }
 
-/** El APK más nuevo de los lugares donde quedan los que compilamos. */
+const deTienda = canal === "production";
+const extension = deTienda ? ".aab" : ".apk";
+
+/** El APK (o .aab, para production) más nuevo de los lugares donde quedan los que compilamos. */
 function ultimoApk() {
-  const carpetas = [raiz, join(raiz, "android/app/build/outputs/apk/release")];
+  const carpetas = deTienda ? [raiz] : [raiz, join(raiz, "android/app/build/outputs/apk/release")];
   let mejor = null;
   for (const dir of carpetas) {
     if (!existsSync(dir)) continue;
     for (const nombre of readdirSync(dir)) {
-      if (!nombre.toLowerCase().endsWith(".apk")) continue;
+      if (!nombre.toLowerCase().endsWith(extension)) continue;
       const ruta = join(dir, nombre);
       const fecha = statSync(ruta).mtimeMs;
       if (!mejor || fecha > mejor.fecha) mejor = { ruta, fecha };
@@ -71,7 +78,7 @@ function ultimoApk() {
 }
 
 function huellaDelApk(ruta) {
-  const r = spawnSync("unzip", ["-p", ruta, "assets/fingerprint"], { encoding: "utf8" });
+  const r = spawnSync("unzip", ["-p", ruta, deTienda ? "base/assets/fingerprint" : "assets/fingerprint"], { encoding: "utf8" });
   return r.status === 0 ? r.stdout.trim() || null : null;
 }
 
@@ -123,17 +130,29 @@ ${"\x1b[90m"}(Para publicar igual: agregá --force)${"\x1b[0m"}
 }
 
 
-// Armar el paquete con .env.local y comprobar que las variables quedaron adentro.
+// Las variables: las del perfil production de eas.json para la tienda; si no, las de .env.local.
+// Las del proceso pisan a .env.local al armar el paquete.
+const varsProd = deTienda ? JSON.parse(readFileSync(join(raiz, "eas.json"), "utf8")).build?.production?.env ?? {} : null;
+if (deTienda && !String(varsProd.EXPO_PUBLIC_REVENUECAT_KEY ?? "").startsWith("goog_")) {
+  console.error(rojo("El perfil production de eas.json no tiene la clave goog_ de RevenueCat."));
+  process.exit(1);
+}
+
+// Armar el paquete y comprobar que las variables quedaron adentro.
 const salida = join(raiz, "dist-ota");
 rmSync(salida, { recursive: true, force: true });
 console.log("\n📦 Armando el paquete…");
-const exp = spawnSync("npx", ["expo", "export", "--platform", "android", "--output-dir", salida], { cwd: raiz, encoding: "utf8" });
+const exp = spawnSync("npx", ["expo", "export", "--platform", "android", "--output-dir", salida], {
+  cwd: raiz,
+  encoding: "utf8",
+  env: { ...process.env, ...(varsProd ?? {}) },
+});
 if (exp.status !== 0) {
   console.error(exp.stdout, exp.stderr);
   console.error(rojo("No se pudo armar el paquete."));
   process.exit(1);
 }
-const envLocal = Object.fromEntries(
+const envLocal = varsProd ?? Object.fromEntries(
   readFileSync(join(raiz, ".env.local"), "utf8")
     .split("\n")
     .filter((l) => /^EXPO_PUBLIC_\w+=/.test(l.trim()))
@@ -146,6 +165,11 @@ const carpetaJs = join(salida, "_expo/static/js/android");
 const paquete = readdirSync(carpetaJs).find((n) => n.endsWith(".hbc") || n.endsWith(".js"));
 const contenido = readFileSync(join(carpetaJs, paquete));
 const faltan = Object.entries(envLocal).filter(([, v]) => v && !contenido.includes(v)).map(([k]) => k);
+const claveDev = readFileSync(join(raiz, ".env.local"), "utf8").match(/^EXPO_PUBLIC_REVENUECAT_KEY=(\S+)/m)?.[1];
+if (deTienda && claveDev && claveDev !== envLocal.EXPO_PUBLIC_REVENUECAT_KEY && contenido.includes(claveDev)) {
+  console.error(rojo(negrita(" 🛑 NO SE PUBLICÓ: el paquete lleva la clave de RevenueCat de desarrollo.")));
+  process.exit(1);
+}
 if (!Object.keys(envLocal).length || faltan.length) {
   console.error(rojo(negrita(` 🛑 NO SE PUBLICÓ: el paquete no tiene ${faltan.join(", ") || "las variables de .env.local"}.`)));
   console.error("La app se caería al arrancar. Revisá .env.local.");

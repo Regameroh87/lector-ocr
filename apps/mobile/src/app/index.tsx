@@ -438,6 +438,7 @@ export default function Inicio() {
           <Text style={{ flex: 1, color: L.sobreTapa, fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header">
             Papelito
           </Text>
+          {isSignedIn && <RotuloPro />}
           {/* Con sesión, la foto de la cuenta: tocarla abre el perfil de Clerk (datos, cerrar sesión). */}
           {isSignedIn ? (
             <View accessibilityLabel="Tu cuenta" style={{ width: 48, height: 48, marginRight: 4, alignItems: "center", justifyContent: "center" }}>
@@ -814,6 +815,39 @@ function EtiquetaSeccion({ filtro, docs, todos, carpeta, ocupado, onExcel }: { f
         </Pressable>
       )}
     </View>
+  );
+}
+
+/**
+ * En la tapa, al lado de la cuenta: rótulo "PRO" que abre los planes. Lleno (blanco) si ya tiene Pro
+ * o es admin; solo el contorno si no. Es la única entrada a Planes para quien ya es Pro (ver o
+ * cancelar la suscripción).
+ */
+function RotuloPro() {
+  const cupo = useCupo();
+  if (!cupo) return null;
+  const tiene = cupo.plan !== "gratis";
+  return (
+    <Pressable
+      onPress={() => router.push("/planes")}
+      accessibilityRole="button"
+      accessibilityLabel={tiene ? "Papelito Pro: ver tu plan" : "Pasarte a Papelito Pro"}
+      style={({ pressed }) => ({ minWidth: 48, height: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}
+    >
+      <View
+        style={{
+          height: 28,
+          paddingHorizontal: 10,
+          justifyContent: "center",
+          borderRadius: 8,
+          borderWidth: 1.5,
+          borderColor: tiene ? L.sobreTapa : L.tapaBorde,
+          backgroundColor: tiene ? L.sobreTapa : "transparent",
+        }}
+      >
+        <Text style={{ fontFamily: L.condensada, fontSize: 15, letterSpacing: 0.6, color: tiene ? L.tapa : L.sobreTapa }}>PRO</Text>
+      </View>
+    </Pressable>
   );
 }
 
