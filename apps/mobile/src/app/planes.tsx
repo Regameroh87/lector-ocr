@@ -32,7 +32,7 @@ export default function Planes() {
   const colchon = useColchonPie(2);
   const disponible = useMemo(() => configurarCobros(), []);
   const [precios, setPrecios] = useState<Precios>(() => (disponible ? { estado: "cargando" } : { estado: "error" }));
-  const [elegido, setElegido] = useState<"anual" | "mensual">("anual");
+  const [elegido, setElegido] = useState<"anual" | "mensual">("mensual");
   const [ocupado, setOcupado] = useState<"comprar" | "restaurar" | null>(null);
 
   useEffect(() => planesCerrado, []);
@@ -68,7 +68,7 @@ export default function Planes() {
   const oferta = precios.estado === "listo" ? precios.oferta : null;
   const anual = oferta?.annual ?? null;
   const mensual = oferta?.monthly ?? null;
-  const paquete = (elegido === "anual" ? anual : mensual) ?? anual ?? mensual;
+  const paquete = (elegido === "anual" ? anual : mensual) ?? mensual ?? anual;
   const pro = (info && esPro(info)) || cupo?.plan === "pro";
   const admin = cupo?.plan === "admin";
 
