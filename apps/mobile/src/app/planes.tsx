@@ -4,7 +4,7 @@
 import { useAuth } from "@clerk/expo";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 import { useDocumentos } from "@/lib/almacen";
 import Purchases, { PACKAGE_TYPE, PERIOD_UNIT, PURCHASES_ERROR_CODE, type PurchasesError, type PurchasesOffering, type PurchasesPackage } from "react-native-purchases";
@@ -111,9 +111,12 @@ export default function Planes() {
     }
   }
 
+  // showManageSubscriptions de RevenueCat es solo de iPhone: en Android falla siempre. Ahí se abre
+  // la página de la suscripción en Google Play (managementURL de RevenueCat, o la de suscripciones).
   async function administrar() {
     try {
-      await Purchases.showManageSubscriptions();
+      if (Platform.OS === "ios") await Purchases.showManageSubscriptions();
+      else await Linking.openURL(info?.managementURL ?? "https://play.google.com/store/account/subscriptions?package=com.lectorocr.mobile");
     } catch {
       avisar("aviso", `Abrí ${TIENDA}`, "En Suscripciones podés cambiar o cancelar Papelito Pro.");
     }
