@@ -31,7 +31,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://papelito.rodrigogamero.com",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsucGFwZWxpdG8ucm9kcmlnb2dhbWVyby5jb20k",
-        "EXPO_PUBLIC_REVENUECAT_KEY": "test_ktZvczifKyDNVNDooTUHJoavQBe"
+        "EXPO_PUBLIC_REVENUECAT_KEY": "goog_UqaMYFXDijUhoiaDdXMUhUqDnVn"
       },
       "channel": "production"
     }
