@@ -5,7 +5,8 @@ import { usuarioPermitido } from "@/lib/auth/acceso";
 // Toda la app requiere sesión de Clerk; quien fue bloqueado desde /admin queda afuera.
 // Registro e ingreso son públicos; /sin-acceso es para quien inició sesión pero está bloqueado.
 // El webhook de RevenueCat no trae sesión: se valida con su propio header (REVENUECAT_WEBHOOK_AUTH).
-const esPublica = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/revenuecat"]);
+// /legal (privacidad y eliminar cuenta) la piden las tiendas abierta, sin iniciar sesión.
+const esPublica = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/revenuecat", "/legal(.*)"]);
 const esSinAcceso = createRouteMatcher(["/sin-acceso"]);
 
 export default clerkMiddleware(async (auth, req) => {
