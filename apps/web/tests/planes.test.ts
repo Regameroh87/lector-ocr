@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  armarRegalo,
   clerkIdDelEvento,
+  esDuracionRegalo,
+  leerProRegalado,
   decidirCupo,
   leerPro,
   planDe,
@@ -28,6 +31,35 @@ describe("plan de una cuenta", () => {
     expect(leerPro({ pro: { vence: "2026-12-10T00:00:00Z", evento: 5, entorno: "SANDBOX" } })).toEqual({ vence: "2026-12-10T00:00:00Z", evento: 5, entorno: "SANDBOX" });
     expect(leerPro({ pro: "si" })).toBeNull();
     expect(leerPro(undefined)).toBeNull();
+  });
+});
+
+describe("Pro regalado desde el panel", () => {
+  it("da Pro mientras no vence, también sin vencimiento", () => {
+    expect(planDe({ admin: false, pro: null, regalo: { vence: "2027-01-01T00:00:00Z", desde: "2026-12-01T00:00:00Z" } }, AHORA)).toBe("pro");
+    expect(planDe({ admin: false, pro: null, regalo: { vence: null, desde: "2026-12-01T00:00:00Z" } }, AHORA)).toBe("pro");
+    expect(planDe({ admin: false, pro: null, regalo: { vence: "2026-12-01T00:00:00Z", desde: "2026-11-01T00:00:00Z" } }, AHORA)).toBe("gratis");
+  });
+  it("un Pro pagado vencido no anula un regalo vigente", () => {
+    const pro = { vence: "2026-12-01T00:00:00Z", evento: 1 };
+    expect(planDe({ admin: false, pro, regalo: { vence: null, desde: "2026-12-01T00:00:00Z" } }, AHORA)).toBe("pro");
+  });
+  it("arma el vencimiento en meses desde hoy", () => {
+    expect(armarRegalo("3", AHORA)).toEqual({ vence: "2027-03-09T12:00:00.000Z", desde: "2026-12-09T12:00:00.000Z" });
+    expect(armarRegalo("12", AHORA).vence).toBe("2027-12-09T12:00:00.000Z");
+    expect(armarRegalo("siempre", AHORA).vence).toBeNull();
+  });
+  it("solo acepta las duraciones del panel", () => {
+    expect(esDuracionRegalo("6")).toBe(true);
+    expect(esDuracionRegalo("siempre")).toBe(true);
+    expect(esDuracionRegalo("2")).toBe(false);
+    expect(esDuracionRegalo("toString")).toBe(false);
+  });
+  it("lee lo guardado en Clerk e ignora basura", () => {
+    expect(leerProRegalado({ proRegalado: { vence: null, desde: "2026-12-01T00:00:00Z" } })).toEqual({ vence: null, desde: "2026-12-01T00:00:00Z" });
+    expect(leerProRegalado({ proRegalado: { vence: 5, desde: "x" } })).toBeNull();
+    expect(leerProRegalado({ proRegalado: null })).toBeNull();
+    expect(leerProRegalado(undefined)).toBeNull();
   });
 });
 

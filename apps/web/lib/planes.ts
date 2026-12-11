@@ -43,9 +43,47 @@ export function leerPro(meta: Record<string, unknown> | undefined): ProGuardado 
   return { vence: v.vence, evento: v.evento, entorno: typeof v.entorno === "string" ? v.entorno : undefined };
 }
 
-export function planDe(d: { admin: boolean; pro: ProGuardado | null }, ahora = new Date()): Plan {
+/**
+ * Pro regalado desde /admin (publicMetadata.proRegalado). Va aparte de `pro` para que el webhook
+ * de RevenueCat no lo pise ni lo borre. `vence: null` es sin vencimiento.
+ */
+export interface ProRegalado {
+  vence: string | null;
+  /** Cuándo se regaló (ISO). */
+  desde: string;
+}
+
+export function leerProRegalado(meta: Record<string, unknown> | undefined): ProRegalado | null {
+  const v = meta?.proRegalado as Partial<ProRegalado> | undefined;
+  if (!v || typeof v.desde !== "string" || (v.vence !== null && typeof v.vence !== "string")) return null;
+  return { vence: v.vence, desde: v.desde };
+}
+
+export function regaloVigente(r: ProRegalado | null, ahora = new Date()): boolean {
+  return !!r && (r.vence === null || new Date(r.vence) > ahora);
+}
+
+/** Duraciones que ofrece el panel: meses, o null para sin vencimiento. */
+export const DURACIONES_REGALO = { "1": 1, "3": 3, "6": 6, "12": 12, siempre: null } as const;
+export type DuracionRegalo = keyof typeof DURACIONES_REGALO;
+
+export function esDuracionRegalo(v: string): v is DuracionRegalo {
+  return Object.hasOwn(DURACIONES_REGALO, v);
+}
+
+/** El regalo a guardar: vence a los N meses de `desde` (o nunca). */
+export function armarRegalo(duracion: DuracionRegalo, desde = new Date()): ProRegalado {
+  const meses = DURACIONES_REGALO[duracion];
+  if (meses === null) return { vence: null, desde: desde.toISOString() };
+  const vence = new Date(desde);
+  vence.setUTCMonth(vence.getUTCMonth() + meses);
+  return { vence: vence.toISOString(), desde: desde.toISOString() };
+}
+
+export function planDe(d: { admin: boolean; pro: ProGuardado | null; regalo?: ProRegalado | null }, ahora = new Date()): Plan {
   if (d.admin) return "admin";
   if (d.pro && new Date(d.pro.vence) > ahora) return "pro";
+  if (regaloVigente(d.regalo ?? null, ahora)) return "pro";
   return "gratis";
 }
 

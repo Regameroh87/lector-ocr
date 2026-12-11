@@ -5,8 +5,9 @@ import { ShieldAlert } from "lucide-react";
 import EncabezadoPagina from "../ui/EncabezadoPagina";
 import { accesoDe } from "@/lib/auth/acceso";
 import { leerAdmin, leerGuardado, resolverAcceso, type OrigenAcceso } from "@/lib/auth/permitidos";
+import { leerPro, leerProRegalado, regaloVigente, type ProGuardado, type ProRegalado } from "@/lib/planes";
 import { BotonAccion } from "./Controles";
-import { cambiarAcceso } from "./acciones";
+import { cambiarAcceso, quitarRegalo, regalarPro } from "./acciones";
 
 export const metadata: Metadata = { title: "Usuarios · Papelito" };
 
@@ -54,7 +55,16 @@ async function Panel() {
     const emails = u.emailAddresses.filter((e) => e.verification?.status === "verified").map((e) => e.emailAddress);
     const principal = u.emailAddresses.find((e) => e.id === u.primaryEmailAddressId)?.emailAddress ?? emails[0] ?? "(sin mail)";
     const r = resolverAcceso({ admin: leerAdmin(u.publicMetadata), guardado: leerGuardado(u.publicMetadata) });
-    return { u, principal, ...r, nombre: [u.firstName, u.lastName].filter(Boolean).join(" ") };
+    const pago = leerPro(u.publicMetadata);
+    const regalo = leerProRegalado(u.publicMetadata);
+    return {
+      u,
+      principal,
+      ...r,
+      nombre: [u.firstName, u.lastName].filter(Boolean).join(" "),
+      pago: pago && new Date(pago.vence) > new Date() ? pago : null,
+      regalo: regaloVigente(regalo) ? regalo : null,
+    };
   });
   const bloqueados = filas.filter((f) => f.origen === "bloqueado");
   const resto = filas.filter((f) => f.origen !== "bloqueado");
@@ -78,7 +88,8 @@ async function Panel() {
       )}
 
       <p className="text-xs text-zinc-500">
-        Cualquiera que se registra puede usar la app. Los administradores se marcan en Clerk con{" "}
+        Cualquiera que se registra puede usar la app. Regalar Pro le da lectura sin límite (salvo el tope diario) sin pasar por la
+        tienda; si después se suscribe, vale lo que dure más. Los administradores se marcan en Clerk con{" "}
         <code className="rounded bg-zinc-100 px-1">admin: true</code> en la metadata pública del usuario.
       </p>
     </div>
@@ -91,6 +102,10 @@ type Fila = {
   nombre: string;
   permitido: boolean;
   origen: OrigenAcceso;
+  /** Suscripción pagada vigente. */
+  pago: ProGuardado | null;
+  /** Pro regalado vigente. */
+  regalo: ProRegalado | null;
 };
 
 function FilaUsuario({ f, yo }: { f: Fila; yo: string }) {
@@ -108,6 +123,7 @@ function FilaUsuario({ f, yo }: { f: Fila; yo: string }) {
           {f.nombre ? `${f.principal} · ` : ""}alta {fecha(f.u.createdAt)} · último ingreso {fecha(f.u.lastSignInAt)}
         </p>
       </div>
+      {f.origen === "libre" && <ControlPro f={f} />}
       <span title={badge.ayuda} className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${badge.cls}`}>
         {badge.txt}
       </span>
@@ -127,6 +143,61 @@ function FilaUsuario({ f, yo }: { f: Fila; yo: string }) {
         )}
       </div>
     </li>
+  );
+}
+
+const DURACIONES = [
+  { valor: "1", txt: "1 mes" },
+  { valor: "3", txt: "3 meses" },
+  { valor: "6", txt: "6 meses" },
+  { valor: "12", txt: "1 año" },
+  { valor: "siempre", txt: "Sin vencimiento" },
+];
+
+const PRO = "bg-blue-50 text-[#1f3a93] ring-[#1f3a93]/20";
+
+/** Pro de la persona: la suscripción pagada, el regalo (con botón para quitarlo) o el formulario para regalarlo. */
+function ControlPro({ f }: { f: Fila }) {
+  if (f.pago) {
+    return (
+      <span title="Paga la suscripción en la tienda" className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRO}`}>
+        Pro pagado · hasta {fecha(Date.parse(f.pago.vence))}
+      </span>
+    );
+  }
+  if (f.regalo) {
+    return (
+      <div className="flex items-center gap-1">
+        <span title={`Regalado el ${fecha(Date.parse(f.regalo.desde))}`} className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRO}`}>
+          Pro regalado · {f.regalo.vence ? `hasta ${fecha(Date.parse(f.regalo.vence))}` : "sin vencimiento"}
+        </span>
+        <form action={quitarRegalo}>
+          <input type="hidden" name="userId" value={f.u.id} />
+          <BotonAccion peligro>Quitar Pro</BotonAccion>
+        </form>
+      </div>
+    );
+  }
+  return (
+    <form action={regalarPro} className="flex items-center gap-1">
+      <input type="hidden" name="userId" value={f.u.id} />
+      <label className="sr-only" htmlFor={`duracion-${f.u.id}`}>
+        Duración del regalo
+      </label>
+      <select
+        id={`duracion-${f.u.id}`}
+        name="duracion"
+        defaultValue="1"
+        className="h-7 rounded-md border border-zinc-300 bg-white px-1.5 text-xs text-zinc-800 focus-visible:outline-2 focus-visible:outline-zinc-900"
+      >
+        {DURACIONES.map((d) => (
+          <option key={d.valor} value={d.valor}>
+            {d.txt}
+          </option>
+        ))}
+      </select>
+      <BotonAccion>Regalar Pro</BotonAccion>
+    </form>
   );
 }
 
