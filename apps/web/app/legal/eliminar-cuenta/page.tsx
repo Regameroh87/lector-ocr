@@ -14,11 +14,20 @@ export default function EliminarCuenta() {
       <p className="text-sm text-[#5f6779]">Última actualización: {ACTUALIZADA}</p>
 
       <p className="mt-6!">
-        Papelito es una app para leer facturas, tickets y remitos. Desde acá podés pedir que borremos tu cuenta y
-        todos los datos que guardamos de ella.
+        Papelito es una app para leer facturas, tickets y remitos. Podés borrar tu cuenta y todos los datos que
+        guardamos de ella desde la app, o pedírnoslo por email.
       </p>
 
-      <h2>Cómo pedirlo</h2>
+      <h2>Desde la app</h2>
+      <ol>
+        <li>Abrí Papelito con tu cuenta y tocá tu foto, arriba a la derecha.</li>
+        <li>
+          Entrá en <strong>Seguridad</strong> y tocá <strong>Eliminar cuenta</strong>.
+        </li>
+        <li>Confirmá. La cuenta y sus datos se borran en el momento.</li>
+      </ol>
+      <h2>Por email</h2>
+      <p>Si ya no tenés la app o no podés ingresar:</p>
       <ol>
         <li>
           Escribinos a <a href={MAILTO_BORRADO}>{CONTACTO_EMAIL}</a> desde el email con el que ingresás a Papelito,
@@ -39,7 +48,7 @@ export default function EliminarCuenta() {
       <h2>Qué se borra</h2>
       <ul>
         <li>Tu cuenta: email, nombre y foto de perfil.</li>
-        <li>Las plantillas de lectura que creaste.</li>
+        <li>Las plantillas de lectura privadas que creaste.</li>
         <li>El registro de tus lecturas y el estado de Papelito Pro.</li>
       </ul>
 

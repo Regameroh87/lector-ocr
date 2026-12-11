@@ -2,6 +2,7 @@
 // La app solo usa esto para mostrar si la persona es Pro: el límite de comprobantes lo decide el servidor.
 import { useAuth } from "@clerk/expo";
 import { router } from "expo-router";
+import { Platform } from "react-native";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Purchases, { LOG_LEVEL, type CustomerInfo } from "react-native-purchases";
 import { leerCupo, type Cupo, type ObtenerToken } from "./api";
@@ -9,7 +10,13 @@ import { leerCupo, type Cupo, type ObtenerToken } from "./api";
 /** Identificador del plan en RevenueCat (entitlement): lo activan el producto mensual y el anual. */
 export const PLAN_PRO = "papelito_pro";
 
-const CLAVE = process.env.EXPO_PUBLIC_REVENUECAT_KEY ?? "";
+// Cada tienda tiene su clave: goog_ en Android, appl_ en iPhone. Si no hay clave de iPhone se usa
+// la general, pero solo si es la del Test Store (test_, anda en los dos): una goog_ en iPhone no sirve.
+const GENERAL = process.env.EXPO_PUBLIC_REVENUECAT_KEY ?? "";
+const CLAVE =
+  Platform.OS === "ios"
+    ? process.env.EXPO_PUBLIC_REVENUECAT_KEY_IOS || (GENERAL.startsWith("test_") ? GENERAL : "")
+    : GENERAL;
 
 let configurado = false;
 
