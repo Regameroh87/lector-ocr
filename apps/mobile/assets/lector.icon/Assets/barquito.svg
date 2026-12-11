@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Barquito de papel doblado con la hoja de la libreta. Sin recortes (clipPath) para que lo lea Icon Composer. -->
+  <g transform="translate(0 -22)" stroke-linejoin="round">
+    <!-- Vela: cara de la luz -->
+    <polygon points="372,588 512,296 512,588" fill="#f6f8fb" stroke="#f6f8fb" stroke-width="10"/>
+    <g stroke="#c9d8ee" stroke-width="11">
+      <line x1="460.2" y1="404" x2="512" y2="404"/>
+      <line x1="433.4" y1="460" x2="512" y2="460"/>
+      <line x1="406.5" y1="516" x2="512" y2="516"/>
+      <line x1="379.7" y1="572" x2="512" y2="572"/>
+    </g>
+    <!-- Vela: cara de la sombra -->
+    <polygon points="512,296 652,588 512,588" fill="#d9e3f2" stroke="#d9e3f2" stroke-width="10"/>
+    <g stroke="#b9c9e2" stroke-width="11">
+      <line x1="512" y1="404" x2="563.8" y2="404"/>
+      <line x1="512" y1="460" x2="590.6" y2="460"/>
+      <line x1="512" y1="516" x2="617.5" y2="516"/>
+      <line x1="512" y1="572" x2="644.3" y2="572"/>
+    </g>
+    <!-- Casco, con el margen rojo -->
+    <polygon points="226,588 798,588 704,744 320,744" fill="#f6f8fb" stroke="#f6f8fb" stroke-width="10"/>
+    <g stroke="#c9d8ee" stroke-width="11">
+      <line x1="257.3" y1="640" x2="766.7" y2="640"/>
+      <line x1="291.1" y1="696" x2="732.9" y2="696"/>
+    </g>
+    <line x1="400" y1="588" x2="400" y2="744" stroke="#d6453b" stroke-width="11"/>
+    <!-- Agua -->
+    <line x1="366" y1="806" x2="658" y2="806" stroke="#ffffff" stroke-opacity="0.6" stroke-width="12" stroke-linecap="round"/>
+  </g>
+</svg>
