@@ -45,6 +45,8 @@ apps/mobile/android/
 *.p12
 *.key
 *.mobileprovision
+# Contraseñas de la clave de subida de Android (eas build con credentialsSource local)
+apps/mobile/credentials.json
 .metro-health-check*
 
 # Varios
