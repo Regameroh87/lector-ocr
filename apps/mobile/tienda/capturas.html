@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Papelito · imágenes de tienda</title>
+<!-- Una captura por carga: capturas.html?p=android|ios&f=1..5|destacado. La exporta exportar.mjs. -->
+<style>
+@font-face { font-family: "Roboto"; font-style: normal; font-weight: 100 900; font-display: block; src: url("assets/fonts/roboto-latin.woff2") format("woff2"); }
+@font-face { font-family: "Roboto"; font-style: normal; font-weight: 100 900; font-display: block; src: url("assets/fonts/roboto-latin-ext.woff2") format("woff2"); unicode-range: U+0100-024F; }
+@font-face { font-family: "Roboto Condensed"; font-style: normal; font-weight: 100 900; font-display: block; src: url("assets/fonts/roboto-condensed-latin.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Condensed"; font-style: normal; font-weight: 100 900; font-display: block; src: url("assets/fonts/roboto-condensed-latin-ext.woff2") format("woff2"); unicode-range: U+0100-024F; }
+@font-face { font-family: "Simbolos"; font-display: block; src: url("assets/fonts/MaterialSymbols_400Regular.ttf") format("truetype"); }
+
+:root {
+  --tapa: #1f3a93; --tapa-hondo: #19307c; --claro: #dbe4ff; --borde-tapa: rgba(255,255,255,.55);
+  --hoja: #f6f8fb; --renglon: #c9d8ee; --elegido: #e8eefa; --margen: #d6453b;
+  --tinta: #1c2333; --lapiz: #5f6779; --ok: #1f7a4a; --aviso: #8a5f00; --papel: #fff;
+  --cond: "Roboto Condensed", Roboto, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { overflow: hidden; }
+body { background: var(--tapa); font-family: Roboto, sans-serif; color: var(--tinta); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--claro); color: var(--tapa); }
+
+/* ---------- El lienzo de la tienda: medidas en rem, 1rem = ancho / 54 ---------- */
+.lienzo { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: var(--tapa); }
+.titular { position: absolute; left: 4.4rem; right: 4.4rem; top: 5.2rem; z-index: 3; }
+.titular h1 { font: 700 5.5rem/0.98 var(--cond); text-transform: uppercase; color: #fff; letter-spacing: -0.005em; text-wrap: balance; }
+.titular p { margin-top: 1.7rem; font: 400 2.15rem/1.36 Roboto, sans-serif; color: var(--claro); max-width: 40rem; text-wrap: pretty; }
+.ios .titular h1 { font-size: 5.9rem; }
+.ios .titular p { font-size: 2.3rem; }
+.papel { position: absolute; z-index: 1; }
+.papel.encima { z-index: 4; }
+.papel svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 .5rem .8rem rgba(6, 14, 46, .38)); }
+
+/* ---------- El teléfono ---------- */
+.tel { position: absolute; z-index: 2; background: #0d1017; box-shadow: 0 2.4rem 4.8rem rgba(6, 14, 46, .42), 0 .4rem 1rem rgba(6, 14, 46, .3); }
+.pant { position: absolute; overflow: hidden; background: var(--hoja); }
+.app { position: absolute; left: 0; top: 0; width: 412px; height: 892px; transform-origin: 0 0; overflow: hidden; background: var(--hoja); font-size: 16px; }
+
+/* ---------- Piezas de la app (dp) ---------- */
+.ic { font-family: "Simbolos"; font-weight: normal; font-style: normal; line-height: 1; display: inline-block; width: 1em; height: 1em; text-align: center; font-feature-settings: "liga"; flex: none; }
+.cond { font-family: var(--cond); font-weight: 700; }
+.tab { font-variant-numeric: tabular-nums; }
+.sobre-tapa { background: var(--tapa); color: #fff; }
+.estado { height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px 0 26px; font: 500 14px Roboto, sans-serif; color: #fff; position: relative; }
+.estado .der { display: flex; gap: 6px; align-items: center; }
+.estado svg { display: block; }
+.ios .estado { height: 54px; padding: 0 34px 0 44px; font: 600 16px -apple-system, Roboto, sans-serif; letter-spacing: -.01em; }
+.camara-punto { position: absolute; left: 50%; top: 9px; width: 17px; height: 17px; margin-left: -8.5px; border-radius: 50%; background: #05070b; }
+.isla { position: absolute; left: 50%; top: 11px; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #05070b; }
+.gesto { position: absolute; left: 50%; bottom: 8px; width: 120px; height: 4px; margin-left: -60px; border-radius: 2px; background: rgba(255,255,255,.75); }
+.ios .gesto { width: 138px; height: 5px; margin-left: -69px; bottom: 9px; }
+
+.barra { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; }
+.barra .ic { font-size: 24px; }
+.barra h2 { flex: 1; font: 700 20px var(--cond); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boton-enc { width: 48px; height: 48px; display: grid; place-items: center; }
+
+.hoja { position: relative; background: var(--hoja); }
+.renglon, .rotulo { position: relative; min-height: 64px; display: flex; align-items: center; padding-right: 20px; border-bottom: 1px solid var(--renglon); }
+.renglon::before, .rotulo::before { content: ""; position: absolute; top: 0; bottom: 0; left: 64px; width: 2px; background: var(--margen); opacity: .75; }
+.afuera { width: 64px; display: grid; place-items: center; flex: none; color: var(--lapiz); font-size: 12px; }
+.adentro { flex: 1; min-width: 0; padding: 8px 0 8px 14px; }
+.adentro b { display: block; font-weight: 500; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adentro span { display: block; font-size: 13px; color: var(--lapiz); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.derecha { text-align: right; padding-left: 8px; font-variant-numeric: tabular-nums; }
+.importe { font-size: 17px; font-weight: 500; }
+.estado-ok { display: block; font-size: 12px; font-weight: 500; color: var(--ok); margin-top: 2px; }
+.rotulo { align-items: flex-end; padding-bottom: 8px; }
+.rotulo b { flex: 1; padding-left: 76px; font: 700 14px var(--cond); letter-spacing: .7px; text-transform: uppercase; color: var(--tapa); }
+.rotulo small { font-size: 13px; font-weight: 600; }
+.dato .adentro span { font-size: 13px; }
+.dato .derecha { font-size: 16px; font-weight: 500; color: var(--tinta); }
+
+.pie { position: absolute; left: 0; right: 0; bottom: 0; background: var(--tapa); padding: 12px 16px 36px; display: flex; gap: 10px; }
+.ios .pie { padding-bottom: 42px; }
+.btn { height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 16px Roboto, sans-serif; flex: 1; }
+.btn .ic { font-size: 20px; }
+.btn.principal { background: #fff; color: var(--tapa); }
+.btn.secundario { border: 1.5px solid var(--borde-tapa); color: #fff; }
+
+/* ---------- La factura dibujada (papel del proveedor) ---------- */
+.comp { position: absolute; background: #fff; color: #222; font-family: Roboto, sans-serif; padding: 14px 14px 12px; }
+.comp .cab { display: grid; grid-template-columns: 1fr 34px 1fr; gap: 6px; border-bottom: 1px solid #333; padding-bottom: 8px; }
+.comp .razon { font: 700 13px/1.05 var(--cond); letter-spacing: .2px; }
+.comp .chico { font-size: 6.2px; line-height: 1.45; color: #444; }
+.comp .letra { border: 1.2px solid #222; height: 38px; display: grid; place-items: center; font: 700 22px/1 Roboto; position: relative; }
+.comp .letra i { position: absolute; bottom: 2px; font: 500 5px Roboto; font-style: normal; }
+.comp .tipo { font: 700 10px var(--cond); letter-spacing: .4px; }
+.comp table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 6.4px; }
+.comp th { text-align: left; font-weight: 700; border-bottom: .8px solid #444; padding: 3px 2px; }
+.comp td { padding: 3.2px 2px; border-bottom: .5px solid #ddd; }
+.comp td:last-child, .comp th:last-child { text-align: right; }
+.comp .totales { margin-top: 8px; margin-left: auto; width: 55%; font-size: 6.6px; }
+.comp .totales div { display: flex; justify-content: space-between; padding: 1.6px 0; }
+.comp .totales .t { font-weight: 700; font-size: 8.5px; border-top: .8px solid #333; margin-top: 2px; padding-top: 3px; }
+.comp .pie-comp { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+.qr { width: 46px; height: 46px; flex: none; background: #fff; padding: 2px; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.copia { filter: grayscale(1) contrast(1.25); }
+
+/* ---------- Hojas de compartir ---------- */
+.velo { position: absolute; inset: 0; background: rgba(10, 16, 40, .42); }
+.hoja-comp { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 28px 28px 0 0; padding: 10px 0 40px; }
+.manija { width: 36px; height: 4px; border-radius: 2px; background: #c8cbd2; margin: 6px auto 18px; }
+.arch { display: flex; gap: 14px; align-items: center; padding: 0 24px 18px; border-bottom: 1px solid #eceef2; }
+.arch .mini { width: 44px; height: 56px; background: #fff; border: 1px solid #d6d9e0; border-radius: 4px; padding: 6px 5px; }
+.arch .mini i { display: block; height: 2px; background: #c7ccd6; margin-bottom: 4px; }
+.arch b { display: block; font-size: 16px; font-weight: 500; }
+.arch span { font-size: 13px; color: var(--lapiz); }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); padding: 20px 12px 6px; text-align: center; font-size: 12.5px; color: #2b2f38; row-gap: 18px; }
+.apps .ap { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 8px; display: grid; place-items: center; color: #fff; font-size: 28px; }
+.ios .hoja-comp { background: #f2f2f7; border-radius: 14px 14px 0 0; font-family: -apple-system, Roboto, sans-serif; }
+.ios .arch { border-bottom: none; }
+.ios .apps .ap { border-radius: 14px; }
+.lista-ios { margin: 8px 16px 0; background: #fff; border-radius: 12px; }
+.lista-ios div { height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 16.5px; border-bottom: .5px solid #d8d8de; }
+.lista-ios div:last-child { border-bottom: none; }
+.lista-ios .ic { font-size: 22px; color: #1c1c1e; }
+</style>
+</head>
+<body>
+<main class="lienzo" id="lienzo"></main>
+<script>
+const q = new URLSearchParams(location.search);
+const P = q.get("p") === "ios" ? "ios" : "android";
+const F = q.get("f") || "1";
+const TAM = { android: [1080, 1920], ios: [1320, 2868], destacado: [1024, 500] };
+const [W, H] = F === "destacado" ? TAM.destacado : TAM[P];
+document.documentElement.style.cssText = `width:${W}px;height:${H}px;font-size:${W / 54}px`;
+document.body.classList.add(P);
+const ic = (n, c = "", t) => `<span class="ic" style="${c ? `color:${c};` : ""}${t ? `font-size:${t}px` : ""}">${n}</span>`;
+
+/* ----- Barra de estado y gesto ----- */
+const iconosEstado = (c = "#fff") => P === "ios"
+  ? `<svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="${c}"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="${c}"/><rect x="10" y="3" width="3" height="9" rx="1" fill="${c}"/><rect x="15" y="0" width="3" height="12" rx="1" fill="${c}"/></svg>
+     <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.2c2.5 0 4.7 1 6.4 2.6L16.4 3.3A11 11 0 0 0 8.5 0 11 11 0 0 0 .6 3.3l1.5 1.5A9 9 0 0 1 8.5 2.2Zm0 3.6c1.5 0 2.8.6 3.8 1.5l1.5-1.5a7.5 7.5 0 0 0-10.6 0l1.5 1.5c1-.9 2.3-1.5 3.8-1.5Zm0 3.6c.6 0 1.1.2 1.5.6L8.5 11.5 7 10c.4-.4.9-.6 1.5-.6Z" fill="${c}"/></svg>
+     <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="${c}" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="${c}"/><path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z" fill="${c}" opacity=".45"/></svg>`
+  : `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13.5 0.8 6.2a10.2 10.2 0 0 1 14.4 0Z" fill="${c}"/></svg>
+     <svg width="15" height="15" viewBox="0 0 15 15"><path d="M15 0v15H0Z" fill="${c}"/></svg>
+     <svg width="10" height="16" viewBox="0 0 10 16"><rect x="2.5" y="0" width="5" height="2" fill="${c}"/><rect x="0" y="2" width="10" height="14" rx="1.5" fill="${c}"/></svg>`;
+const estado = (hora = "10:24", c = "#fff") => `<div class="estado" style="color:${c}">${P === "ios" ? `<div class="isla"></div>` : `<div class="camara-punto"></div>`}<span class="tab">${P === "ios" ? "9:41" : hora}</span><span class="der">${iconosEstado(c)}</span></div>`;
+const gesto = `<div class="gesto"></div>`;
+
+/* ----- Comprobante dibujado ----- */
+// Un QR de 25 módulos con sus tres cuadrados de posición; el resto es relleno fijo (no codifica nada).
+const QR = (() => {
+  const n = 25, m = [];
+  let semilla = 7;
+  const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+  const posicion = (x, y) => { for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const borde = i === 0 || i === 6 || j === 0 || j === 6, centro = i > 1 && i < 5 && j > 1 && j < 5; if (borde || centro) m.push([x + i, y + j]); } };
+  const reservado = (x, y) => (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+  posicion(0, 0); posicion(n - 7, 0); posicion(0, n - 7);
+  for (let i = 8; i < n - 8; i += 2) { m.push([i, 6]); m.push([6, i]); }
+  for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (!reservado(x, y) && !(x === 6 || y === 6) && azar() < .5) m.push([x, y]);
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${m.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("")}" fill="#1a1a1a"/></svg>`;
+})();
+const factura = (estilo = "") => `<div class="comp" style="${estilo}">
+  <div class="cab">
+    <div><div class="razon">DISTRIBUIDORA<br>LOS ÁLAMOS S.A.</div><div class="chico" style="margin-top:4px">Av. San Martín 2140 · Tandil<br>IVA Responsable Inscripto</div></div>
+    <div class="letra">A<i>COD. 01</i></div>
+    <div style="text-align:right"><div class="tipo">FACTURA</div><div class="chico">N.º 0004-00053228<br>Fecha 05/12/2026<br>CUIT 30-71592846-3</div></div>
+  </div>
+  <div class="chico" style="margin-top:6px">Señor/es: Ferretería El Tornillo · CUIT 20-28451937-6 · Resp. Inscripto</div>
+  <table><tr><th>Cant.</th><th>Descripción</th><th>Importe</th></tr>
+    <tr><td>24</td><td>Tornillo autoperf. 8x1"</td><td>18.240,00</td></tr>
+    <tr><td>10</td><td>Cinta aisladora 20 m</td><td>21.500,00</td></tr>
+    <tr><td>6</td><td>Silicona acética 280 ml</td><td>39.120,00</td></tr>
+    <tr><td>4</td><td>Disco de corte 115 mm</td><td>14.880,00</td></tr>
+    <tr><td>12</td><td>Taco Fischer 8 mm x100</td><td>71.519,83</td></tr>
+  </table>
+  <div class="totales"><div><span>Neto gravado</span><span>165.259,83</span></div><div><span>IVA 21 %</span><span>34.704,56</span></div><div class="t"><span>TOTAL</span><span>$ 199.964,39</span></div></div>
+  <div class="pie-comp"><div class="qr">${QR}</div><div class="chico">CAE N.º 76482915037264<br>Vto. CAE 15/12/2026<br><b style="font:700 9px var(--cond);color:#222">ARCA</b> Comprobante autorizado</div></div>
+</div>`;
+
+const garantia = (estilo = "") => `<div class="comp copia" style="${estilo};padding:22px 22px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.4px solid #111;padding-bottom:10px">
+    <div class="razon" style="font-size:16px">FRÍO SUR<br><span style="font:500 8px Roboto;letter-spacing:0">Service oficial · Tandil</span></div>
+    <div class="chico" style="text-align:right">Orden N.º 2291<br>02/12/2026</div>
+  </div>
+  <div style="font:700 15px var(--cond);margin:14px 0 8px;letter-spacing:.3px">CERTIFICADO DE GARANTÍA</div>
+  <div class="chico" style="font-size:7.4px;line-height:1.7;color:#111">Producto: Heladera con freezer no frost 360 L<br>N.º de serie: HF360-48120-AR<br>Cliente: Ferretería El Tornillo</div>
+  ${[96, 100, 88, 100, 72, 100, 94, 60].map(w => `<div style="height:3px;background:#3b3b3b;opacity:.55;margin:7px 0;width:${w}%"></div>`).join("")}
+  <div class="chico" style="font-size:7.4px;line-height:1.7;color:#111;margin-top:10px">Cubre: compresor 5 años · resto 12 meses<br>Conservar este certificado junto con la factura.</div>
+  <div style="display:flex;justify-content:space-between;margin-top:26px;align-items:flex-end">
+    <svg width="90" height="30" viewBox="0 0 90 30"><path d="M4 22c8-14 14-16 12-4s6 2 10-6 6 10 14 2 10-4 14 0 12-8 30-6" fill="none" stroke="#111" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <div class="chico" style="border-top:1px solid #111;padding-top:3px;width:90px;text-align:center">Firma y sello</div>
+  </div>
+</div>`;
+
+/* ----- Pantallas ----- */
+function pantallaEscanear() {
+  const esq = [["top", "left"], ["top", "right"], ["bottom", "left"], ["bottom", "right"]].map(([v, h]) =>
+    `<div style="position:absolute;${v}:58px;${h}:30px;width:58px;height:58px;border-${v}:5px solid #fff;border-${h}:5px solid #fff;border-${v}-${h}-radius:6px"></div>`).join("");
+  return `<div class="app sobre-tapa">${estado()}
+  <div class="barra">${ic("close")}<h2 style="padding-left:20px">Escanear</h2><div class="boton-enc">${ic("flashlight_on")}</div></div>
+  <div style="margin:4px 16px 0;height:560px;border-radius:16px;overflow:hidden;position:relative;background:
+      radial-gradient(120% 80% at 30% 20%, #8a7a66 0%, #6c5e4e 45%, #4b4136 100%)">
+    <div style="position:absolute;inset:0;background:repeating-linear-gradient(97deg, rgba(0,0,0,.05) 0 3px, transparent 3px 11px), repeating-linear-gradient(97deg, rgba(255,255,255,.04) 0 1px, transparent 1px 23px)"></div>
+    ${factura("left:58px;top:70px;width:268px;transform:rotate(-4.5deg);box-shadow:0 10px 22px rgba(0,0,0,.35)")}
+    ${esq}
+  </div>
+  <div style="text-align:center;margin-top:20px;font-size:17px;color:#fff">Hoja encontrada. Tocá el botón.</div>
+  <div style="position:absolute;left:16px;right:16px;bottom:52px;display:flex;align-items:center;justify-content:space-between">
+    <div style="position:relative;width:62px;height:84px;background:#fff;border-radius:6px;overflow:hidden">${factura("left:0;top:0;width:268px;transform:scale(.23);transform-origin:0 0")}
+      <div style="position:absolute;right:-1px;top:-1px;width:26px;height:26px;border-radius:50%;background:#fff;color:var(--tapa);border:2px solid var(--tapa);display:grid;place-items:center;font:600 13px Roboto">1</div></div>
+    <div style="width:88px;height:88px;border-radius:50%;border:5px solid #fff;padding:6px"><div style="width:100%;height:100%;border-radius:50%;background:#fff"></div></div>
+    <div class="btn principal" style="flex:none;width:132px">${ic("check")}Listo</div>
+  </div>${gesto}</div>`;
+}
+
+function encabezadoDoc(titulo) {
+  return `${estado()}<div class="barra">${ic(P === "ios" ? "arrow_back_ios_new" : "arrow_back")}<h2 style="padding-left:20px">${titulo}</h2><div class="boton-enc">${ic("more_vert")}</div></div>`;
+}
+function tira(hojas, conAcciones = true) {
+  return `<div style="display:flex;align-items:center;gap:10px;padding:12px 16px 14px">
+    ${hojas.map((h, i) => `<div style="width:46px;height:60px;background:#fff;border-radius:4px;overflow:hidden;position:relative;outline:${i === 0 ? "3px solid #fff;outline-offset:2px" : "none"};opacity:${i === 0 ? 1 : .8}">${h}</div>`).join("")}
+    <div style="width:46px;height:60px;border-radius:4px;border:1.5px dashed var(--borde-tapa);display:grid;place-items:center">${ic("add", "#fff", 22)}</div>
+    <div style="flex:1"></div>
+    ${conAcciones ? `<div style="width:76px;text-align:center;font-size:12px;color:#fff">${ic("crop_free", "#fff")}<div style="margin-top:4px">Acomodar</div></div>
+    <div style="width:68px;text-align:center;font-size:12px;color:#fff">${ic("done_all", "#fff")}<div style="margin-top:4px">Elegir</div></div>` : ""}
+  </div>`;
+}
+const pieDoc = `<div class="pie"><div class="btn secundario">${ic("print")}Imprimir</div><div class="btn principal" style="flex:1.6">${ic("share")}Compartir PDF</div>${gesto}</div>`;
+const miniGarantia = garantia("left:0;top:0;width:300px;transform:scale(.153);transform-origin:0 0");
+const miniHoja2 = `<div style="padding:8px 6px">${[90, 70, 95, 80, 60, 85, 75].map(w => `<div style="height:2px;background:#9aa0aa;margin-bottom:5px;width:${w}%"></div>`).join("")}</div>`;
+
+function pantallaDocumento(conHoja = false) {
+  return `<div class="app">
+  <div class="sobre-tapa">${encabezadoDoc("Garantía heladera")}
+    <div style="height:440px;display:grid;place-items:center;position:relative">${garantia("position:relative;width:300px;height:420px")}</div>
+    ${tira([miniGarantia, miniHoja2])}
+  </div>
+  <div class="hoja">
+    <div class="renglon"><div class="afuera"></div><div class="adentro"><span>Nombre</span><b>Garantía heladera</b></div>${ic("chevron_right", "var(--lapiz)", 20)}</div>
+    <div class="renglon"><div class="afuera"></div><div class="adentro"><span>Tipo</span><b>Documento</b></div>${ic("chevron_right", "var(--lapiz)", 20)}</div>
+    <div class="renglon"><div class="afuera"></div><div class="adentro"><span>Carpeta</span><b>Garantías</b></div>${ic("chevron_right", "var(--lapiz)", 20)}</div>
+  </div>
+  ${pieDoc}
+  ${conHoja ? hojaCompartir() : ""}
+  </div>`;
+}
+
+function hojaCompartir() {
+  const mini = `<div class="mini">${[90, 70, 95, 80, 60, 85].map(w => `<i style="width:${w}%"></i>`).join("")}</div>`;
+  if (P === "ios") {
+    const apps = [["WhatsApp", "#25d366", "call"], ["Mail", "#1a8cff", "mail"], ["Drive", "#1e8e3e", "add_to_drive"], ["Mensajes", "#34c759", "chat_bubble"]];
+    return `<div class="velo"></div><div class="hoja-comp" style="padding-top:16px">
+      <div class="arch">${mini}<div style="flex:1"><b>Garantía heladera.pdf</b><span>Documento PDF · 2 páginas</span></div>${ic("close", "#8e8e93", 22)}</div>
+      <div class="apps" style="padding-top:12px">${apps.map(([n, c, i]) => `<div><div class="ap" style="background:${c}">${ic(i, "#fff", 28)}</div>${n}</div>`).join("")}</div>
+      <div class="lista-ios"><div>Copiar ${ic("content_copy")}</div><div>Imprimir ${ic("print")}</div><div>Guardar en Archivos ${ic("folder")}</div></div>
+    </div>`;
+  }
+  const apps = [["WhatsApp", "#25d366", "call"], ["Gmail", "#ea4335", "mail"], ["Drive", "#1e8e3e", "add_to_drive"], ["Bluetooth", "#4062c8", "bluetooth"],
+                ["Imprimir", "#5f6779", "print"], ["Mensajes", "#1a73e8", "sms"], ["Copiar", "#7a7f8a", "content_copy"], ["Más", "#9aa0aa", "more_horiz"]];
+  return `<div class="velo"></div><div class="hoja-comp"><div class="manija"></div>
+    <div class="arch">${mini}<div><b>Garantía heladera.pdf</b><span>PDF · 2 páginas</span></div></div>
+    <div class="apps">${apps.map(([n, c, i]) => `<div><div class="ap" style="background:${c}">${ic(i, "#fff", 26)}</div>${n}</div>`).join("")}</div>
+  </div>`;
+}
+
+function pantallaFactura() {
+  const dato = (e, v) => `<div class="renglon dato"><div class="afuera"></div><div class="adentro"><span>${e}</span></div><div class="derecha">${v}</div></div>`;
+  return `<div class="app">
+  <div class="sobre-tapa">${encabezadoDoc("A 0004-00053228")}
+    <div style="height:196px;position:relative;overflow:hidden">${factura("left:70px;top:8px;width:272px")}</div>
+    ${tira([factura("left:0;top:0;width:268px;transform:scale(.172);transform-origin:0 0")])}
+  </div>
+  <div class="hoja">
+    <div style="height:52px;display:flex;border-bottom:1px solid var(--renglon)">
+      ${["Datos", "Importes", "Ítems · 5"].map((t, i) => `<div style="flex:1;display:grid;place-items:center;position:relative;font:700 14px var(--cond);letter-spacing:.7px;text-transform:uppercase;color:${i === 0 ? "var(--tapa)" : "var(--lapiz)"}">${t}${i === 0 ? `<i style="position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--tapa)"></i>` : ""}</div>`).join("")}
+    </div>
+    <div class="rotulo"><b>Comprobante</b><small style="color:var(--ok);display:flex;align-items:center;gap:4px">${ic("verified", "var(--ok)", 16)}ARCA: Verificada</small></div>
+    ${dato("Emisor", "Distribuidora Los Álamos S.A.")}
+    ${dato("CUIT emisor", "30-71592846-3")}
+    ${dato("IVA 21 %", "$ 34.704,56")}
+    ${dato("Total", `<span style="font-size:19px;font-weight:700">$ 199.964,39</span>`)}
+    ${dato("CAE", "76482915037264")}
+  </div>
+  ${pieDoc}</div>`;
+}
+
+function pantallaInicio() {
+  const fila = (hora, titulo, prov, imp, est, verif) => `<div class="renglon"><div class="afuera tab">${hora}</div><div class="adentro"><b class="tab">${titulo}</b><span>${prov}</span></div><div class="derecha"><span class="importe">${imp}</span><span class="estado-ok">${est}</span></div></div>`;
+  const dia = (t) => `<div class="rotulo"><b>${t}</b></div>`;
+  const chip = (t, a) => `<div style="height:36px;padding:0 16px;border-radius:18px;display:grid;place-items:center;font:500 14px Roboto;${a ? "background:#fff;color:var(--tapa)" : "border:1.5px solid var(--borde-tapa);color:#fff"}">${t}</div>`;
+  return `<div class="app">
+  <div class="sobre-tapa" style="padding-bottom:14px">${estado()}
+    <div class="barra" style="padding-left:20px">
+      <svg width="28" height="28" viewBox="0 0 32 32" style="margin-right:4px"><defs><clipPath id="casco"><path d="M2.5 17.5h27l-5.5 9H8z"/></clipPath></defs><path d="M2.5 17.5h27l-5.5 9H8z" fill="#f6f8fb"/><g clip-path="url(#casco)"><path d="M0 21h32M0 24.5h32" stroke="#c9d8ee" stroke-width="1.1"/><path d="M7 17v10" stroke="#d6453b" stroke-width="1.4"/></g><path d="M9.5 17.5 16 4.5l6.5 13z" fill="#dbe4ff"/><path d="M16 4.5v13" stroke="#c9d8ee" stroke-width=".9"/><path d="M5 29.5h22" stroke="rgba(255,255,255,.45)" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <h2 style="font-size:24px">Papelito</h2><span style="font-size:15px;color:var(--claro);padding:0 12px">Salir</span></div>
+    <div style="margin:4px 16px 0;height:48px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--lapiz);font-size:15px">${ic("search", "var(--lapiz)", 22)}Buscar por nombre, proveedor, CUIT…</div>
+    <div style="display:flex;gap:8px;margin:12px 16px 0">${chip("Todos")}${chip("Facturas", true)}${chip("Remitos")}${chip("+ Carpeta")}</div>
+    <div style="margin:12px 16px 0;min-height:60px;background:#fff;border-radius:8px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;color:var(--tinta)">
+      <div style="flex:1"><div style="font:700 15px var(--cond);letter-spacing:.6px">12 FACTURAS</div><div style="font-size:13px;color:var(--lapiz)">Todas leídas</div></div>
+      <div id="armar-excel" style="height:48px;display:flex;align-items:center;gap:6px;padding:0 16px;border-radius:24px;background:var(--tapa);color:#fff;font:600 14px Roboto">${ic("table", "#fff", 20)}Armar Excel</div>
+    </div>
+  </div>
+  <div class="hoja">
+    ${dia("Hoy · lunes 7")}
+    ${fila("11:40", "A 0004-00053228", "Distribuidora Los Álamos S.A.", "$ 199.964,39", "Verificada")}
+    ${fila("10:12", "A 0012-00218874", "Pinturería del Centro", "$ 86.410,55", "Verificada")}
+    ${fila("09:02", "B 0003-00009871", "Corralón Santa Rita", "$ 12.421,23", "Lista")}
+    ${dia("Viernes 4")}
+    ${fila("17:25", "A 0007-00041102", "Herrajes Norte S.R.L.", "$ 54.900,00", "Verificada")}
+    ${fila("15:48", "C 0002-00000713", "Fletes Gutiérrez", "$ 18.000,00", "Lista")}
+    ${fila("11:06", "A 0004-00052990", "Distribuidora Los Álamos S.A.", "$ 143.118,70", "Verificada")}
+  </div>
+  <div class="pie"><div class="btn secundario">${ic("upload_file")}Importar</div><div class="btn principal" style="flex:2">${ic("document_scanner")}Escanear</div>${gesto}</div>
+  </div>`;
+}
+
+/* ----- Papel que viaja (formas del origami de la app) ----- */
+const rayado = (id, paso = 9, margen = 34) => `<pattern id="${id}" patternUnits="userSpaceOnUse" width="200" height="${paso}"><rect width="200" height="${paso}" fill="#f6f8fb"/><line x1="0" x2="200" y1="${paso - .5}" y2="${paso - .5}" stroke="#c9d8ee" stroke-width="1"/><line x1="${margen}" x2="${margen}" y1="0" y2="${paso}" stroke="#d6453b" stroke-opacity=".75" stroke-width="1.5"/></pattern>`;
+
+// El bollo: una hoja rayada arrugada. Las rayas y el margen siguen de corrido por debajo; las caras solo la sombrean.
+const BORDE_BOLLO = "17,13 33,5 50,7 64,4 82,11 94,28 93,46 97,61 87,79 71,92 54,94 37,96 20,88 8,73 7,55 4,39 8,24";
+const SOMBRAS = [["33,5 50,11 44,30", .10], ["82,12 95,30 76,40 66,28", .22], ["95,30 89,46 76,40", .30], ["89,46 97,61 80,58", .18],
+  ["97,61 85,79 70,66 80,58", .32], ["85,79 71,93 62,74 70,66", .24], ["71,93 53,87 62,74", .36], ["53,87 37,97 44,76", .20],
+  ["37,97 20,88 30,72 44,76", .28], ["20,88 7,72 30,72", .16], ["7,72 12,55 26,56 30,72", .12], ["3,39 9,24 24,36", .08],
+  ["44,76 62,74 56,58", .14], ["70,66 80,58 66,46 56,58", .20], ["76,40 89,46 80,58 66,46", .12]];
+const LUCES = ["50,11 64,3 66,28 44,30", "18,14 33,5 44,30 24,36", "24,36 44,30 44,48 26,56", "44,30 66,28 66,46 44,48"];
+const bollo = `<svg viewBox="0 0 100 100"><defs>${rayado("rb", 7, 46)}<clipPath id="cb"><polygon points="${BORDE_BOLLO}"/></clipPath></defs>
+  <g clip-path="url(#cb)"><rect x="-30" y="-30" width="160" height="160" fill="url(#rb)" transform="rotate(-18 50 50)"/>
+  ${SOMBRAS.map(([p, o]) => `<polygon points="${p}" fill="#1c2a52" fill-opacity="${o}"/>`).join("")}
+  ${LUCES.map(p => `<polygon points="${p}" fill="#fff" fill-opacity=".5"/>`).join("")}
+  <path d="M44 30 66 28 76 40M66 28 66 46 80 58M44 30 44 48 56 58 70 66M44 48 26 56M56 58 44 76 30 72M24 36 44 30M62 74 56 58M50 11 44 30M64 3 66 28" fill="none" stroke="#8fa1bf" stroke-width=".7"/></g>
+  <polygon points="${BORDE_BOLLO}" fill="none" stroke="#8d9cb8" stroke-width=".9" stroke-linejoin="round"/></svg>`;
+
+// La hoja derecha, con la esquina doblada (la misma que marca "leyendo" en la app).
+const hojaDerecha = `<svg viewBox="0 0 120 160"><defs>${rayado("r2", 10, 24)}</defs>
+  <path d="M0 0H94L120 26V160H0Z" fill="url(#r2)" stroke="rgba(17,24,39,.14)"/>
+  <path d="M94 0V26H120Z" fill="#dfe6f1" stroke="rgba(17,24,39,.2)" stroke-linejoin="round"/></svg>`;
+const carta = `<svg viewBox="0 0 140 96"><defs>${rayado("r3", 8, 26)}</defs>
+  <rect x="6" y="6" width="128" height="84" fill="url(#r3)" stroke="rgba(17,24,39,.2)"/>
+  <path d="M6 90 L70 50 L134 90" fill="none" stroke="rgba(17,24,39,.16)" stroke-linejoin="round"/>
+  <path d="M6 6 L70 54 L134 6 Z" fill="#e2e9f4" stroke="rgba(17,24,39,.22)" stroke-linejoin="round"/></svg>`;
+const barquito = `<svg viewBox="0 0 120 120"><defs>${rayado("r4", 9, 34)}</defs>
+  <path d="M12 83 L60 47 L108 83 L88 111 L32 111 Z" fill="url(#r4)" stroke="rgba(17,24,39,.22)" stroke-linejoin="round"/>
+  <path d="M40 83 L60 47 L80 83 Z" fill="#dde5f2" stroke="rgba(17,24,39,.22)" stroke-linejoin="round"/>
+  <path d="M12 83H108" stroke="#b9c6dc"/></svg>`;
+const avion = `<svg viewBox="0 0 40 40"><defs><pattern id="r5" patternUnits="userSpaceOnUse" width="5" height="40"><rect width="5" height="40" fill="#fff"/><line x1="4.5" x2="4.5" y1="0" y2="40" stroke="#c9d8ee"/></pattern></defs>
+  <path d="M2 4 L38 20 L2 36 L12 20 Z" fill="url(#r5)" stroke="#1f3a93" stroke-width="1" stroke-linejoin="round"/><path d="M12 20H38" stroke="#1f3a93" stroke-width=".9"/></svg>`;
+
+/* ----- Las cinco capturas ----- */
+const CAPTURAS = {
+  1: { t: "Escaneá cualquier papel", s: "Facturas, tickets o remitos. Se recorta solo y queda como fotocopia.", pant: pantallaEscanear },
+  2: { t: "Derecho y prolijo, en PDF", s: "Una o varias hojas en un solo archivo, guardado en tu teléfono.", pant: () => pantallaDocumento(false) },
+  3: { t: "Mandalo o imprimilo", s: "Por WhatsApp, mail o Drive, sin crear ninguna cuenta.", pant: () => pantallaDocumento(true) },
+  4: { t: "Las facturas, leídas solas", s: "Emisor, CUIT, IVA y total en su lugar, y verificada en ARCA.", pant: pantallaFactura },
+  5: { t: "El Excel para el contador", s: "Elegí las facturas del mes y mandale la planilla, sin tipear nada.", pant: pantallaInicio, avion: true },
+};
+
+// La tira de la tienda es un solo papel que viaja: las cinco capturas son ventanas de 54 rem sobre una misma franja.
+// Los teléfonos se corren a un lado y al otro, y el papel cae en los huecos entre una captura y la siguiente.
+function geometria() {
+  const ios = P === "ios";
+  const Hr = H / (W / 54);
+  const tope = ios ? 28.4 : 26.2;
+  const altoTel = Hr - tope - (ios ? 5.6 : 2.6);
+  const bisel = 1.0, altoPant = altoTel - 2 * bisel, anchoPant = altoPant * 412 / 892, anchoTel = anchoPant + 2 * bisel;
+  const corrida = ios ? 3 : 3;
+  const dx = [corrida, corrida, -corrida, corrida, -corrida];
+  const izq = dx.map((d, i) => i * 54 + (54 - anchoTel) / 2 + d); // borde izquierdo de cada teléfono en la franja
+  return { ios, Hr, tope, altoTel, bisel, altoPant, anchoPant, anchoTel, izq, radio: ios ? 5.6 : 3.8 };
+}
+
+function papelesDeLaTira(g) {
+  const der = i => g.izq[i] + g.anchoTel, alto = f => g.tope + g.altoTel * f;
+  const entre = i => (der(i) + g.izq[i + 1]) / 2;
+  return [
+    { svg: bollo, cx: g.izq[0] / 2 + 2.4, cy: alto(.56), w: 16, rot: -14 },
+    { svg: hojaDerecha, cx: entre(0), cy: alto(.33), w: 15, rot: 8 },
+    { svg: carta, cx: entre(1), cy: alto(.1), w: g.ios ? 12 : 14, rot: 12, encima: true },
+    { svg: barquito, cx: entre(2), cy: alto(.72), w: 21, rot: -6 },
+  ];
+}
+
+function montarCaptura() {
+  const c = CAPTURAS[F] || CAPTURAS[1];
+  const i = (+F || 1) - 1;
+  const rem = W / 54;
+  const g = geometria();
+  const x = g.izq[i] - i * 54;
+  const k = g.anchoPant * rem / 412;
+  const lienzo = document.getElementById("lienzo");
+  const papeles = papelesDeLaTira(g);
+  // La estela une los papeles de toda la tira y entra por detrás del último teléfono.
+  // En iOS el hueco entre la 4 y la 5 es angosto: ahí la estela quedaría en rayitas sueltas, así que termina en el barquito.
+  const pts = [...papeles.map(p => [p.cx, p.cy]), ...(g.ios ? [] : [[g.izq[4] + 4, g.tope + g.altoTel * .5]])];
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let j = 0; j < pts.length - 1; j++) {
+    const p0 = pts[Math.max(0, j - 1)], p1 = pts[j], p2 = pts[j + 1], p3 = pts[Math.min(pts.length - 1, j + 2)];
+    d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}, ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}, ${p2[0]} ${p2[1]}`;
+  }
+  lienzo.innerHTML = `<header class="titular"><h1>${c.t}</h1><p>${c.s}</p></header>
+    <svg viewBox="${i * 54} 0 54 ${g.Hr}" style="position:absolute;inset:0;width:100%;height:100%;z-index:0"><defs><mask id="sin-tel" maskUnits="userSpaceOnUse" x="-10" y="-10" width="300" height="${g.Hr + 20}"><rect x="-10" y="-10" width="300" height="${g.Hr + 20}" fill="#fff"/>${g.izq.map(l => `<rect x="${l - 2.6}" y="${g.tope - 3}" width="${g.anchoTel + 5.2}" height="${g.altoTel + 6}" rx="4" fill="#000"/>`).join("")}${papeles.map(p => `<circle cx="${p.cx}" cy="${p.cy}" r="${p.w * .62}" fill="#fff"/>`).join("")}</mask></defs><path mask="url(#sin-tel)" d="${d}" fill="none" stroke="#dbe4ff" stroke-opacity=".6" stroke-width=".3" stroke-dasharray=".7 1.3" stroke-linecap="round"/></svg>
+    <div class="tel" style="left:${x}rem;top:${g.tope}rem;width:${g.anchoTel}rem;height:${g.altoTel}rem;border-radius:${g.radio}rem">
+      <div class="pant" style="left:${g.bisel}rem;top:${g.bisel}rem;width:${g.anchoPant}rem;height:${g.altoPant}rem;border-radius:${g.radio - g.bisel}rem">${c.pant()}</div>
+    </div>
+    ${papeles.filter(p => p.cx + p.w > i * 54 && p.cx - p.w < (i + 1) * 54).map(p =>
+      `<div class="papel${p.encima ? " encima" : ""}" style="left:${p.cx - i * 54 - p.w / 2}rem;top:${p.cy - p.w / 2}rem;width:${p.w}rem;transform:rotate(${p.rot}deg)">${p.svg}</div>`).join("")}`;
+  const app = lienzo.querySelector(".app");
+  app.style.transform = `scale(${k})`;
+  // Ninguna fila queda partida por el pie: la que asoma queda como renglón en blanco.
+  const pie = app.querySelector(".pie");
+  if (pie) {
+    const tope = pie.getBoundingClientRect().top;
+    app.querySelectorAll(".renglon, .rotulo").forEach(r => {
+      if (r.getBoundingClientRect().bottom > tope + 1) r.querySelectorAll(":scope > *").forEach(h => h.style.visibility = "hidden");
+    });
+  }
+  if (c.avion) {
+    // El avión sale del botón Armar Excel, como en la app: la estela arranca afuera del botón y sube por el costado.
+    const b = lienzo.querySelector("#armar-excel").getBoundingClientRect();
+    const bordeTel = (x + g.anchoTel) * rem;
+    const x0 = b.right + .5 * rem, y0 = b.top + b.height / 2;
+    const ancho = 13 * rem;
+    const x1 = Math.min(W - ancho / 2 - .6 * rem, bordeTel + (W - bordeTel) / 2), y1 = (g.tope - 1.4) * rem;
+    const estela = `M${x0} ${y0} C ${bordeTel + 3 * rem} ${y0 + 1.5 * rem}, ${x1 - 2 * rem} ${y1 + 12 * rem}, ${x1 - 1.6 * rem} ${y1 + 3.6 * rem}`;
+    lienzo.insertAdjacentHTML("beforeend", `<svg width="${W}" height="${H}" style="position:absolute;inset:0;z-index:3;overflow:visible">
+      <path d="${estela}" fill="none" stroke="#dbe4ff" stroke-width="${.34 * rem}" stroke-dasharray="${.7 * rem} ${1.3 * rem}" stroke-linecap="round"/></svg>
+    <div class="papel encima" style="left:${x1 - ancho / 2}px;top:${y1 - ancho / 2}px;width:${ancho}px;transform:rotate(-62deg)">${avion}</div>`);
+  }
+}
+
+function montarDestacado() {
+  document.documentElement.style.fontSize = `${W / 54}px`;
+  const lienzo = document.getElementById("lienzo");
+  // 1024 x 500: la marca a la izquierda; a la derecha el papel pasa de bollo a hoja, a barquito y a avión.
+  lienzo.innerHTML = `
+    <div style="position:absolute;left:4.2rem;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:3">
+      <div style="display:flex;align-items:center;gap:1.4rem">
+        <svg width="${5.4 * W / 54}" height="${5.4 * W / 54}" viewBox="0 0 32 32"><defs><clipPath id="cd"><path d="M2.5 17.5h27l-5.5 9H8z"/></clipPath></defs><path d="M2.5 17.5h27l-5.5 9H8z" fill="#f6f8fb"/><g clip-path="url(#cd)"><path d="M0 21h32M0 24.5h32" stroke="#c9d8ee" stroke-width="1.1"/><path d="M7 17v10" stroke="#d6453b" stroke-width="1.4"/></g><path d="M9.5 17.5 16 4.5l6.5 13z" fill="#dbe4ff"/><path d="M16 4.5v13" stroke="#c9d8ee" stroke-width=".9"/><path d="M5 29.5h22" stroke="rgba(255,255,255,.45)" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <div style="font:700 6.6rem/1 var(--cond);color:#fff;letter-spacing:-.01em">Papelito</div>
+      </div>
+      <div style="margin-top:1.6rem;font:400 2.15rem/1.35 Roboto;color:var(--claro);max-width:25rem">Escaneá cualquier papel. Las facturas, leídas y listas para el contador.</div>
+    </div>
+    <svg viewBox="0 0 540 264" style="position:absolute;inset:0;width:100%;height:100%;z-index:1"><path d="M300 210 C 340 150, 360 230, 405 160 S 470 90, 505 60" fill="none" stroke="#dbe4ff" stroke-opacity=".7" stroke-width="2" stroke-dasharray="4 7" stroke-linecap="round"/></svg>
+    <div class="papel" style="left:28.4rem;top:13.6rem;width:6.4rem;transform:rotate(-10deg)">${bollo}</div>
+    <div class="papel" style="left:35.2rem;top:6.6rem;width:6.2rem;transform:rotate(7deg);box-shadow:0 .6rem 1.4rem rgba(6,14,46,.35)">${hojaDerecha}</div>
+    <div class="papel" style="left:41.4rem;top:11.4rem;width:7.6rem;transform:rotate(-4deg)">${barquito}</div>
+    <div class="papel" style="left:47.6rem;top:1.6rem;width:5.6rem;transform:rotate(-24deg)">${avion}</div>`;
+}
+
+document.fonts.ready.then(() => {
+  F === "destacado" ? montarDestacado() : montarCaptura();
+  document.fonts.ready.then(() => document.body.dataset.listo = "1");
+});
+</script>
+</body>
+</html>

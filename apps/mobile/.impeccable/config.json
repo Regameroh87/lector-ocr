@@ -1,0 +1,41 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "roboto condensed",
+        "createdAt": "2026-12-08T13:24:36.801Z",
+        "reason": "DESIGN.md declara RobotoCondensed_700Bold (nombre de expo-google-fonts); es la misma familia"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "simbolos",
+        "files": [
+          "tienda/capturas.html"
+        ],
+        "createdAt": "2026-12-08T13:24:36.828Z",
+        "reason": "Material Symbols, la fuente de íconos de la app (libreta.tsx ICONOS), cargada con otro nombre"
+      },
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "files": [
+          "tienda/index.html"
+        ],
+        "createdAt": "2026-12-08T13:27:53.797Z",
+        "reason": "DESIGN.md fija Roboto como fuente de cuerpo de Papelito; la galería y las capturas usan el sistema de la app"
+      },
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "files": [
+          "tienda/capturas.html"
+        ],
+        "createdAt": "2026-12-08T13:27:53.822Z",
+        "reason": "DESIGN.md fija Roboto como fuente de cuerpo de Papelito; las capturas recrean la app"
+      }
+    ]
+  }
+}

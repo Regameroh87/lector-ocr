@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "roboto condensed",
+        "createdAt": "2026-12-08T13:42:59.826Z",
+        "reason": "apps/mobile/DESIGN.md declara RobotoCondensed como tipografía de la app (mismo tipo, otra forma de escribir el nombre)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-08T13:42:59.879Z",
+        "reason": "apps/mobile/DESIGN.md declara RobotoCondensed como tipografía de la app (mismo tipo, otra forma de escribir el nombre)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "simbolos",
+        "createdAt": "2026-12-08T14:46:14.196Z",
+        "reason": "Simbolos es la fuente de íconos Material Symbols (assets/fonts/MaterialSymbols_400Regular.ttf), no una tipografía de texto; el usuario confirmó que armó las capturas"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "apps/mobile/tienda/capturas.html"
+        ],
+        "createdAt": "2026-12-08T14:46:14.230Z",
+        "reason": "Las sombras son azul marino oscuro rgba(6,14,46,.3-.42) con desplazamiento: dan altura al papel y al teléfono sobre el fondo azul, no son halos de color; el usuario confirmó que armó las capturas"
+      }
+    ]
+  }
+}

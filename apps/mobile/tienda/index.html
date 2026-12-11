@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Papelito · imágenes de tienda</title>
+<style>
+@font-face { font-family: "Roboto"; font-weight: 100 900; src: url("assets/fonts/roboto-latin.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Condensed"; font-weight: 100 900; src: url("assets/fonts/roboto-condensed-latin.woff2") format("woff2"); }
+:root { --tapa: #1f3a93; --hoja: #f6f8fb; --renglon: #c9d8ee; --margen: #d6453b; --tinta: #1c2333; --lapiz: #5f6779; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--hoja); color: var(--tinta); font: 400 15px/1.5 Roboto, sans-serif; }
+::selection { background: #dbe4ff; color: var(--tapa); }
+header { background: var(--tapa); color: #fff; padding: 28px 40px 24px; }
+h1 { font: 700 28px "Roboto Condensed", sans-serif; }
+header p { color: #dbe4ff; margin-top: 4px; }
+section { padding: 32px 40px 8px; }
+h2 { font: 700 14px "Roboto Condensed", sans-serif; letter-spacing: .7px; text-transform: uppercase; color: var(--tapa); border-bottom: 1px solid var(--renglon); padding-bottom: 8px; margin-bottom: 18px; display: flex; justify-content: space-between; }
+h2 span { font: 400 13px Roboto, sans-serif; letter-spacing: 0; text-transform: none; color: var(--lapiz); }
+.fila { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 16px; }
+.fila a { flex: none; }
+.fila img { display: block; height: 520px; width: auto; border-radius: 6px; }
+.destacado img { height: auto; width: 680px; max-width: 100%; }
+a:focus-visible { outline: 3px solid var(--tapa); outline-offset: 3px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header><h1>Papelito · imágenes de tienda</h1><p>Archivos listos para subir, en apps/mobile/tienda/salida. Tocá una para verla en tamaño real.</p></header>
+<section><h2>Play Store · capturas de teléfono <span>1080 × 1920</span></h2>
+  <div class="fila">
+    <a href="salida/play-store-1.png"><img src="salida/play-store-1.png" alt="Escaneá cualquier papel"></a>
+    <a href="salida/play-store-2.png"><img src="salida/play-store-2.png" alt="Derecho y prolijo, en PDF"></a>
+    <a href="salida/play-store-3.png"><img src="salida/play-store-3.png" alt="Mandalo o imprimilo"></a>
+    <a href="salida/play-store-4.png"><img src="salida/play-store-4.png" alt="Las facturas, leídas solas"></a>
+    <a href="salida/play-store-5.png"><img src="salida/play-store-5.png" alt="El Excel para el contador"></a>
+  </div></section>
+<section class="destacado"><h2>Play Store · gráfico destacado <span>1024 × 500</span></h2>
+  <div class="fila"><a href="salida/play-store-destacado.png"><img src="salida/play-store-destacado.png" alt="Papelito: escaneá cualquier papel"></a></div></section>
+<section><h2>App Store · iPhone 6,9" <span>1320 × 2868</span></h2>
+  <div class="fila">
+    <a href="salida/app-store-1.png"><img src="salida/app-store-1.png" alt="Escaneá cualquier papel"></a>
+    <a href="salida/app-store-2.png"><img src="salida/app-store-2.png" alt="Derecho y prolijo, en PDF"></a>
+    <a href="salida/app-store-3.png"><img src="salida/app-store-3.png" alt="Mandalo o imprimilo"></a>
+    <a href="salida/app-store-4.png"><img src="salida/app-store-4.png" alt="Las facturas, leídas solas"></a>
+    <a href="salida/app-store-5.png"><img src="salida/app-store-5.png" alt="El Excel para el contador"></a>
+  </div></section>
+</body>
+</html>
