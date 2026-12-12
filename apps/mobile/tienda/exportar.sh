@@ -15,6 +15,11 @@ for f in 1 2 3 4 5; do
 done
 $SHOT "http://127.0.0.1:8732/capturas.html?f=destacado" --viewport 1024x500 --out "$T/d" >/dev/null
 cp "$T/d/1024x500.png" "salida/play-store-destacado.png"
+# App Store: encabezado de la ficha y resultado de búsqueda ("creative assets").
+$SHOT "http://127.0.0.1:8732/capturas.html?f=encabezado" --viewport 3840x1646 --out "$T/e" >/dev/null
+cp "$T/e/3840x1646.png" "salida/app-store-encabezado.png"
+$SHOT "http://127.0.0.1:8732/capturas.html?f=busqueda" --viewport 3840x2560 --out "$T/b" >/dev/null
+cp "$T/b/3840x2560.png" "salida/app-store-busqueda.png"
 
 # Origen de cada imagen, guardado dentro del PNG.
 for f in salida/*.png; do

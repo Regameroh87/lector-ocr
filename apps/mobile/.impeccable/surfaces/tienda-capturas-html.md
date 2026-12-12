@@ -7,7 +7,7 @@ related_targets: []
 
 # Imágenes de tienda (apps/mobile/tienda/capturas.html)
 
-Modo: Persuade. Quien busca un escáner en Play Store o App Store y ve Papelito entre CamScanner y parecidas. Tiene que entender en dos capturas que escanea cualquier papel y lo deja listo para mandar; después, que además lee las facturas argentinas. Recorrido elegido: escáner primero (5 capturas). Pantallas recreadas en HTML con las piezas de la app y datos de ejemplo. Salidas: Play Store 1080x1920 y gráfico destacado 1024x500; App Store 1320x2868 (6,9"), sin ninguna marca de Android en las de Apple.
+Modo: Persuade. Quien busca un escáner en Play Store o App Store y ve Papelito entre CamScanner y parecidas. Tiene que entender en dos capturas que escanea cualquier papel y lo deja listo para mandar; después, que además lee las facturas argentinas. Recorrido elegido: escáner primero (5 capturas). Pantallas recreadas en HTML con las piezas de la app y datos de ejemplo. Salidas: Play Store 1080x1920 y gráfico destacado 1024x500; App Store 1320x2868 (6,9"), sin ninguna marca de Android en las de Apple. App Store "creative assets": encabezado 3840x1646 y resultado de búsqueda 3840x2560, con la pieza del destacado entera dentro de la zona segura de Apple y la estela punteada hasta los bordes.
 
 ## Direction contract
 
