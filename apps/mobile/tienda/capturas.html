@@ -130,7 +130,8 @@ const F = q.get("f") || "1";
 const TAM = { android: [1080, 1920], ios: [1320, 2868], destacado: [1024, 500], encabezado: [3840, 1646], busqueda: [3840, 2560] };
 // Zona segura de Apple: lo que se ve en todos los equipos. Afuera solo va lo que puede cortarse.
 const SEGURA = { encabezado: [1097, 493, 1646, 661], busqueda: [836, 765, 2168, 1030] };
-const [W, H] = TAM[F] || TAM[P];
+// ?tam=1206x2622 cambia el tamaño sin cambiar el diseño (App Store pide el iPhone mediano como obligatorio).
+const [W, H] = q.get("tam") ? q.get("tam").split("x").map(Number) : TAM[F] || TAM[P];
 document.documentElement.style.cssText = `width:${W}px;height:${H}px;font-size:${W / 54}px`;
 document.body.classList.add(P);
 const ic = (n, c = "", t) => `<span class="ic" style="${c ? `color:${c};` : ""}${t ? `font-size:${t}px` : ""}">${n}</span>`;

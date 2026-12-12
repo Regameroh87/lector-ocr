@@ -10,8 +10,8 @@ T=$(mktemp -d)
 for f in 1 2 3 4 5; do
   $SHOT "http://127.0.0.1:8732/capturas.html?p=android&f=$f" --viewport 1080x1920 --out "$T/a$f" >/dev/null
   cp "$T/a$f/1080x1920.png" "salida/play-store-$f.png"
-  $SHOT "http://127.0.0.1:8732/capturas.html?p=ios&f=$f" --viewport 1320x2868 --out "$T/i$f" >/dev/null
-  cp "$T/i$f/1320x2868.png" "salida/app-store-$f.png"
+  $SHOT "http://127.0.0.1:8732/capturas.html?p=ios&f=$f&tam=1206x2622" --viewport 1206x2622 --out "$T/m$f" >/dev/null
+  cp "$T/m$f/1206x2622.png" "salida/app-store-mediano-$f.png"
 done
 $SHOT "http://127.0.0.1:8732/capturas.html?f=destacado" --viewport 1024x500 --out "$T/d" >/dev/null
 cp "$T/d/1024x500.png" "salida/play-store-destacado.png"

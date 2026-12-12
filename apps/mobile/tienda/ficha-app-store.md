@@ -82,7 +82,7 @@ Copyright:
 2026 Rodrigo Gamero Hubka
 ```
 
-Capturas de iPhone 6,9" (1320×2868): `apps/mobile/tienda/salida/app-store-1.png` a `app-store-5.png`.
+Capturas de iPhone con Dynamic Island, pantalla mediana (1206×2622, la obligatoria): `apps/mobile/tienda/salida/app-store-mediano-1.png` a `app-store-mediano-5.png`. Encabezado y resultado de búsqueda: `app-store-encabezado.png` y `app-store-busqueda.png`.
 
 Compras dentro de la app: en la sección **Compras dentro de la app y suscripciones** de la versión, agregar `papelito_pro_mensual` y `papelito_pro_anual`.
 
