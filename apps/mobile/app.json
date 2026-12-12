@@ -10,7 +10,12 @@
     "ios": {
       "icon": "./assets/lector.icon",
       "bundleIdentifier": "com.lectorocr.mobile",
-      "supportsTablet": false
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +26,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.lectorocr.mobile",
-      "versionCode": 5,
+      "versionCode": 6,
       "intentFilters": [
         {
           "action": "VIEW",

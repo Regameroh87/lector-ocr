@@ -347,6 +347,18 @@ function FilaPlan({ nombre, paquete, mensual, elegido, onPress }: { nombre: stri
 }
 
 /** El tope, lo que sigue gratis y cómo se cobra el plan elegido (lo que la tienda pide decir). */
+const PRIVACIDAD = "https://papelito.rodrigogamero.com/legal/privacidad";
+// Papelito usa el contrato de licencia estándar de Apple (EULA) para la App Store.
+const TERMINOS_APPLE = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
+
+function LinkLegal({ texto, url }: { texto: string; url: string }) {
+  return (
+    <Pressable onPress={() => Linking.openURL(url)} hitSlop={10} accessibilityRole="link" style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ fontSize: 13, color: L.lapiz, textDecorationLine: "underline" }}>{texto}</Text>
+    </Pressable>
+  );
+}
+
 function LetraChica({ paquete }: { paquete: PurchasesPackage | null }) {
   const p = paquete?.product;
   const periodo = paquete?.packageType === PACKAGE_TYPE.ANNUAL ? "año" : "mes";
@@ -363,6 +375,11 @@ function LetraChica({ paquete }: { paquete: PurchasesPackage | null }) {
         Hasta {PRO_TOPE_DIARIO} comprobantes por día. Escanear, armar el PDF y compartir siguen gratis siempre.
         {cobro ? ` ${cobro} Se renueva solo y lo cancelás cuando quieras en ${TIENDA}.` : ""}
       </Text>
+      {/* Apple pide (3.1.2) links a los términos y a la privacidad en toda pantalla de suscripción. */}
+      <View style={{ flexDirection: "row", gap: 16, marginTop: 4 }}>
+        {Platform.OS === "ios" && <LinkLegal texto="Términos de uso" url={TERMINOS_APPLE} />}
+        <LinkLegal texto="Privacidad" url={PRIVACIDAD} />
+      </View>
     </View>
   );
 }

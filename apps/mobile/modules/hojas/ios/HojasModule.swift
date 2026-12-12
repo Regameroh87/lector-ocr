@@ -60,13 +60,13 @@ public class HojasModule: Module {
         let w = img.extent.width
         let h = img.extent.height
         // Core Image cuenta y desde abajo.
-        func punto(_ i: Int) -> CIVector { CIVector(x: CGFloat(p[i * 2]) * w, y: (1 - CGFloat(p[i * 2 + 1])) * h) }
+        func punto(_ i: Int) -> CGPoint { CGPoint(x: CGFloat(p[i * 2]) * w, y: (1 - CGFloat(p[i * 2 + 1])) * h) }
         let f = CIFilter.perspectiveCorrection()
         f.inputImage = img
-        f.topLeft = punto(0).cgPoint
-        f.topRight = punto(1).cgPoint
-        f.bottomRight = punto(2).cgPoint
-        f.bottomLeft = punto(3).cgPoint
+        f.topLeft = punto(0)
+        f.topRight = punto(1)
+        f.bottomRight = punto(2)
+        f.bottomLeft = punto(3)
         if let salida = f.outputImage { img = salida }
       }
       let lado = max(img.extent.width, img.extent.height)
