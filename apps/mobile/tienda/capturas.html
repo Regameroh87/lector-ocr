@@ -190,7 +190,33 @@ const garantia = (estilo = "") => `<div class="comp copia" style="${estilo};padd
 </div>`;
 
 /* ----- Pantallas ----- */
+// En iPhone Papelito escanea con la cámara de documentos del sistema (VisionKit), no con la propia.
+function pantallaEscanearIos() {
+  const sf = "font-family:-apple-system,Roboto,sans-serif";
+  return `<div class="app" style="background:#000;color:#fff;${sf}">${estado()}
+  <div style="height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 22px">
+    ${ic("flash_auto", "#fff", 26)}
+    <span style="font-size:15px;font-weight:600;background:rgba(255,255,255,.16);padding:6px 14px;border-radius:15px">Automático</span>
+    ${ic("filter_b_and_w", "#fff", 26)}
+  </div>
+  <div style="position:absolute;left:0;right:0;top:106px;height:640px;overflow:hidden;background:
+      radial-gradient(120% 80% at 30% 20%, #8a7a66 0%, #6c5e4e 45%, #4b4136 100%)">
+    <div style="position:absolute;inset:0;background:repeating-linear-gradient(97deg, rgba(0,0,0,.05) 0 3px, transparent 3px 11px), repeating-linear-gradient(97deg, rgba(255,255,255,.04) 0 1px, transparent 1px 23px)"></div>
+    <div style="position:absolute;left:72px;top:110px;width:268px;transform:rotate(-4.5deg)">
+      ${factura("position:relative;left:0;top:0;width:268px;box-shadow:0 10px 22px rgba(0,0,0,.35)")}
+      <div style="position:absolute;inset:0;background:rgba(64,156,255,.28);border:2px solid rgba(120,190,255,.95);border-radius:3px"></div>
+    </div>
+  </div>
+  <div style="position:absolute;left:0;right:0;top:760px;text-align:center;font-size:15px;color:#ffd60a;font-weight:600">Mantené la cámara quieta</div>
+  <div style="position:absolute;left:24px;right:24px;bottom:44px;display:flex;align-items:center;justify-content:space-between">
+    <span style="font-size:17px;width:96px">Cancelar</span>
+    <div style="width:76px;height:76px;border-radius:50%;border:4px solid #fff;padding:4px"><div style="width:100%;height:100%;border-radius:50%;background:#fff"></div></div>
+    <span style="font-size:17px;width:96px;text-align:right;font-weight:600">Guardar (1)</span>
+  </div>${gesto}</div>`;
+}
+
 function pantallaEscanear() {
+  if (P === "ios") return pantallaEscanearIos();
   const esq = [["top", "left"], ["top", "right"], ["bottom", "left"], ["bottom", "right"]].map(([v, h]) =>
     `<div style="position:absolute;${v}:58px;${h}:30px;width:58px;height:58px;border-${v}:5px solid #fff;border-${h}:5px solid #fff;border-${v}-${h}-radius:6px"></div>`).join("");
   return `<div class="app sobre-tapa">${estado()}

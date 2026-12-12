@@ -35,6 +35,15 @@
         ],
         "createdAt": "2026-12-08T13:27:53.822Z",
         "reason": "DESIGN.md fija Roboto como fuente de cuerpo de Papelito; las capturas recrean la app"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "tienda/capturas.html"
+        ],
+        "createdAt": "2026-12-12T13:45:04.549Z",
+        "reason": "Claude: es la sombra de elevación azul marino de los papeles (drop-shadow con desplazamiento), preexistente en las capturas ya publicadas en Play; no es un halo de color"
       }
     ]
   }
