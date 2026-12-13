@@ -164,7 +164,11 @@ const envLocal = varsProd ?? Object.fromEntries(
 const carpetaJs = join(salida, "_expo/static/js/android");
 const paquete = readdirSync(carpetaJs).find((n) => n.endsWith(".hbc") || n.endsWith(".js"));
 const contenido = readFileSync(join(carpetaJs, paquete));
-const faltan = Object.entries(envLocal).filter(([, v]) => v && !contenido.includes(v)).map(([k]) => k);
+// El paquete es solo de Android: lo de iPhone (`Platform.OS === "ios"`) se borra al compilar, así que las
+// variables _IOS no quedan adentro y no hacen falta.
+const faltan = Object.entries(envLocal)
+  .filter(([k, v]) => v && !k.endsWith("_IOS") && !contenido.includes(v))
+  .map(([k]) => k);
 const claveDev = readFileSync(join(raiz, ".env.local"), "utf8").match(/^EXPO_PUBLIC_REVENUECAT_KEY=(\S+)/m)?.[1];
 if (deTienda && claveDev && claveDev !== envLocal.EXPO_PUBLIC_REVENUECAT_KEY && contenido.includes(claveDev)) {
   console.error(rojo(negrita(" 🛑 NO SE PUBLICÓ: el paquete lleva la clave de RevenueCat de desarrollo.")));
