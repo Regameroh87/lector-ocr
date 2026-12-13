@@ -49,7 +49,7 @@ async function paraGuardar(uri: string): Promise<string> {
 }
 
 /** La copia de la hoja que se sube a leer: achicada si hace falta, sin tocar la guardada. */
-async function paraSubir(uri: string): Promise<string> {
+export async function paraSubir(uri: string): Promise<string> {
   const { width } = await ImageManipulator.manipulate(uri).renderAsync();
   return width <= ANCHO_SUBIDA ? uri : achicar(uri, ANCHO_SUBIDA, 0.7);
 }

@@ -46,6 +46,16 @@ const ICONOS = {
   renombrar: 0xe3c9,
   texto: 0xe873,
   info: 0xe88e,
+  atras: 0xe5c4,
+  banco: 0xe84f,
+  bloqueado: 0xe14b,
+  tendencia: 0xe8e3,
+  denuncia: 0xe160,
+  credencial: 0xea67,
+  tildado: 0xe86c,
+  abrir: 0xe5cf,
+  cerrarLista: 0xe5ce,
+  cheque: 0xf1b6,
 } as const;
 
 export type NombreIcono = keyof typeof ICONOS;

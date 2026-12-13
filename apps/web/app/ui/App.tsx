@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileSpreadsheet, FileText, LayoutTemplate, Play, Settings2, Trash2, Upload, Users } from "lucide-react";
+import { FileSpreadsheet, FileText, LayoutTemplate, Play, Settings2, Trash2, Upload, Users, Landmark } from "lucide-react";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import type { ModeloConfig } from "@/lib/models";
@@ -405,6 +405,13 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 Extraer pendientes ({pendientes.length})
               </button>
             )}
+            <Link
+              href="/cheque"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900"
+            >
+              <Landmark className="size-4" />
+              <span className="hidden sm:inline">Consultar cheque</span>
+            </Link>
             <Link
               href="/plantillas"
               className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900"

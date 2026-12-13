@@ -2,6 +2,7 @@ import { File } from "expo-file-system";
 import { API_URL, MODELO } from "./config";
 import type { PlantillaServidor, RespuestaExtraccion, TipoElegido } from "./tipos";
 import type { SenalesPagina } from "@lector/core/segmentar";
+import type { RespuestaChequeLeido, RespuestaConsulta } from "@lector/core/cheque";
 
 export type ObtenerToken = () => Promise<string | null>;
 
@@ -50,6 +51,24 @@ async function pedir<T>(ruta: string, getToken: ObtenerToken, init?: RequestInit
  * de React Native: hace falta un Blob, y el File de expo-file-system lo es. */
 function adjuntar(fd: FormData, campo: string, uri: string, nombre: string) {
   fd.append(campo, new File(uri) as unknown as Blob, nombre);
+}
+
+/** Consulta al librador en el BCRA por CUIT. Gratis: no descuenta lecturas. */
+export function consultarLibrador(cuit: string, cheque: { codigoBanco: number; numero: number } | null, getToken: ObtenerToken) {
+  const q = new URLSearchParams({ cuit });
+  if (cheque) {
+    q.set("banco", String(cheque.codigoBanco));
+    q.set("numero", String(cheque.numero));
+  }
+  return pedir<RespuestaConsulta>(`/api/cheque?${q}`, getToken);
+}
+
+/** Lee la foto de un cheque (descuenta una lectura) y consulta al librador si el CUIT se leyó bien. */
+export function leerCheque(foto: string, getToken: ObtenerToken) {
+  const fd = new FormData();
+  fd.append("modelo", MODELO);
+  adjuntar(fd, "imagen", foto, "cheque.jpg");
+  return pedir<RespuestaChequeLeido>("/api/cheque", getToken, { method: "POST", body: fd });
 }
 
 export function listarPlantillas(getToken: ObtenerToken) {

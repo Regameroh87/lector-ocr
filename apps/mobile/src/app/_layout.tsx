@@ -57,6 +57,7 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
       <Stack.Screen name="escanear" options={{ title: "Escanear", headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
       <Stack.Screen name="ingresar" options={{ headerShown: false, presentation: "modal" }} />
+      <Stack.Screen name="cheque" options={{ headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="planes" options={{ headerShown: false, statusBarStyle: "light" }} />
     </Stack>
   );

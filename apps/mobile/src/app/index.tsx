@@ -22,7 +22,7 @@ import { avisar } from "@/ui/avisos";
 import { moverACarpeta, nuevaCarpeta, opcionesCarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
-import { AccionHoja, BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
+import { AccionHoja, BotonEncabezado, BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
 import { useCupo } from "@/lib/cobros";
 import { BOLLO_MS, Bollo, Esquina, MarcaBarquito, volarAvion, type PiezaBollo } from "@/ui/origami";
 import { useEntrada } from "@/ui/usar-entrada";
@@ -439,6 +439,7 @@ export default function Inicio() {
             Papelito
           </Text>
           {isSignedIn && <RotuloPro />}
+          <BotonEncabezado icono="cheque" etiqueta="Consultar cheque: cómo está el librador en el Banco Central" onPress={() => router.push("/cheque")} />
           {/* Con sesión, la foto de la cuenta: tocarla abre el perfil de Clerk (datos, cerrar sesión). */}
           {isSignedIn ? (
             <View accessibilityLabel="Tu cuenta" style={{ width: 48, height: 48, marginRight: 4, alignItems: "center", justifyContent: "center" }}>
