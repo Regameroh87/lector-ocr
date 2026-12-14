@@ -26,7 +26,7 @@ export function validarCampos(x: unknown): CampoPersonalizado[] {
 }
 
 const input =
-  "h-8 rounded-md border border-zinc-300 bg-white px-2 text-[13px] text-zinc-900 placeholder:text-zinc-400 focus-visible:border-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/10";
+  "h-8 rounded-lg border border-renglon bg-papel px-2 text-[13px] text-tinta placeholder:text-lapiz focus-visible:border-tapa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tapa/20";
 
 export default function EditorCampos({ campos, onCambiar }: { campos: CampoPersonalizado[]; onCambiar: (c: CampoPersonalizado[]) => void }) {
   const lleno = campos.length >= MAX_CAMPOS;
@@ -57,7 +57,7 @@ export default function EditorCampos({ campos, onCambiar }: { campos: CampoPerso
               <button
                 onClick={() => onCambiar(campos.filter((x) => x.id !== c.id))}
                 aria-label={`Quitar ${c.nombre || "campo"}`}
-                className="inline-flex size-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 focus-visible:outline-2 focus-visible:outline-zinc-900 sm:order-last"
+                className="inline-flex size-8 items-center justify-center rounded-lg text-lapiz hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa sm:order-last"
               >
                 <X className="size-4" />
               </button>
@@ -88,7 +88,7 @@ export default function EditorCampos({ campos, onCambiar }: { campos: CampoPerso
         <button
           onClick={() => agregar()}
           disabled={lleno}
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-900 disabled:opacity-40"
+          className="inline-flex h-7 items-center gap-1 rounded-lg border border-renglon bg-papel px-2 text-xs font-medium text-tinta hover:bg-elegido focus-visible:outline-2 focus-visible:outline-tapa disabled:opacity-40"
         >
           <Plus className="size-3.5" />
           Agregar campo
@@ -99,13 +99,13 @@ export default function EditorCampos({ campos, onCambiar }: { campos: CampoPerso
               key={s.nombre}
               onClick={() => agregar(s)}
               title={s.descripcion || undefined}
-              className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-zinc-600 ring-1 ring-inset ring-zinc-200 hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-zinc-900"
+              className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-lapiz ring-1 ring-inset ring-renglon hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa"
             >
               <Plus className="size-3" />
               {s.nombre}
             </button>
           ))}
-        {lleno && <span className="text-xs text-zinc-500">Máximo {MAX_CAMPOS} campos.</span>}
+        {lleno && <span className="text-xs text-lapiz">Máximo {MAX_CAMPOS} campos.</span>}
       </div>
     </div>
   );

@@ -13,8 +13,8 @@ export const metadata: Metadata = { title: "Usuarios · Papelito" };
 
 export default function Admin() {
   return (
-    <div className="flex min-h-dvh flex-col bg-[#fbfbfa]">
-      <EncabezadoPagina titulo="Usuarios" />
+    <div className="flex min-h-dvh flex-col bg-hoja">
+      <EncabezadoPagina seccion="/admin" titulo="Usuarios" />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
         <Suspense fallback={<Cargando />}>
           <Panel />
@@ -25,9 +25,9 @@ export default function Admin() {
 }
 
 const ORIGEN: Record<OrigenAcceso, { txt: string; cls: string; ayuda: string }> = {
-  admin: { txt: "Admin", cls: "bg-zinc-900 text-white ring-zinc-900", ayuda: "Marcado como admin en Clerk" },
-  libre: { txt: "Con acceso", cls: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", ayuda: "Cualquiera que se registra entra" },
-  bloqueado: { txt: "Bloqueado", cls: "bg-red-50 text-red-800 ring-red-600/20", ayuda: "Se le quitó el acceso desde este panel" },
+  admin: { txt: "Admin", cls: "text-tapa", ayuda: "Marcado como admin en Clerk" },
+  libre: { txt: "Con acceso", cls: "text-ok", ayuda: "Cualquiera que se registra entra" },
+  bloqueado: { txt: "Bloqueado", cls: "text-error", ayuda: "Se le quitó el acceso desde este panel" },
 };
 
 const fecha = (ms: number | null) =>
@@ -38,12 +38,12 @@ async function Panel() {
   const yo = userId ? await accesoDe(userId) : null;
   if (!yo?.admin) {
     return (
-      <div className="mx-auto max-w-md rounded-xl bg-white p-6 text-sm ring-1 ring-zinc-200">
-        <p className="flex items-center gap-2 font-medium text-zinc-900">
-          <ShieldAlert className="size-4 text-amber-700" />
+      <div className="mx-auto max-w-md rounded-2xl border-[1.5px] border-tapa bg-papel p-6 text-sm">
+        <p className="flex items-center gap-2 font-medium text-tinta">
+          <ShieldAlert className="size-4 text-aviso" />
           Solo para administradores
         </p>
-        <p className="mt-1.5 text-zinc-600">Para administrar usuarios, tu usuario tiene que tener admin: true en su metadata pública de Clerk.</p>
+        <p className="mt-1.5 text-lapiz">Para administrar usuarios, tu usuario tiene que tener admin: true en su metadata pública de Clerk.</p>
       </div>
     );
   }
@@ -75,7 +75,7 @@ async function Panel() {
         {resto.length ? (
           resto.map((f) => <FilaUsuario key={f.u.id} f={f} yo={userId!} />)
         ) : (
-          <li className="px-4 py-6 text-center text-sm text-zinc-500">Todavía no hay usuarios.</li>
+          <li className="px-4 py-6 text-center text-sm text-lapiz">Todavía no hay usuarios.</li>
         )}
       </Seccion>
 
@@ -87,10 +87,10 @@ async function Panel() {
         </Seccion>
       )}
 
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-lapiz">
         Cualquiera que se registra puede usar la app. Regalar Pro le da lectura sin límite (salvo el tope diario) sin pasar por la
         tienda; si después se suscribe, vale lo que dure más. Los administradores se marcan en Clerk con{" "}
-        <code className="rounded bg-zinc-100 px-1">admin: true</code> en la metadata pública del usuario.
+        <code className="rounded bg-elegido px-1">admin: true</code> en la metadata pública del usuario.
       </p>
     </div>
   );
@@ -114,17 +114,17 @@ function FilaUsuario({ f, yo }: { f: Fila; yo: string }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={f.u.imageUrl} alt="" className="size-8 shrink-0 rounded-full bg-zinc-100" />
+      <img src={f.u.imageUrl} alt="" className="size-8 shrink-0 rounded-full bg-elegido" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium text-zinc-900">
-          {f.nombre || f.principal} {esYo && <span className="font-normal text-zinc-500">(vos)</span>}
+        <p className="truncate text-[13px] font-medium text-tinta">
+          {f.nombre || f.principal} {esYo && <span className="font-normal text-lapiz">(vos)</span>}
         </p>
-        <p className="truncate text-xs text-zinc-500">
+        <p className="truncate text-xs text-lapiz">
           {f.nombre ? `${f.principal} · ` : ""}alta {fecha(f.u.createdAt)} · último ingreso {fecha(f.u.lastSignInAt)}
         </p>
       </div>
       {f.origen === "libre" && <ControlPro f={f} />}
-      <span title={badge.ayuda} className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${badge.cls}`}>
+      <span title={badge.ayuda} className={`inline-flex items-center text-xs font-medium ${badge.cls}`}>
         {badge.txt}
       </span>
       <div className="flex w-28 justify-end">
@@ -154,13 +154,13 @@ const DURACIONES = [
   { valor: "siempre", txt: "Sin vencimiento" },
 ];
 
-const PRO = "bg-blue-50 text-[#1f3a93] ring-[#1f3a93]/20";
+const PRO = "text-tapa";
 
 /** Pro de la persona: la suscripción pagada, el regalo (con botón para quitarlo) o el formulario para regalarlo. */
 function ControlPro({ f }: { f: Fila }) {
   if (f.pago) {
     return (
-      <span title="Paga la suscripción en la tienda" className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRO}`}>
+      <span title="Paga la suscripción en la tienda" className={`inline-flex items-center text-xs font-medium ${PRO}`}>
         Pro pagado · hasta {fecha(Date.parse(f.pago.vence))}
       </span>
     );
@@ -168,7 +168,7 @@ function ControlPro({ f }: { f: Fila }) {
   if (f.regalo) {
     return (
       <div className="flex items-center gap-1">
-        <span title={`Regalado el ${fecha(Date.parse(f.regalo.desde))}`} className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRO}`}>
+        <span title={`Regalado el ${fecha(Date.parse(f.regalo.desde))}`} className={`inline-flex items-center text-xs font-medium ${PRO}`}>
           Pro regalado · {f.regalo.vence ? `hasta ${fecha(Date.parse(f.regalo.vence))}` : "sin vencimiento"}
         </span>
         <form action={quitarRegalo}>
@@ -188,7 +188,7 @@ function ControlPro({ f }: { f: Fila }) {
         id={`duracion-${f.u.id}`}
         name="duracion"
         defaultValue="1"
-        className="h-7 rounded-md border border-zinc-300 bg-white px-1.5 text-xs text-zinc-800 focus-visible:outline-2 focus-visible:outline-zinc-900"
+        className="h-7 rounded-lg border border-renglon bg-papel px-1.5 text-xs text-tinta focus-visible:outline-2 focus-visible:outline-tapa"
       >
         {DURACIONES.map((d) => (
           <option key={d.valor} value={d.valor}>
@@ -204,9 +204,9 @@ function ControlPro({ f }: { f: Fila }) {
 function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="text-sm font-semibold text-zinc-900">{titulo}</h2>
-      {descripcion && <p className="mt-0.5 text-sm text-zinc-600">{descripcion}</p>}
-      <ul className="mt-2 divide-y divide-zinc-100 rounded-xl bg-white ring-1 ring-zinc-200">{children}</ul>
+      <h2 className="font-cond text-base font-bold uppercase tracking-[0.04em] text-tapa">{titulo}</h2>
+      {descripcion && <p className="mt-0.5 text-sm text-lapiz">{descripcion}</p>}
+      <ul className="mt-2 divide-y divide-renglon border-y border-renglon">{children}</ul>
     </section>
   );
 }
@@ -214,8 +214,8 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 function Cargando() {
   return (
     <div className="space-y-3" aria-label="Cargando usuarios">
-      <div className="h-28 animate-pulse rounded-xl bg-white ring-1 ring-zinc-200" />
-      <div className="h-64 animate-pulse rounded-xl bg-white ring-1 ring-zinc-200" />
+      <div className="h-28 animate-pulse border-y border-renglon bg-elegido/40" />
+      <div className="h-64 animate-pulse border-y border-renglon bg-elegido/40" />
     </div>
   );
 }

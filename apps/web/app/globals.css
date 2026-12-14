@@ -1,21 +1,93 @@
 @import "tailwindcss";
 
+/* "La libreta del almacén": los mismos tokens que la app (apps/mobile/src/ui/estilos.ts, export `libreta`).
+   Tapa azul de cuaderno, hoja rayada con margen rojo. Ver apps/mobile/DESIGN.md. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-roboto);
+  --font-cond: var(--font-roboto-condensed);
+  --font-mono: var(--font-roboto);
+
+  --color-tapa: #1f3a93;
+  --color-tapa-hondo: #172d78;
+  --color-tapa-borde: rgba(255, 255, 255, 0.55);
+  --color-tapa-clara: #dbe4ff;
+  --color-hoja: #f6f8fb;
+  --color-papel: #ffffff;
+  --color-renglon: #c9d8ee;
+  --color-elegido: #e8eefa;
+  --color-margen: #d6453b;
+  --color-tinta: #1c2333;
+  --color-lapiz: #5f6779;
+  --color-ok: #1f7a4a;
+  --color-aviso: #8a5f00;
+  --color-error: #b91c1c;
 }
 
 body {
-  background: #f7f7f5;
-  color: #1c1c1a;
+  background: var(--color-hoja);
+  color: var(--color-tinta);
 }
 
 ::selection {
-  background: #1c1c1a;
+  background: var(--color-tapa);
   color: #fff;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c9c8c2 transparent;
+  scrollbar-color: var(--color-renglon) transparent;
+}
+
+input,
+textarea {
+  caret-color: var(--color-tapa);
+}
+
+:focus-visible {
+  outline-color: var(--color-tapa);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+/* El margen rojo de la libreta: una línea vertical a 64 px del borde, nunca un acento. */
+.con-margen {
+  position: relative;
+}
+.con-margen::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 64px;
+  width: 2px;
+  background: var(--color-margen);
+  opacity: 0.75;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Doble raya ámbar: el dato que hay que revisar, como lo marcaría alguien a mano. */
+.doble-raya {
+  border-bottom: 4px double var(--color-aviso);
+  padding-bottom: 1px;
+}
+
+/* Esquina doblada: reemplaza a la ruedita mientras se lee (mismo origami que la app). */
+@keyframes esquina {
+  0%, 15% { transform: scale(0); }
+  45%, 75% { transform: scale(1); }
+  100% { transform: scale(0); }
+}
+.esquina-punta {
+  transform-origin: 100% 0;
+  transform-box: fill-box;
+  animation: esquina 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .esquina-punta {
+    animation: none;
+    transform: scale(0.6);
+  }
 }

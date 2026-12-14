@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
 import { SignOutButton } from "@clerk/nextjs";
 import { ShieldAlert } from "lucide-react";
+import { MarcaBarquito, claseBoton } from "../ui/libreta";
 
 export const metadata: Metadata = { title: "Sin acceso · Papelito" };
 
 export default function SinAcceso() {
   return (
-    <main className="flex flex-1 items-center justify-center bg-[#fbfbfa] p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_24px_-12px_rgba(0,0,0,0.15)] ring-1 ring-zinc-200 sm:p-8">
-        <span className="flex size-10 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-600/20">
-          <ShieldAlert className="size-5" />
-        </span>
-        <h1 className="mt-4 text-[15px] font-semibold text-zinc-900">Tu cuenta no tiene acceso</h1>
-        <p className="mt-1.5 text-zinc-600">
-          Un administrador le quitó el acceso a esta cuenta. Podés salir y entrar con otra.
-        </p>
-        <SignOutButton>
-          <button className="mt-6 inline-flex h-9 w-full items-center justify-center rounded-md bg-zinc-900 text-sm font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900">
-            Salir y entrar con otra cuenta
-          </button>
-        </SignOutButton>
+    <main className="flex flex-1 flex-col bg-tapa">
+      <div className="flex h-16 items-center gap-2.5 px-6 text-white">
+        <MarcaBarquito />
+        <span className="font-cond text-2xl font-bold">Papelito</span>
+      </div>
+      <div className="flex flex-1 items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-2xl bg-papel p-6 text-sm sm:p-8">
+          <ShieldAlert className="size-6 text-aviso" aria-hidden />
+          <h1 className="mt-3 font-cond text-xl font-bold uppercase tracking-[0.03em] text-tapa">Tu cuenta no tiene acceso</h1>
+          <p className="mt-1.5 text-lapiz">Un administrador le quitó el acceso a esta cuenta. Podés salir y entrar con otra.</p>
+          <SignOutButton>
+            <button className={claseBoton("principal", "mt-6 w-full")}>Salir y entrar con otra cuenta</button>
+          </SignOutButton>
+        </div>
       </div>
     </main>
   );

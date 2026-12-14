@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileSpreadsheet, FileText, LayoutTemplate, Play, Settings2, Trash2, Upload, Users, Landmark } from "lucide-react";
-import Link from "next/link";
-import { UserButton } from "@clerk/nextjs";
+import { AlertTriangle, FileSpreadsheet, FileText, Play, Trash2, Upload, X } from "lucide-react";
 import type { ModeloConfig } from "@/lib/models";
 import type { Factura } from "@lector/core/schema";
 import type { RespuestaExtraccion, EstadoServidorArca } from "@lector/core/types";
@@ -21,8 +19,9 @@ import { usePreferenciaBooleana, usePreferenciaJson } from "@/lib/client/prefere
 import type { CampoPersonalizado } from "@lector/core/campos";
 import { validarCampos } from "./EditorCampos";
 import { validarConfigColumnas } from "./EditorColumnas";
-import { paginasTxt, type Fila } from "./comun";
-import ListaDocumentos from "./ListaDocumentos";
+import { TIPO_TXT, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
+import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./ListaDocumentos";
+import { Rotulo, Tapa, claseBoton, claseBotonTapa, claseCampo } from "./libreta";
 import Visor from "./Visor";
 import PanelDatos from "./PanelDatos";
 import SelectorModelo from "./SelectorModelo";
@@ -61,6 +60,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const [filas, setFilas] = useState<Fila[]>([]);
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   const [arrastrando, setArrastrando] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [busqueda, setBusqueda] = useState("");
   const [verificarArca] = usePreferenciaBooleana("verificarArca", true);
   const [extraerAuto] = usePreferenciaBooleana("extraerAuto", false);
   const [campos] = usePreferenciaJson<CampoPersonalizado[]>("camposPersonalizados", SIN_CAMPOS, validarCampos);
@@ -309,15 +310,16 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
       const delta = e.key === "ArrowDown" || e.key === "j" ? 1 : e.key === "ArrowUp" || e.key === "k" ? -1 : 0;
-      if (!delta || !filas.length) return;
+      const lista = filas.filter((f) => pasaFiltro(f, filtro, busqueda));
+      if (!delta || !lista.length) return;
       e.preventDefault();
-      const i = filas.findIndex((f) => f.id === seleccionada);
-      const sig = filas[Math.min(filas.length - 1, Math.max(0, i === -1 ? 0 : i + delta))];
+      const i = lista.findIndex((f) => f.id === seleccionada);
+      const sig = lista[Math.min(lista.length - 1, Math.max(0, i === -1 ? 0 : i + delta))];
       setSeleccionada(sig.id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [filas, seleccionada]);
+  }, [filas, seleccionada, filtro, busqueda]);
 
   const conDatos = filas.filter((f) => f.res);
   const exportables: FilaExport[] = conDatos.map((f) => ({
@@ -338,9 +340,12 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const prefijo = plantillaExport ? plantillaExport.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "plantilla" : "facturas";
   const costoTotal = filas.reduce((s, f) => s + (f.res?.uso.costoUsd ?? 0) + (f.costoSeparacion ?? 0), 0);
   const enCurso = filas.filter((f) => f.estado === "en_cola" || f.estado === "extrayendo" || f.estado === "preparando").length;
-  const conError = filas.filter((f) => f.estado === "error").length;
   const hoy = () => new Date().toISOString().slice(0, 10);
   const actual = filas.find((f) => f.id === seleccionada) ?? null;
+
+  const conteo = contarFiltros(filas);
+  const visibles = filas.filter((f) => pasaFiltro(f, filtro, busqueda));
+  const numeros = new Map(filas.map((f, i) => [f.id, i + 1]));
 
   return (
     <div
@@ -358,131 +363,121 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         agregar(e.dataTransfer.files);
       }}
     >
-      <header className="shrink-0 border-b border-zinc-200 bg-white">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
-          <div className="mr-auto flex items-baseline gap-3">
-            <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900">Papelito</h1>
-            {filas.length > 0 && (
-              <p className="hidden text-xs tabular-nums text-zinc-500 sm:block" aria-live="polite">
-                {conDatos.length} con datos
-                {pendientes.length > 0 && <> · {pendientes.length} sin extraer</>}
-                {enCurso > 0 && <> · {enCurso} en curso</>}
-                {conError > 0 && <span className="text-red-700"> · {conError} con error</span>}
-                {costoTotal > 0 && <> · US$ {costoTotal.toFixed(4)}</>}
-              </p>
-            )}
-          </div>
-
-          {plantillas.length > 0 && (
-            <label className="flex items-center gap-2 text-xs text-zinc-600">
-              <span className="sr-only sm:not-sr-only">Plantilla</span>
-              <select
-                value={plantillaGlobal?.id ?? ""}
-                onChange={(e) => setPlantillaGlobalId(e.target.value || null)}
-                title="Se aplica a los comprobantes que no tengan una plantilla propia (elegida a mano o por CUIT)"
-                className="h-8 max-w-[200px] rounded-md border border-zinc-300 bg-white px-2 text-[13px] text-zinc-900 focus-visible:border-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/10"
-              >
-                <option value="">Sin plantilla</option>
-                {plantillas.map((p) => (
-                  <option key={p.id} value={p.id}>{p.nombre}</option>
-                ))}
-              </select>
+      <Tapa
+        activa="/"
+        admin={esAdmin}
+        debajo={
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 sm:px-6">
+            <label className={claseBotonTapa("principal", "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white")}>
+              <Upload className="size-4" aria-hidden />
+              Subir archivos
+              <input
+                type="file"
+                multiple
+                accept="application/pdf,image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  if (e.target.files) agregar(e.target.files);
+                  e.target.value = "";
+                }}
+              />
             </label>
-          )}
-
-          <label className="flex items-center gap-2 text-xs text-zinc-600">
-            <span className="sr-only sm:not-sr-only">Modelo</span>
-            <SelectorModelo modelos={modelos} valor={modelo} onChange={setModelo} className="max-w-[240px]" />
-          </label>
-
-          <div className="flex items-center gap-1.5">
             {pendientes.length > 0 && (
-              <button
-                onClick={extraerPendientes}
-                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md bg-zinc-900 px-2.5 text-[13px] font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
-              >
-                <Play className="size-3.5" />
-                Extraer pendientes ({pendientes.length})
+              <button onClick={extraerPendientes} className={claseBotonTapa("secundario")}>
+                <Play className="size-4" aria-hidden />
+                Leer {pendientes.length === 1 ? "el pendiente" : `los ${pendientes.length} pendientes`}
               </button>
             )}
-            <Link
-              href="/cheque"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900"
-            >
-              <Landmark className="size-4" />
-              <span className="hidden sm:inline">Consultar cheque</span>
-            </Link>
-            <Link
-              href="/plantillas"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900"
-            >
-              <LayoutTemplate className="size-4" />
-              <span className="hidden sm:inline">Plantillas</span>
-            </Link>
-            <Link
-              href="/configuracion"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900"
-            >
-              <Settings2 className="size-4" />
-              <span className="hidden sm:inline">Configuración</span>
-            </Link>
-            {filas.length > 0 && (
-              <>
-                <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden />
-                <button
-                  disabled={!conDatos.length}
-                  onClick={() => descargar(`${prefijo}-${hoy()}.csv`, toCSV(exportables, columnasExport), "text/csv;charset=utf-8")}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-[13px] text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-900 disabled:opacity-40"
+            {plantillas.length > 0 && (
+              <label className="hidden items-center gap-2 text-[13px] text-tapa-clara md:flex">
+                Plantilla
+                <select
+                  value={plantillaGlobal?.id ?? ""}
+                  onChange={(e) => setPlantillaGlobalId(e.target.value || null)}
+                  title="Se aplica a los comprobantes que no tengan una plantilla propia (elegida a mano o por CUIT)"
+                  className={`${claseCampo} max-w-52 border-transparent`}
                 >
-                  <FileText className="size-4" />
-                  CSV
-                </button>
+                  <option value="">Sin plantilla</option>
+                  {plantillas.map((p) => (
+                    <option key={p.id} value={p.id}>{p.nombre}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="hidden items-center gap-2 text-[13px] text-tapa-clara md:flex">
+              Modelo
+              <SelectorModelo modelos={modelos} valor={modelo} onChange={setModelo} className="max-w-64 border-transparent" />
+            </label>
+            {filas.length > 0 && (
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                <p className="mr-1 hidden text-[13px] tabular-nums text-tapa-clara sm:block" aria-live="polite">
+                  <span className="font-semibold text-white">{conDatos.length}</span> de {filas.length} leídos
+                  {enCurso > 0 && <> · {enCurso} leyendo</>}
+                  {costoTotal > 0 && <> · US$ {costoTotal.toLocaleString("es-AR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</>}
+                </p>
                 <button
                   disabled={!conDatos.length}
                   onClick={async () => descargar(`${prefijo}-${hoy()}.xlsx`, await toXLSX(exportables, columnasExport), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
-                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-300 bg-white px-2.5 text-[13px] text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-900 disabled:opacity-40"
+                  className={claseBotonTapa("secundario")}
                 >
-                  <FileSpreadsheet className="size-4" />
+                  <FileSpreadsheet className="size-4" aria-hidden />
                   Excel
                 </button>
                 <button
-                  onClick={limpiar}
-                  aria-label="Quitar todos los comprobantes"
-                  title="Quitar todos"
-                  className="inline-flex size-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 focus-visible:outline-2 focus-visible:outline-zinc-900"
+                  disabled={!conDatos.length}
+                  onClick={() => descargar(`${prefijo}-${hoy()}.csv`, toCSV(exportables, columnasExport), "text/csv;charset=utf-8")}
+                  className={claseBotonTapa("secundario")}
                 >
-                  <Trash2 className="size-4" />
+                  <FileText className="size-4" aria-hidden />
+                  CSV
                 </button>
-              </>
+                <button onClick={limpiar} aria-label="Quitar todos los comprobantes" title="Quitar todos" className={claseBotonTapa("secundario", "size-10 shrink-0 !px-0")}>
+                  <Trash2 className="size-[18px] shrink-0" aria-hidden />
+                </button>
+              </div>
             )}
-            <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden />
-            {esAdmin && (
-              <Link
-                href="/admin"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900"
-              >
-                <Users className="size-4" />
-                <span className="hidden sm:inline">Usuarios</span>
-              </Link>
-            )}
-            <UserButton />
           </div>
-        </div>
-        {cfg?.gratis && (
-          <p className="border-t border-amber-200 bg-amber-50 px-4 py-1.5 text-xs text-amber-900 sm:px-6">
-            Modelo gratis: tiene límites de uso y el proveedor puede retener los datos enviados. Evitalo con facturas de terceros.
-          </p>
-        )}
-      </header>
+        }
+      />
+      {cfg?.gratis && (
+        <p className="flex shrink-0 items-center gap-2 border-b border-renglon bg-hoja px-4 py-2 text-[13px] text-aviso sm:px-6">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden />
+          Modelo gratis: tiene límites de uso y el proveedor puede guardar lo que se le manda. No lo uses con facturas de terceros.
+        </p>
+      )}
 
       {filas.length === 0 ? (
-        <EstadoVacio arrastrando={arrastrando} onAgregar={agregar} arcaActiva={arcaDisponible && verificarArca} extraerAuto={extraerAuto} />
+        <EstadoVacio onAgregar={agregar} arcaActiva={arcaDisponible && verificarArca} extraerAuto={extraerAuto} />
       ) : (
-        <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(240px,280px)_minmax(0,1fr)_minmax(340px,400px)]">
-          <ListaDocumentos filas={filas} seleccionada={seleccionada} onSeleccionar={setSeleccionada} onAgregar={agregar} />
-          {actual ? (
-            <>
-              <div className="flex min-h-0 flex-col max-lg:h-[75dvh]">
+        <main className={`grid min-h-0 flex-1 grid-cols-1 ${actual ? "lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_560px]" : ""}`}>
+          <ListaDocumentos
+            filas={visibles}
+            numeros={numeros}
+            total={filas.length}
+            seleccionada={seleccionada}
+            onSeleccionar={setSeleccionada}
+            filtro={filtro}
+            onFiltro={setFiltro}
+            busqueda={busqueda}
+            onBusqueda={setBusqueda}
+            conteo={conteo}
+            angosta={!!actual}
+          />
+          {actual && (
+            <aside aria-label="Comprobante elegido" className="flex min-h-0 flex-col border-tapa bg-hoja max-lg:border-t-[3px] lg:border-l-[3px]">
+              <div className="flex h-14 shrink-0 items-center gap-3 border-b border-renglon pr-2 pl-5">
+                <Rotulo className="min-w-0 flex-1 truncate text-base">{tituloCajon(actual)}</Rotulo>
+                <span className={`shrink-0 text-xs font-medium ${marcaDe(actual).cls}`}>{marcaDe(actual).txt}</span>
+                <button
+                  onClick={() => setSeleccionada(null)}
+                  aria-label="Cerrar el comprobante"
+                  title="Cerrar"
+                  className="inline-flex size-10 items-center justify-center rounded-lg text-lapiz hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+              <div className="flex min-h-64 flex-col border-b border-renglon max-lg:h-[60dvh] lg:flex-[0_0_44%]">
                 <Visor key={actual.id} fila={actual} />
               </div>
               <PanelDatos
@@ -502,61 +497,64 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 onEditar={(f) => editar(actual.id, f)}
                 onReverificar={() => reverificar(actual.id)}
               />
-            </>
-          ) : (
-            <p className="col-span-2 flex items-center justify-center p-8 text-sm text-zinc-500">Elegí un comprobante de la lista</p>
+            </aside>
           )}
         </main>
       )}
 
-      {arrastrando && filas.length > 0 && (
-        <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-zinc-900/60 bg-white/85 backdrop-blur-sm">
-          <p className="flex items-center gap-2 text-sm font-medium text-zinc-900">
-            <Upload className="size-4" />
-            Soltá para agregar
-          </p>
+      {arrastrando && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-tapa/92 p-4">
+          <div className="flex size-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-tapa-borde text-white">
+            <Upload className="size-8" aria-hidden />
+            <p className="font-cond text-3xl font-bold uppercase tracking-[0.03em]">Soltá para sumar al lote</p>
+            <p className="text-sm text-tapa-clara">PDF, JPG o PNG, uno o muchos</p>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function EstadoVacio({ arrastrando, onAgregar, arcaActiva, extraerAuto }: {
-  arrastrando: boolean;
+function tituloCajon(f: Fila): string {
+  const fa = f.res?.factura;
+  if (!fa) return nombreFila(f);
+  return `${TIPO_TXT[fa.tipoDocumento] ?? "Comprobante"}${fa.letra && fa.letra !== "otro" ? ` ${fa.letra}` : ""} ${numeroComprobante(fa.puntoVenta, fa.numero) ?? ""}`.trim();
+}
+
+function EstadoVacio({ onAgregar, arcaActiva, extraerAuto }: {
   onAgregar: (f: FileList) => void;
   arcaActiva: boolean;
   extraerAuto: boolean;
 }) {
   return (
-    <main className="flex flex-1 items-center justify-center p-4 sm:p-8">
-      <label
-        className={`flex w-full max-w-2xl cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed px-6 py-16 text-center transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-zinc-900 ${
-          arrastrando ? "border-zinc-900 bg-white" : "border-zinc-300 bg-white/50 hover:border-zinc-400 hover:bg-white"
-        }`}
-      >
-        <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-zinc-900 text-white">
-          <Upload className="size-5" />
-        </span>
-        <span className="text-base font-semibold text-zinc-900">Arrastrá facturas o elegí archivos</span>
-        <span className="mt-1 text-sm text-zinc-600">PDF, JPG o PNG. Podés subir varios a la vez, o un PDF con muchas facturas: se separan solas.</span>
-        <span className="mt-6 inline-flex h-9 items-center rounded-md bg-zinc-900 px-4 text-sm font-medium text-white">Elegir archivos</span>
-        <input
-          type="file"
-          multiple
-          accept="application/pdf,image/*"
-          className="sr-only"
-          onChange={(e) => {
-            if (e.target.files) onAgregar(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        <span className="mt-8 max-w-md text-xs leading-relaxed text-zinc-500">
-          {extraerAuto
-            ? "Los datos se extraen apenas subís cada archivo, con el modelo elegido arriba."
-            : "Primero vas a ver la vista previa; después elegís el modelo y extraés los datos."}{" "}
-          Se lee el QR fiscal si lo tiene y se validan CUIT e importes{arcaActiva ? ", y se verifica en ARCA" : ""}. Los archivos no se guardan.
-        </span>
-      </label>
+    <main className="con-margen flex-1 bg-hoja bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_63px,var(--color-renglon)_63px,var(--color-renglon)_64px)]">
+      <div className="max-w-2xl pt-16 pr-6 pb-16 pl-20 sm:pt-24">
+        <h1 className="font-cond text-4xl font-bold uppercase leading-[64px] tracking-[0.02em] text-tapa">Subí los comprobantes</h1>
+        <p className="text-base leading-8 text-tinta">
+          Facturas, tickets, remitos o recibos en PDF, JPG o PNG. Podés subir muchos a la vez, o un PDF con varias facturas: se separan solas.
+        </p>
+        <div className="flex h-32 items-center gap-4">
+          <label className={claseBoton("principal", "h-14 rounded-2xl px-6 text-base focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tapa")}>
+            <Upload className="size-5" aria-hidden />
+            Elegir archivos
+            <input
+              type="file"
+              multiple
+              accept="application/pdf,image/*"
+              className="sr-only"
+              onChange={(e) => {
+                if (e.target.files) onAgregar(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <span className="text-sm text-lapiz">o arrastralos a esta hoja</span>
+        </div>
+        <p className="max-w-[60ch] text-sm leading-8 text-lapiz">
+          {extraerAuto ? "Los datos se leen apenas subís cada archivo, con el modelo elegido arriba." : "Primero ves el papel; después elegís el modelo y leés los datos."} Se usa el QR fiscal si lo tiene y se
+          controlan CUIT e importes{arcaActiva ? ", y se verifica en ARCA" : ""}. Los archivos no se guardan.
+        </p>
+      </div>
     </main>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Lock, Plus, Trash2, X } from "lucide-react";
+import { Lock, Plus, Trash2, X } from "lucide-react";
 import { claveDe, type CampoPersonalizado } from "@lector/core/campos";
 import type { ConfigColumnas } from "@/lib/export";
 import { TIPOS_DOCUMENTO, type PlantillaCliente } from "@/lib/plantillas";
@@ -10,12 +10,13 @@ import { cuitValido } from "@lector/core/validate";
 import EditorCampos from "../ui/EditorCampos";
 import EditorColumnas from "../ui/EditorColumnas";
 import EncabezadoPagina from "../ui/EncabezadoPagina";
+import { Esquina, claseBoton } from "../ui/libreta";
 import { Opcion, Seccion } from "../ui/Formulario";
 import { borrarPlantilla, guardarPlantilla } from "./acciones";
 
 const input =
-  "h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:border-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/10 disabled:bg-zinc-50 disabled:text-zinc-600";
-const etiqueta = "mb-1 block text-[13px] font-medium text-zinc-800";
+  "h-9 w-full rounded-lg border border-renglon bg-papel px-2.5 text-sm text-tinta placeholder:text-lapiz focus-visible:border-tapa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tapa/20 disabled:bg-elegido disabled:text-lapiz";
+const etiqueta = "mb-1 block text-[13px] font-medium text-tinta";
 
 const VACIA: Omit<PlantillaCliente, "id" | "actualizadaEn"> = {
   nombre: "",
@@ -90,19 +91,20 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#fbfbfa]">
-      <EncabezadoPagina
+    <div className="flex min-h-dvh flex-col bg-hoja">
+      <EncabezadoPagina seccion="/plantillas"
         titulo={inicial ? inicial.nombre : "Nueva plantilla"}
         volverA="/plantillas"
+        ancho="max-w-3xl"
         acciones={
           !soloLectura && (
             <button
               type="button"
               onClick={guardar}
               disabled={guardando || borrando}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-[13px] font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:opacity-60"
+              className={claseBoton("principal")}
             >
-              {guardando && <Loader2 className="size-3.5 animate-spin" />}
+              {guardando && <Esquina clara />}
               Guardar
             </button>
           )
@@ -111,13 +113,13 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 lg:py-10">
         {soloLectura && (
-          <p className="mb-6 flex items-start gap-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
+          <p className="mb-6 flex items-start gap-2 rounded-lg bg-elegido p-3 text-sm text-lapiz">
             <Lock className="mt-0.5 size-4 shrink-0" />
             La armó otra persona: podés usarla, pero solo quien la creó (o un admin) puede cambiarla.
           </p>
         )}
         {error && (
-          <p role="alert" className="mb-6 rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-inset ring-red-600/20">
+          <p role="alert" className="mb-6 border-y border-error/40 py-3 text-sm text-error">
             {error}
           </p>
         )}
@@ -147,7 +149,7 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="plantilla-descripcion" className={etiqueta}>
-                  Indicaciones para el modelo <span className="font-normal text-zinc-500">(opcional)</span>
+                  Indicaciones para el modelo <span className="font-normal text-lapiz">(opcional)</span>
                 </label>
                 <textarea
                   id="plantilla-descripcion"
@@ -160,7 +162,7 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
                 />
               </div>
             </div>
-            <div className="mt-5 border-t border-zinc-100 pt-4">
+            <div className="mt-5 border-t border-renglon pt-4">
               <Opcion
                 id="plantilla-fiscal"
                 titulo="Es un comprobante fiscal argentino"
@@ -180,13 +182,13 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
             {cuits.length > 0 && (
               <ul className="mb-3 flex flex-wrap gap-1.5">
                 {cuits.map((c) => (
-                  <li key={c} className="inline-flex h-7 items-center gap-1 rounded-full bg-zinc-100 pl-2.5 pr-1 font-mono text-xs text-zinc-800">
+                  <li key={c} className="inline-flex h-7 items-center gap-1 rounded-full bg-elegido pl-2.5 pr-1 font-mono text-xs text-tinta">
                     {formatoCuit(c)}
                     <button
                       type="button"
                       onClick={() => setCuits(cuits.filter((x) => x !== c))}
                       aria-label={`Quitar CUIT ${formatoCuit(c)}`}
-                      className="inline-flex size-5 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-zinc-900"
+                      className="inline-flex size-5 items-center justify-center rounded-full text-lapiz hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa"
                     >
                       <X className="size-3" />
                     </button>
@@ -217,13 +219,13 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
                 type="button"
                 onClick={agregarCuit}
                 disabled={digitos.length !== 11 || !!errorCuit}
-                className="inline-flex h-9 items-center gap-1 rounded-md border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-900 disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-renglon bg-papel px-3 text-sm font-medium text-tinta hover:bg-elegido focus-visible:outline-2 focus-visible:outline-tapa disabled:opacity-40"
               >
                 <Plus className="size-4" />
                 Agregar
               </button>
             </div>
-            {errorCuit && <p id="plantilla-cuit-error" className="mt-1.5 text-xs text-red-700">{errorCuit}</p>}
+            {errorCuit && <p id="plantilla-cuit-error" className="mt-1.5 text-xs text-error">{errorCuit}</p>}
           </Seccion>
 
           <Seccion
@@ -255,20 +257,20 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
         </fieldset>
 
         {!soloLectura && (
-          <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-6">
+          <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-renglon pt-6">
             <button
               type="button"
               onClick={guardar}
               disabled={guardando || borrando}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:opacity-60"
+              className={claseBoton("principal")}
             >
-              {guardando && <Loader2 className="size-4 animate-spin" />}
+              {guardando && <Esquina clara />}
               {inicial ? "Guardar cambios" : "Crear plantilla"}
             </button>
             <button
               type="button"
               onClick={() => router.push("/plantillas")}
-              className="inline-flex h-9 items-center rounded-md px-3 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900"
+              className="inline-flex h-9 items-center rounded-lg px-3 text-sm text-lapiz hover:bg-elegido focus-visible:outline-2 focus-visible:outline-tapa"
             >
               Cancelar
             </button>
@@ -277,9 +279,9 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
                 type="button"
                 onClick={borrar}
                 disabled={guardando || borrando}
-                className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-700 disabled:opacity-60"
+                className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-error hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-error disabled:opacity-60"
               >
-                {borrando ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                {borrando ? <Esquina /> : <Trash2 className="size-4" />}
                 Borrar plantilla
               </button>
             )}

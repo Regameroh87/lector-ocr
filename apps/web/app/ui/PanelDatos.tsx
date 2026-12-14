@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, LayoutTemplate, Play, QrCode, RotateCcw, ShieldCheck, Loader2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, LayoutTemplate, Play, QrCode, RotateCcw, ShieldCheck } from "lucide-react";
+import { Esquina, Rotulo, claseBoton, claseCampo } from "./libreta";
 import type { PlantillaCliente } from "@/lib/plantillas";
 import type { ModeloConfig } from "@/lib/models";
 import SelectorModelo from "./SelectorModelo";
 import { Factura } from "@lector/core/schema";
 import type { CampoPersonalizado } from "@lector/core/campos";
 import type { Advertencia } from "@lector/core/validate";
-import { ARCA_BADGE, ESTADO_TXT, TIPO_TXT, fmtNum, nombreModelo, type Fila } from "./comun";
+import { ARCA_TXT, ESTADO_TXT, TIPO_TXT, fmtNum, nombreModelo, type Fila } from "./comun";
 
 type TipoCampo = "texto" | "numero" | "fecha";
 interface DefCampo {
@@ -125,14 +126,14 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
     if (fila.estado === "error") {
       return (
         <Contenedor>
-          <div className="m-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm">
-            <p className="flex items-center gap-2 font-medium text-red-800">
+          <div className="border-b border-renglon px-5 py-4 text-sm" role="alert">
+            <p className="flex items-center gap-2 font-medium text-error">
               <AlertCircle className="size-4" />
-              {fila.pre ? "No se pudieron extraer los datos" : "No se pudo leer el archivo"}
+              {fila.pre ? "No se pudieron leer los datos" : "No se pudo abrir el archivo"}
             </p>
-            <p className="mt-1 break-words text-red-700">{fila.error}</p>
+            <p className="mt-1 break-words text-lapiz">{fila.error}</p>
           </div>
-          <div className="px-4">{control(fila.pre ? "Reintentar" : "Volver a leer el archivo", true)}</div>
+          <div className="px-5 py-4">{control(fila.pre ? "Probar de nuevo" : "Volver a abrir el archivo", true)}</div>
         </Contenedor>
       );
     }
@@ -140,26 +141,26 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
     if (fila.estado === "esperando") {
       return (
         <Contenedor>
-          <div className="space-y-4 p-4">
+          <div className="space-y-4 px-5 py-4">
             <div>
-              <h2 className="text-[15px] font-semibold text-zinc-900">Listo para extraer</h2>
-              <p className="mt-1 text-sm text-zinc-600">Revisá la vista previa, elegí el modelo y extraé los datos.</p>
+              <Rotulo className="text-base">Sin leer</Rotulo>
+              <p className="mt-1 text-sm text-lapiz">Mirá el papel, elegí el modelo y leé los datos.</p>
             </div>
             {fila.pre?.qr ? (
-              <p className="flex items-start gap-2 rounded-md bg-sky-50 p-3 text-xs text-sky-900 ring-1 ring-inset ring-sky-600/20">
-                <QrCode className="mt-px size-3.5 shrink-0" />
-                Se leyó el QR fiscal: CUIT, número, fecha, total y CAE se van a tomar de ahí y se compararán con lo que lea el modelo.
+              <p className="flex items-start gap-2 text-[13px] text-tinta">
+                <QrCode className="mt-0.5 size-4 shrink-0 text-tapa" />
+                Tiene QR fiscal: CUIT, número, fecha, total y CAE salen de ahí y se comparan con lo que lea el modelo.
               </p>
             ) : (
-              <p className="text-xs text-zinc-500">No se encontró QR fiscal. Todos los datos los va a leer el modelo.</p>
+              <p className="text-[13px] text-lapiz">No tiene QR fiscal: todos los datos los lee el modelo.</p>
             )}
-            {fila.nota && <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-inset ring-amber-600/20">{fila.nota}</p>}
+            {fila.nota && <Aviso>{fila.nota}</Aviso>}
             {camposPedidos.length > 0 && (
-              <p className="text-xs text-zinc-600">
-                <span className="font-medium text-zinc-800">Campos a extraer además de los fijos:</span> {camposPedidos.map((c) => c.nombre.trim()).join(", ")}.
+              <p className="text-[13px] text-lapiz">
+                <span className="font-medium text-tinta">Además de los datos fijos se leen:</span> {camposPedidos.map((c) => c.nombre.trim()).join(", ")}.
               </p>
             )}
-            {control("Extraer datos", true)}
+            {control("Leer datos", true)}
           </div>
         </Contenedor>
       );
@@ -167,20 +168,16 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
 
     return (
       <Contenedor>
-        <p className="flex items-center gap-2 px-4 pt-4 text-sm text-zinc-600" aria-live="polite">
-          <Loader2 className="size-4 animate-spin" />
+        <p className="flex items-center gap-2 px-5 pt-4 text-sm text-lapiz" aria-live="polite">
+          <Esquina />
           {fila.progreso ?? ESTADO_TXT[fila.estado]}
           {fila.modeloEnCurso && ocupado ? ` con ${nombreModelo(modelos, fila.modeloEnCurso)}` : ""}…
         </p>
-        <div className="space-y-6 p-4" aria-hidden>
-          {[4, 3, 3].map((n, g) => (
-            <div key={g} className="space-y-3">
-              <div className="h-3 w-24 rounded bg-zinc-200" />
-              <div className="grid grid-cols-2 gap-3">
-                {Array.from({ length: n }).map((_, i) => (
-                  <div key={i} className="h-9 animate-pulse rounded-md bg-zinc-100" />
-                ))}
-              </div>
+        <div className="mt-4" aria-hidden>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="flex h-11 items-center justify-between border-b border-renglon px-5">
+              <span className="h-2 w-24 rounded-full bg-renglon/70" />
+              <span className="h-2 w-16 rounded-full bg-renglon/50" />
             </div>
           ))}
         </div>
@@ -209,48 +206,48 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
   return (
     <Contenedor>
       {ocupado && (
-        <p className="sticky top-0 z-10 flex items-center gap-2 border-b border-zinc-200 bg-zinc-900 px-4 py-2 text-xs text-white" aria-live="polite">
-          <Loader2 className="size-3.5 animate-spin" />
-          {fila.estado === "en_cola" ? "En cola para" : "Extrayendo de nuevo con"} {nombreModelo(modelos, fila.modeloEnCurso)}… los datos de abajo se van a reemplazar.
+        <p className="sticky top-0 z-10 flex items-center gap-2 bg-tapa px-5 py-2.5 text-[13px] text-white" aria-live="polite">
+          <Esquina clara />
+          {fila.estado === "en_cola" ? "En cola para leer con" : "Leyendo de nuevo con"} {nombreModelo(modelos, fila.modeloEnCurso)}… los datos de abajo se van a reemplazar.
         </p>
       )}
       {fila.error && !ocupado && (
-        <p className="flex items-start gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-800" role="alert">
-          <AlertCircle className="mt-px size-3.5 shrink-0" />
-          <span>La última extracción falló ({fila.error}). Se muestran los datos anteriores.</span>
+        <p className="flex items-start gap-2 border-b border-renglon px-5 py-2.5 text-[13px] text-error" role="alert">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>La última lectura falló ({fila.error}). Quedan los datos anteriores.</span>
         </p>
       )}
-      {fila.nota && <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">{fila.nota}</p>}
-      <div className="space-y-4 border-b border-zinc-200 p-4">
-        <div className="flex flex-wrap items-center gap-2">
+      {fila.nota && <div className="border-b border-renglon px-5 py-2.5"><Aviso>{fila.nota}</Aviso></div>}
+      <div className="space-y-3 border-b border-renglon px-5 py-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
           <EstadoArcaBadge estado={res.arca.estado} />
-          {fila.plantillaUsada && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700" title="Plantilla usada en esta extracción">
-              <LayoutTemplate className="size-3" />
-              {fila.plantillaUsada.nombre}
-            </span>
-          )}
           {res.qr && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-inset ring-sky-600/20" title="Los datos principales se tomaron del QR fiscal de la factura">
-              <QrCode className="size-3" />
+            <span className="inline-flex items-center gap-1.5 text-tinta" title="Los datos principales se tomaron del QR fiscal de la factura">
+              <QrCode className="size-4 text-tapa" />
               QR fiscal leído
             </span>
           )}
+          {fila.plantillaUsada && (
+            <span className="inline-flex items-center gap-1.5 text-tinta" title="Plantilla usada en esta lectura">
+              <LayoutTemplate className="size-4 text-tapa" />
+              {fila.plantillaUsada.nombre}
+            </span>
+          )}
         </div>
-        {res.arca.detalle.length > 0 && <p className="text-xs text-zinc-600">{res.arca.detalle.join(" · ")}</p>}
+        {res.arca.detalle.length > 0 && <p className="text-[13px] text-lapiz">{res.arca.detalle.join(" · ")}</p>}
         {arcaDisponible && <BotonVerificar estado={res.arca.estado} onReverificar={onReverificar} />}
 
         <Revisar advertencias={res.advertencias} onIr={(c) => camposConInput.has(c) && enfocar(c)} />
       </div>
 
-      <div className="space-y-6 p-4">
+      <div className="space-y-6 px-5 py-4">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-zinc-600">Tipo de comprobante</span>
+          <span className="mb-1 block text-xs font-medium text-lapiz">Tipo de comprobante</span>
           <select
             id="campo-tipoDocumento"
             value={f.tipoDocumento}
             onChange={(e) => onEditar({ ...f, tipoDocumento: e.target.value as Factura["tipoDocumento"] })}
-            className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-sm focus-visible:border-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+            className={claseCampo}
           >
             {Factura.shape.tipoDocumento.options.map((t) => (
               <option key={t} value={t}>{TIPO_TXT[t] ?? t}</option>
@@ -260,30 +257,31 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
 
         {GRUPOS.map((g) => (
           <fieldset key={g.titulo}>
-            <legend className="mb-2 text-[13px] font-semibold text-zinc-900">{g.titulo}</legend>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+            <Rotulo como="legend" className="mb-2">{g.titulo}</Rotulo>
+            <div className="border-t border-renglon">
               {g.campos.map((c) => (
                 <Campo key={`${fila.id}-${c.k}`} def={c} factura={f} advertencias={porCampo(c.k)} onEditar={onEditar} />
               ))}
             </div>
             {g.titulo === "Importes" && (
-              <div className="mt-3 space-y-1.5 rounded-md bg-zinc-50 p-3 text-sm ring-1 ring-inset ring-zinc-200">
+              <div className="mt-4 text-sm">
                 {f.iva.length === 0 ? (
-                  <p className="text-xs text-zinc-500">IVA no discriminado</p>
+                  <p className="flex h-10 items-center border-y border-renglon text-[13px] text-lapiz">IVA no discriminado</p>
                 ) : (
                   f.iva.map((a, i) => (
-                    <div key={i} className="flex justify-between text-zinc-700">
-                      <span>IVA {String(a.alicuota).replace(".", ",")}%</span>
-                      <span className="font-mono tabular-nums">{fmtNum(a.importe)}</span>
+                    <div key={i} className={`flex h-10 items-center justify-between border-b border-renglon text-tinta ${i === 0 ? "border-t" : ""}`}>
+                      <span className="text-lapiz">IVA {String(a.alicuota).replace(".", ",")} %</span>
+                      <span className="tabular-nums">{fmtNum(a.importe)}</span>
                     </div>
                   ))
                 )}
                 {f.iva.length > 1 && (
-                  <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-700">
+                  <div className="flex h-10 items-center justify-between border-b border-renglon font-medium text-tinta">
                     <span>Total IVA</span>
-                    <span className="font-mono tabular-nums">{fmtNum(ivaTotal)}</span>
+                    <span className="tabular-nums">{fmtNum(ivaTotal)}</span>
                   </div>
                 )}
+                <div className="h-3" />
                 <Campo
                   key={`${fila.id}-total`}
                   def={{ k: "total", label: `Total${f.moneda ? ` (${f.moneda})` : ""}`, tipo: "numero", mono: true, ancho: "completo" }}
@@ -299,8 +297,8 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
 
         {defsExtras.length > 0 && (
           <fieldset>
-            <legend className="mb-2 text-[13px] font-semibold text-zinc-900">Campos personalizados</legend>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+            <Rotulo como="legend" className="mb-2">Campos personalizados</Rotulo>
+            <div className="border-t border-renglon">
               {defsExtras.map((c) => (
                 <Campo key={`${fila.id}-${c.k}`} def={c} factura={f} advertencias={porCampo(c.k)} onEditar={onEditar} />
               ))}
@@ -310,26 +308,26 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
 
         {f.items.length > 0 && (
           <details className="group">
-            <summary className="cursor-pointer text-[13px] font-semibold text-zinc-900 marker:text-zinc-400">
-              Ítems <span className="font-normal text-zinc-500">({f.items.length})</span>
+            <summary className="cursor-pointer rounded font-cond text-sm font-bold uppercase tracking-[0.05em] text-tapa marker:text-renglon focus-visible:outline-2 focus-visible:outline-tapa">
+              Ítems <span className="font-sans font-normal normal-case tracking-normal text-lapiz">({f.items.length})</span>
             </summary>
-            <table className="mt-2 w-full text-xs">
-              <thead className="text-left text-zinc-500">
+            <table className="mt-2 w-full text-[13px]">
+              <thead className="border-b border-renglon text-left text-lapiz">
                 <tr>
                   <th className="py-1 pr-2 font-medium">Descripción</th>
                   <th className="py-1 pr-2 text-right font-medium">Cant.</th>
                   <th className="py-1 text-right font-medium">Subtotal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
+              <tbody className="divide-y divide-renglon">
                 {f.items.map((it, i) => (
                   <tr key={i}>
-                    <td className="py-1.5 pr-2 text-zinc-800">
-                      {it.codigo && <span className="mr-1.5 font-mono text-zinc-500">{it.codigo}</span>}
+                    <td className="py-2 pr-2 text-tinta">
+                      {it.codigo && <span className="mr-1.5 tabular-nums text-lapiz">{it.codigo}</span>}
                       {it.descripcion}
                     </td>
-                    <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{it.cantidad ?? "—"}</td>
-                    <td className="py-1.5 text-right font-mono tabular-nums">{fmtNum(it.subtotal)}</td>
+                    <td className="py-2 pr-2 text-right tabular-nums">{it.cantidad ?? "—"}</td>
+                    <td className="py-2 text-right tabular-nums">{fmtNum(it.subtotal)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -338,24 +336,20 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
         )}
 
         {f.notas && (
-          <p className="rounded-md bg-zinc-50 p-3 text-xs text-zinc-600 ring-1 ring-inset ring-zinc-200">
-            <span className="font-medium text-zinc-700">Nota del modelo:</span> {f.notas}
+          <p className="text-[13px] text-lapiz">
+            <span className="font-medium text-tinta">Nota del modelo:</span> {f.notas}
           </p>
         )}
 
-        <div className="space-y-2 border-t border-zinc-200 pt-4">
-          <p className="text-[13px] font-semibold text-zinc-900">Volver a extraer</p>
-          {camposCambiaron && (
-            <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900 ring-1 ring-inset ring-amber-600/20">
-              Los campos a extraer cambiaron desde esta extracción (otra plantilla o configuración). Volvé a extraer para obtenerlos.
-            </p>
-          )}
-          <p className="text-xs text-zinc-600">Probá otro modelo si algún dato quedó mal. Se reemplazan los datos y las correcciones manuales.</p>
-          {control("Volver a extraer", false)}
+        <div className="space-y-2 border-t border-renglon pt-4">
+          <Rotulo>Volver a leer</Rotulo>
+          {camposCambiaron && <Aviso>Los campos a leer cambiaron desde esta lectura (otra plantilla o configuración). Volvé a leer para obtenerlos.</Aviso>}
+          <p className="text-[13px] text-lapiz">Probá otro modelo si algún dato quedó mal. Se reemplazan los datos y lo que corregiste a mano.</p>
+          {control("Volver a leer", false)}
         </div>
 
-        <p className="text-xs text-zinc-500">
-          Extraído con {nombreModelo(modelos, res.uso.modelo)} · {(res.uso.ms / 1000).toFixed(1)} s
+        <p className="text-xs text-lapiz">
+          Leído con {nombreModelo(modelos, res.uso.modelo)} · {(res.uso.ms / 1000).toFixed(1)} s
           {res.uso.inputTokens !== null && <> · {res.uso.inputTokens.toLocaleString("es-AR")} / {res.uso.outputTokens?.toLocaleString("es-AR")} tokens</>}
           {res.uso.costoUsd !== null && <> · US$ {res.uso.costoUsd.toFixed(5)}</>}
           {res.uso.intentos > 1 && <> · {res.uso.intentos} intentos</>}
@@ -368,19 +362,29 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
 
 function Contenedor({ children }: { children: React.ReactNode }) {
   return (
-    <section aria-label="Datos extraídos" className="min-h-0 overflow-y-auto border-zinc-200 bg-white lg:border-l">
+    <section aria-label="Datos leídos" className="min-h-0 flex-1 overflow-y-auto bg-hoja">
       {children}
     </section>
   );
 }
 
-export function EstadoArcaBadge({ estado }: { estado: keyof typeof ARCA_BADGE }) {
-  const b = ARCA_BADGE[estado];
+export function EstadoArcaBadge({ estado }: { estado: keyof typeof ARCA_TXT }) {
+  const b = ARCA_TXT[estado];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${b.cls}`}>
-      {estado === "valido" && <ShieldCheck className="size-3" />}
+    <span className={`inline-flex items-center gap-1.5 font-medium ${b.cls}`}>
+      {estado === "valido" && <ShieldCheck className="size-4" />}
       {b.txt}
     </span>
+  );
+}
+
+/** Aviso en la hoja: ícono y texto ámbar, sin caja. */
+function Aviso({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 text-[13px] text-aviso">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -393,9 +397,9 @@ function BotonVerificar({ estado, onReverificar }: { estado: string; onReverific
         setCargando(true);
         await onReverificar().finally(() => setCargando(false));
       }}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-900 disabled:opacity-60"
+      className={claseBoton("secundario", "h-9 px-3 text-[13px]")}
     >
-      {cargando ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
+      {cargando ? <Esquina /> : <ShieldCheck className="size-4" />}
       {cargando ? "Consultando ARCA…" : estado === "desactivado" ? "Verificar en ARCA" : "Volver a verificar en ARCA"}
     </button>
   );
@@ -404,7 +408,7 @@ function BotonVerificar({ estado, onReverificar }: { estado: string; onReverific
 function Revisar({ advertencias, onIr }: { advertencias: Advertencia[]; onIr: (campo: string) => void }) {
   if (advertencias.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-sm text-emerald-800">
+      <p className="flex items-center gap-2 text-sm font-medium text-ok">
         <CheckCircle2 className="size-4" />
         Sin observaciones
       </p>
@@ -413,17 +417,17 @@ function Revisar({ advertencias, onIr }: { advertencias: Advertencia[]; onIr: (c
   const ordenadas = [...advertencias].sort((a, b) => (a.nivel === b.nivel ? 0 : a.nivel === "error" ? -1 : 1));
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-semibold text-zinc-900">
+      <p className="mb-1 text-sm font-medium text-tinta">
         {advertencias.length === 1 ? "1 cosa para revisar" : `${advertencias.length} cosas para revisar`}
       </p>
-      <ul className="space-y-1">
+      <ul className="-mx-2">
         {ordenadas.map((a, i) => (
           <li key={i}>
             <button
               onClick={() => onIr(a.campo)}
-              className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-900 ${a.nivel === "error" ? "text-red-800" : "text-amber-900"}`}
+              className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-elegido focus-visible:outline-2 focus-visible:outline-tapa ${a.nivel === "error" ? "text-error" : "text-aviso"}`}
             >
-              {a.nivel === "error" ? <AlertCircle className="mt-px size-3.5 shrink-0" /> : <AlertTriangle className="mt-px size-3.5 shrink-0" />}
+              {a.nivel === "error" ? <AlertCircle className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" />}
               <span>{a.mensaje}</span>
             </button>
           </li>
@@ -446,38 +450,44 @@ function Campo({ def, factura, advertencias, onEditar, destacado }: {
   const nivel = invalido || advertencias.some((a) => a.nivel === "error") ? "error" : advertencias.length ? "aviso" : null;
   const id = `campo-${def.k}`;
 
+  const marca =
+    nivel === "error"
+      ? "text-error [border-bottom:2px_solid_var(--color-error)]"
+      : nivel === "aviso"
+        ? "[border-bottom:4px_double_var(--color-aviso)]"
+        : "";
+
+  // Un renglón de la libreta: el rótulo a la izquierda, el dato (editable) a la derecha, raya celeste abajo.
   return (
-    <label className={`block ${def.ancho === "completo" || destacado ? "col-span-2" : ""}`}>
-      <span className={`mb-1 block text-xs font-medium ${destacado ? "text-zinc-800" : "text-zinc-600"}`}>{def.label}</span>
-      <input
-        id={id}
-        // key en el padre incluye el doc; acá se re-sincroniza si el valor cambia por otra vía (p. ej. QR)
-        key={texto}
-        defaultValue={texto}
-        inputMode={def.tipo === "numero" ? "decimal" : undefined}
-        placeholder={def.tipo === "fecha" ? "AAAA-MM-DD" : "—"}
-        aria-invalid={nivel === "error" || undefined}
-        aria-describedby={advertencias.length ? `${id}-adv` : undefined}
-        onChange={() => invalido && setInvalido(false)}
-        onBlur={(e) => {
-          const p = parsear(e.target.value, def.tipo);
-          if (!p.ok) return setInvalido(true);
-          if (p.v !== (valor ?? null)) onEditar(escribir(factura, def.k, p.v));
-        }}
-        className={`w-full rounded-md border bg-white px-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:ring-2 ${destacado ? "h-10 text-base font-semibold" : "h-9"} ${def.mono ? "font-mono tabular-nums" : ""} ${
-          nivel === "error"
-            ? "border-red-400 bg-red-50/40 focus-visible:ring-red-500/20"
-            : nivel === "aviso"
-              ? "border-amber-400 bg-amber-50/40 focus-visible:ring-amber-500/20"
-              : "border-zinc-300 focus-visible:border-zinc-900 focus-visible:ring-zinc-900/10"
-        }`}
-      />
+    <div className="border-b border-renglon">
+      <label htmlFor={id} className={`flex items-center gap-3 ${destacado ? "min-h-14" : "min-h-11"}`}>
+        <span className={`w-32 shrink-0 text-[13px] ${destacado ? "font-medium text-tinta" : "text-lapiz"}`}>{def.label}</span>
+        <input
+          id={id}
+          // key en el padre incluye el doc; acá se re-sincroniza si el valor cambia por otra vía (p. ej. QR)
+          key={texto}
+          defaultValue={texto}
+          inputMode={def.tipo === "numero" ? "decimal" : undefined}
+          placeholder={def.tipo === "fecha" ? "AAAA-MM-DD" : "—"}
+          aria-invalid={nivel === "error" || undefined}
+          aria-describedby={advertencias.length || invalido ? `${id}-adv` : undefined}
+          onChange={() => invalido && setInvalido(false)}
+          onBlur={(e) => {
+            const p = parsear(e.target.value, def.tipo);
+            if (!p.ok) return setInvalido(true);
+            if (p.v !== (valor ?? null)) onEditar(escribir(factura, def.k, p.v));
+          }}
+          className={`ml-auto h-9 min-w-0 flex-1 rounded-none supports-[field-sizing:content]:max-w-[calc(100%-8.75rem)] supports-[field-sizing:content]:min-w-12 supports-[field-sizing:content]:flex-none supports-[field-sizing:content]:[field-sizing:content] border-0 bg-transparent px-1 text-right text-tinta placeholder:text-lapiz hover:bg-papel focus-visible:bg-papel focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-tapa ${
+            destacado ? "text-lg font-medium" : "text-[15px]"
+          } ${def.mono ? "tabular-nums" : ""} ${marca}`}
+        />
+      </label>
       {(advertencias.length > 0 || invalido) && (
-        <span id={`${id}-adv`} className={`mt-1 block text-[11px] leading-snug ${nivel === "error" ? "text-red-700" : "text-amber-800"}`}>
+        <p id={`${id}-adv`} className={`pb-2 text-right text-xs leading-snug ${nivel === "error" ? "text-error" : "text-aviso"}`}>
           {invalido ? "Número inválido" : advertencias[0].mensaje}
-        </span>
+        </p>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -496,14 +506,14 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
     <div className="flex flex-col gap-2">
       {plantilla.plantillas.length > 0 && (
         <label className="block">
-          <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-zinc-600">
+          <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-lapiz">
             Plantilla
-            {plantillaAuto && <span className="font-normal text-sky-700">elegida por el CUIT</span>}
+            {plantillaAuto && <span className="font-normal text-tapa">elegida por el CUIT</span>}
           </span>
           <select
             value={plantilla.elegida ?? ""}
             onChange={(e) => plantilla.onElegir(e.target.value || null)}
-            className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-[13px] text-zinc-900 focus-visible:border-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/10"
+            className={claseCampo}
           >
             <option value="">Sin plantilla (Configuración)</option>
             {plantilla.plantillas.map((p) => (
@@ -513,17 +523,15 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
         </label>
       )}
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-zinc-600">Modelo</span>
-        <SelectorModelo modelos={modelos} valor={valor} onChange={onChange} className="h-9 w-full" />
+        <span className="mb-1 block text-xs font-medium text-lapiz">Modelo</span>
+        <SelectorModelo modelos={modelos} valor={valor} onChange={onChange} className="w-full" />
       </label>
       <button
         onClick={onExtraer}
         disabled={deshabilitado}
-        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:opacity-50 ${
-          primario ? "bg-zinc-900 text-white hover:bg-zinc-700" : "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50"
-        }`}
+        className={claseBoton(primario ? "principal" : "secundario", "mt-1")}
       >
-        {primario ? <Play className="size-3.5" /> : <RotateCcw className="size-3.5" />}
+        {primario ? <Play className="size-4" /> : <RotateCcw className="size-4" />}
         {texto}
       </button>
     </div>

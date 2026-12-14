@@ -57,12 +57,12 @@ export default function Configuracion() {
 
   const bloqueada = servidor?.habilitada === false;
   let estadoArca: { txt: string; cls: string };
-  if (!servidor) estadoArca = { txt: "Consultando estado…", cls: "text-zinc-500" };
-  else if (bloqueada) estadoArca = { txt: "Desactivada en el servidor (ARCA_ENABLED=false).", cls: "text-zinc-600" };
-  else if (servidor.error) estadoArca = { txt: servidor.error, cls: "text-red-700" };
+  if (!servidor) estadoArca = { txt: "Consultando estado…", cls: "text-lapiz" };
+  else if (bloqueada) estadoArca = { txt: "Desactivada en el servidor (ARCA_ENABLED=false).", cls: "text-lapiz" };
+  else if (servidor.error) estadoArca = { txt: servidor.error, cls: "text-error" };
   else if (servidor.configurada)
-    estadoArca = { txt: `Certificado cargado · entorno de ${servidor.entorno === "produccion" ? "producción" : "homologación (prueba)"}.`, cls: "text-emerald-700" };
-  else estadoArca = { txt: "Sin certificado: las facturas quedan como “Pendiente”. Ver docs/arca-certificado.md.", cls: "text-amber-800" };
+    estadoArca = { txt: `Certificado cargado · entorno de ${servidor.entorno === "produccion" ? "producción" : "homologación (prueba)"}.`, cls: "text-ok" };
+  else estadoArca = { txt: "Sin certificado: las facturas quedan como “Pendiente”. Ver docs/arca-certificado.md.", cls: "text-aviso" };
 
   return (
     <div className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[180px_minmax(0,1fr)] lg:py-10">
@@ -74,8 +74,8 @@ export default function Configuracion() {
                 href={`#${s.id}`}
                 onClick={() => setActiva(s.id)}
                 aria-current={activa === s.id ? "true" : undefined}
-                className={`block rounded-md px-2.5 py-1.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-zinc-900 ${
-                  activa === s.id ? "bg-zinc-200/70 font-medium text-zinc-900" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                className={`block rounded-lg px-2.5 py-1.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-tapa ${
+                  activa === s.id ? "bg-renglon font-medium text-tinta" : "text-lapiz hover:bg-elegido hover:text-tapa"
                 }`}
               >
                 {s.titulo}
@@ -128,7 +128,7 @@ export default function Configuracion() {
           />
         </Seccion>
 
-        <p className="text-xs text-zinc-500">Los cambios se guardan solos en este navegador y se aplican a lo que proceses a partir de ahora.</p>
+        <p className="text-xs text-lapiz">Los cambios se guardan solos en este navegador y se aplican a lo que proceses a partir de ahora.</p>
       </div>
     </div>
   );

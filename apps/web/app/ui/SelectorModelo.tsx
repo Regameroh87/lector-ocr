@@ -1,6 +1,9 @@
 "use client";
 
 import type { ModeloConfig } from "@/lib/models";
+import { claseCampo } from "./libreta";
+
+const precio = (n?: number) => (n === undefined ? "?" : n.toLocaleString("es-AR", { maximumFractionDigits: 3 }));
 
 export default function SelectorModelo({ modelos, valor, onChange, className = "", id, ...rest }: {
   modelos: ModeloConfig[];
@@ -17,12 +20,12 @@ export default function SelectorModelo({ modelos, valor, onChange, className = "
       onChange={(e) => onChange(e.target.value)}
       title="Precio en US$ por millón de tokens (entrada / salida)"
       aria-label={rest["aria-label"]}
-      className={`h-8 rounded-md border border-zinc-300 bg-white px-2 text-[13px] text-zinc-900 focus-visible:border-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/10 ${className}`}
+      className={`${claseCampo} ${className}`}
     >
       <optgroup label="Pagos">
         {modelos.filter((m) => !m.gratis).map((m) => (
           <option key={m.id} value={m.id}>
-            {m.label} · ${m.precio?.input} / ${m.precio?.output}
+            {m.label} · US$ {precio(m.precio?.input)} / {precio(m.precio?.output)}
           </option>
         ))}
       </optgroup>

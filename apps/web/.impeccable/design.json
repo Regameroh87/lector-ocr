@@ -1,0 +1,471 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T02:42:33+00:00",
+  "title": "Design System: Papelito (web)",
+  "extensions": {
+    "colorMeta": {
+      "tapa": {
+        "role": "primary",
+        "displayName": "Azul tapa de cuaderno",
+        "canonical": "#1f3a93",
+        "tonalRamp": [
+          "#171e36",
+          "#223162",
+          "#2a4293",
+          "#2c51c8",
+          "#5e79d4",
+          "#94a5db",
+          "#c6cde7",
+          "#eef0f6"
+        ]
+      },
+      "tapa-hondo": {
+        "role": "primary",
+        "displayName": "Azul hondo",
+        "canonical": "#172d78",
+        "tonalRamp": [
+          "#171e36",
+          "#223162",
+          "#2a4293",
+          "#2c51c8",
+          "#5e79d4",
+          "#94a5db",
+          "#c6cde7",
+          "#eef0f6"
+        ]
+      },
+      "margen": {
+        "role": "secondary",
+        "displayName": "Rojo margen",
+        "canonical": "#d6453b",
+        "tonalRamp": [
+          "#361917",
+          "#622722",
+          "#933029",
+          "#c9362c",
+          "#d4655e",
+          "#db9994",
+          "#e7c8c5",
+          "#f6efee"
+        ]
+      },
+      "hoja": {
+        "role": "neutral",
+        "displayName": "Hoja fría",
+        "canonical": "#f6f8fb",
+        "tonalRamp": [
+          "#1d242f",
+          "#303f55",
+          "#3f587d",
+          "#4c71a8",
+          "#7692bc",
+          "#a3b3cc",
+          "#ccd4e0",
+          "#f0f2f5"
+        ]
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Papel blanco",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ],
+        "mobileToken": "papel-blanco"
+      },
+      "renglon": {
+        "role": "neutral",
+        "displayName": "Raya celeste",
+        "canonical": "#c9d8ee",
+        "tonalRamp": [
+          "#1a2433",
+          "#293d5c",
+          "#345688",
+          "#3c6fb9",
+          "#6a90c8",
+          "#9bb2d4",
+          "#c9d4e4",
+          "#eff2f6"
+        ]
+      },
+      "elegido": {
+        "role": "neutral",
+        "displayName": "Renglón marcado",
+        "canonical": "#e8eefa",
+        "tonalRamp": [
+          "#172135",
+          "#233862",
+          "#2a4d92",
+          "#2d61c7",
+          "#5f86d3",
+          "#95acda",
+          "#c6d1e7",
+          "#eef1f6"
+        ],
+        "mobileToken": "renglon-elegido"
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#1c2333",
+        "tonalRamp": [
+          "#1f242d",
+          "#343d51",
+          "#475576",
+          "#586d9d",
+          "#7f8fb3",
+          "#a8b1c7",
+          "#cfd3de",
+          "#f0f2f4"
+        ]
+      },
+      "lapiz": {
+        "role": "neutral",
+        "displayName": "Lápiz",
+        "canonical": "#5f6779",
+        "tonalRamp": [
+          "#242529",
+          "#3d4048",
+          "#565b67",
+          "#6d7587",
+          "#8f95a3",
+          "#b2b5bd",
+          "#d3d5d9",
+          "#f2f2f3"
+        ]
+      },
+      "tapa-clara": {
+        "role": "neutral",
+        "displayName": "Celeste sobre tapa",
+        "canonical": "#dbe4ff",
+        "tonalRamp": [
+          "#0f1a3e",
+          "#122a73",
+          "#0d36af",
+          "#033ff2",
+          "#3e6cf4",
+          "#819dee",
+          "#bdc9f0",
+          "#eceff9"
+        ],
+        "mobileToken": "tapa-tinta-clara"
+      },
+      "tapa-borde": {
+        "role": "neutral",
+        "displayName": "Borde sobre tapa",
+        "canonical": "rgba(255, 255, 255, 0.55)"
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Verde listo",
+        "canonical": "#1f7a4a",
+        "tonalRamp": [
+          "#183425",
+          "#255f41",
+          "#2e8e5c",
+          "#33c276",
+          "#63cf96",
+          "#97d8b6",
+          "#c7e5d5",
+          "#eef6f2"
+        ]
+      },
+      "aviso": {
+        "role": "status",
+        "displayName": "Ámbar revisar",
+        "canonical": "#8a5f00",
+        "tonalRamp": [
+          "#3e2f0f",
+          "#735512",
+          "#af7d0d",
+          "#f2a703",
+          "#f4bb3e",
+          "#eecc81",
+          "#f0e0bd",
+          "#f9f5ec"
+        ]
+      },
+      "error": {
+        "role": "status",
+        "displayName": "Rojo error",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "#381515",
+          "#661e1e",
+          "#9a2323",
+          "#d32222",
+          "#dc5656",
+          "#df9090",
+          "#e9c3c3",
+          "#f7eeee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "\"Papelito\" en la tapa (24 px) y en ingreso (36 px)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título de cada pantalla secundaria sobre la hoja, en mayúsculas."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título de sección en Configuración y Plantillas, y de estados vacíos."
+      },
+      "rotulo": {
+        "displayName": "Rótulo",
+        "purpose": "Grupos de datos del cajón, título del cajón, Ítems. Mayúsculas azul tapa."
+      },
+      "rotulo-columna": {
+        "displayName": "Rótulo de columna",
+        "purpose": "Encabezado fijo de la planilla."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Título del renglón y dato del cajón, con cifras tabulares."
+      },
+      "body-md": {
+        "displayName": "Body medio",
+        "purpose": "Textos de pantalla, campos, secciones de la tapa."
+      },
+      "body-sm": {
+        "displayName": "Body chico",
+        "purpose": "Proveedor y CUIT, rótulos de dato, ayudas y avisos."
+      },
+      "importe": {
+        "displayName": "Importe",
+        "purpose": "Total de la planilla, cifras tabulares."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Palabra de estado del renglón."
+      },
+      "boton": {
+        "displayName": "Botón",
+        "purpose": "Todos los botones."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "color-rapido",
+        "value": "150ms",
+        "purpose": "Cambio de fondo y color de botones, secciones y chips; 100 ms en el renglón de la planilla."
+      },
+      {
+        "name": "interruptor",
+        "value": "200ms",
+        "purpose": "Desplazamiento del interruptor de Opcion."
+      },
+      {
+        "name": "esquina-doblada",
+        "value": "1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite",
+        "purpose": "La punta de la Esquina se dobla y despliega mientras se lee. Con Reducir movimiento queda quieta a escala 0,6."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Las secciones de la tapa vuelven a la fila de la marca; aparecen plantilla y modelo en la tapa."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "El cajón se pone a la derecha (460 px); la pantalla ocupa el alto de la ventana."
+      },
+      {
+        "name": "xl",
+        "value": "1280px",
+        "purpose": "El cajón pasa a 560 px."
+      },
+      {
+        "name": "@2xl",
+        "value": "42rem (container)",
+        "purpose": "Columnas extra de la planilla con el cajón abierto."
+      },
+      {
+        "name": "@3xl",
+        "value": "48rem (container)",
+        "purpose": "Columnas extra de la planilla con el cajón cerrado."
+      }
+    ],
+    "utilities": [
+      {
+        "name": "con-margen",
+        "value": "::before 2px #d6453b al 75 % a left 64px",
+        "purpose": "El margen rojo de la hoja."
+      },
+      {
+        "name": "doble-raya",
+        "value": "border-bottom: 4px double var(--color-aviso)",
+        "purpose": "El dato que hay que revisar."
+      },
+      {
+        "name": "foco",
+        "value": "outline 2px tapa (blanco sobre la tapa), offset 2px",
+        "purpose": "Foco visible de todo lo interactivo."
+      }
+    ],
+    "origin": {
+      "sharedWith": "../mobile/DESIGN.md",
+      "note": "Mismo mundo y North Star que la app; tres tokens con otro nombre (elegido, papel, tapa-clara)."
+    }
+  },
+  "components": [
+    {
+      "name": "Tapa",
+      "kind": "nav",
+      "refersTo": "tapa",
+      "description": "La tapa azul: marca, secciones con la activa marcada y acciones a la derecha.",
+      "html": "<header class=\"ds-tapa\"><a class=\"ds-tapa-marca\" href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M2.5 17.5h27l-5.5 9H8z\" fill=\"#f6f8fb\"/><path d=\"M7 17.5v9\" stroke=\"#d6453b\" stroke-width=\"1.4\"/><path d=\"M9.5 17.5 16 4.5l6.5 13z\" fill=\"#dbe4ff\"/><path d=\"M5 29.5h22\" stroke=\"rgba(255,255,255,0.45)\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg><span>Papelito</span></a><nav class=\"ds-tapa-nav\"><a aria-current=\"page\" href=\"#\">Comprobantes</a><a href=\"#\">Plantillas</a><a href=\"#\">Consultar cheque</a><a href=\"#\">Configuración</a></nav></header>",
+      "css": ".ds-tapa{display:flex;align-items:center;gap:20px;min-height:64px;padding:8px 24px;background:#1f3a93;color:#fff;font-family: var(--font-roboto), Roboto, sans-serif;} .ds-tapa-marca{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;border-radius:8px} .ds-tapa-marca span{font-family:var(--font-roboto-condensed),'Roboto Condensed',sans-serif;font-weight:700;font-size:24px;line-height:1} .ds-tapa-nav{display:flex;gap:4px} .ds-tapa-nav a{padding:8px 12px;border-radius:8px;font-size:14px;color:#dbe4ff;text-decoration:none;transition:background-color 150ms,color 150ms} .ds-tapa-nav a:hover{background:rgba(255,255,255,0.1);color:#fff} .ds-tapa-nav a[aria-current]{background:rgba(255,255,255,0.15);color:#fff;font-weight:600} .ds-tapa a:focus-visible{outline:2px solid #fff;outline-offset:-2px}"
+    },
+    {
+      "name": "Botón principal sobre la tapa",
+      "kind": "button",
+      "refersTo": "boton-tapa-principal",
+      "description": "Blanco con texto azul: la acción principal del lote (\"Subir archivos\").",
+      "html": "<div class=\"ds-fondo-tapa\"><button class=\"ds-btn-tapa-principal\">Subir archivos</button></div>",
+      "css": ".ds-fondo-tapa{background:#1f3a93;padding:16px} .ds-btn-tapa-principal{display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; transition: background-color 150ms, color 150ms; font-family: var(--font-roboto), Roboto, sans-serif;border:none;background:#fff;color:#1f3a93} .ds-btn-tapa-principal:hover{background:#dbe4ff} .ds-btn-tapa-principal:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Botón secundario sobre la tapa",
+      "kind": "button",
+      "refersTo": "boton-tapa-secundario",
+      "description": "Contorno blanco al 55 %: Excel, CSV, Leer los pendientes.",
+      "html": "<div class=\"ds-fondo-tapa2\"><button class=\"ds-btn-tapa-sec\">Excel</button></div>",
+      "css": ".ds-fondo-tapa2{background:#1f3a93;padding:16px} .ds-btn-tapa-sec{display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; transition: background-color 150ms, color 150ms; font-family: var(--font-roboto), Roboto, sans-serif;background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,0.55)} .ds-btn-tapa-sec:hover{background:rgba(255,255,255,0.1)} .ds-btn-tapa-sec:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Botón principal sobre la hoja",
+      "kind": "button",
+      "refersTo": "boton-principal",
+      "description": "Azul tapa lleno; hover azul hondo.",
+      "html": "<button class=\"ds-btn-principal\">Leer datos</button>",
+      "css": ".ds-btn-principal{display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; transition: background-color 150ms, color 150ms; font-family: var(--font-roboto), Roboto, sans-serif;border:none;background:var(--color-tapa,#1f3a93);color:#fff} .ds-btn-principal:hover{background:var(--color-tapa-hondo,#172d78)} .ds-btn-principal:focus-visible{outline:2px solid #1f3a93;outline-offset:2px} .ds-btn-principal:disabled{opacity:.5;cursor:not-allowed}"
+    },
+    {
+      "name": "Botón secundario sobre la hoja",
+      "kind": "button",
+      "refersTo": "boton-secundario",
+      "description": "Contorno azul de 1,5 px; hover renglón marcado.",
+      "html": "<button class=\"ds-btn-secundario\">Probar otro modelo</button>",
+      "css": ".ds-btn-secundario{display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; transition: background-color 150ms, color 150ms; font-family: var(--font-roboto), Roboto, sans-serif;background:transparent;color:#1f3a93;border:1.5px solid #1f3a93} .ds-btn-secundario:hover{background:#e8eefa} .ds-btn-secundario:focus-visible{outline:2px solid #1f3a93;outline-offset:2px}"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "campo",
+      "description": "Campo o select sobre la hoja; foco con borde y anillo azul.",
+      "html": "<input class=\"ds-campo\" placeholder=\"Buscar proveedor, CUIT o número\">",
+      "css": ".ds-campo{height:40px;width:100%;max-width:320px;padding:0 12px;border:1px solid #c9d8ee;border-radius:8px;background:#fff;color:#1c2333;font-size:14px;caret-color:#1f3a93;font-family: var(--font-roboto), Roboto, sans-serif;} .ds-campo::placeholder{color:#5f6779} .ds-campo:focus-visible{outline:none;border-color:#1f3a93;box-shadow:0 0 0 2px rgba(31,58,147,0.2)}"
+    },
+    {
+      "name": "Chips de filtro",
+      "kind": "chip",
+      "refersTo": "chip-filtro",
+      "description": "Filtros de la planilla con su cuenta; el activo con contorno azul.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Todos <span>12</span></button><button class=\"ds-chip\" aria-pressed=\"false\">Para revisar <span>3</span></button></div>",
+      "css": ".ds-chips{display:flex;gap:6px} .ds-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:9999px;border:1px solid #c9d8ee;background:#fff;color:#5f6779;font-size:13px;cursor:pointer;transition:border-color 150ms,color 150ms;font-family: var(--font-roboto), Roboto, sans-serif;} .ds-chip span{font-variant-numeric:tabular-nums} .ds-chip:hover{border-color:#1f3a93;color:#1f3a93} .ds-chip[aria-pressed=true]{border:1.5px solid #1f3a93;color:#1f3a93;font-weight:600} .ds-chip:focus-visible{outline:2px solid #1f3a93;outline-offset:2px}"
+    },
+    {
+      "name": "Renglón de la planilla",
+      "kind": "custom",
+      "refersTo": "renglon-comprobante",
+      "description": "Un comprobante por renglón: margen rojo a 64 px, raya celeste, estado por forma.",
+      "html": "<div class=\"ds-hoja\"><div class=\"ds-cols\"><span>N°</span><span>Comprobante</span><span>Total</span><span>Estado</span></div><button class=\"ds-renglon\"><span class=\"ds-n\">1</span><span><b>Factura A 00003-00012345</b><small>Distribuidora Sur · 30-71458213-6</small></span><span class=\"ds-imp\">48.250,00</span><span class=\"ds-ok\">Verificada</span></button><button class=\"ds-renglon\" aria-current=\"true\"><span class=\"ds-n\">2</span><span><b>Factura B 00001-00000987</b><small>Almacén Norte</small></span><span class=\"ds-imp ds-doble\">12.900,00</span><span class=\"ds-aviso\">Revisar</span></button><button class=\"ds-renglon\"><span class=\"ds-n\">3</span><span><b class=\"ds-lapiz\">remito-0412.pdf</b><small>1 página</small></span><span></span><span class=\"ds-sinleer\">Sin leer</span></button></div>",
+      "css": ".ds-hoja{position:relative;background:#f6f8fb;font-family: var(--font-roboto), Roboto, sans-serif;color:#1c2333} .ds-hoja::before{content:'';position:absolute;top:0;bottom:0;left:64px;width:2px;background:#d6453b;opacity:.75;pointer-events:none} .ds-cols,.ds-renglon{display:grid;grid-template-columns:64px minmax(0,1fr) 128px 112px;align-items:center;padding-right:16px} .ds-cols{height:36px;border-bottom:1px solid #c9d8ee;font-family:var(--font-roboto-condensed),'Roboto Condensed',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:12px;color:#1f3a93} .ds-cols span{padding-left:16px} .ds-cols span:nth-child(n+3){text-align:right} .ds-renglon{width:100%;min-height:64px;border:0;border-bottom:1px solid #c9d8ee;background:transparent;text-align:left;font:inherit;color:inherit;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color 100ms} .ds-renglon:hover{background:rgba(232,238,250,.6)} .ds-renglon[aria-current]{background:#e8eefa} .ds-renglon:focus-visible{outline:2px solid #1f3a93;outline-offset:-2px} .ds-n{padding-left:16px;font-size:12px;color:#5f6779} .ds-renglon b{display:block;padding-left:16px;font-size:15px;font-weight:500} .ds-renglon small{display:block;padding-left:16px;font-size:13px;color:#5f6779} .ds-imp{text-align:right;font-size:16px;font-weight:500} .ds-doble{border-bottom:4px double #8a5f00;padding-bottom:1px;justify-self:end} .ds-renglon span:last-child{text-align:right;font-size:12px;font-weight:500} .ds-ok{color:#1f7a4a} .ds-aviso{color:#8a5f00} .ds-lapiz{color:#5f6779} .ds-sinleer{color:#5f6779;text-decoration:underline;text-underline-offset:4px}"
+    },
+    {
+      "name": "Renglón de dato del cajón",
+      "kind": "custom",
+      "refersTo": "renglon-dato",
+      "description": "Rótulo a la izquierda, dato editable a la derecha, raya celeste; el dudoso con doble raya ámbar.",
+      "html": "<div class=\"ds-cajon\"><p class=\"ds-rotulo\">Importes</p><label class=\"ds-dato\"><span>Neto gravado</span><input value=\"39.876,03\"></label><label class=\"ds-dato\"><span>IVA 21 %</span><input class=\"ds-dudoso\" value=\"8.373,97\"></label><label class=\"ds-dato ds-dest\"><span>Total</span><input value=\"48.250,00\"></label></div>",
+      "css": ".ds-cajon{background:#f6f8fb;border-left:3px solid #1f3a93;padding:16px 20px;font-family: var(--font-roboto), Roboto, sans-serif;} .ds-rotulo{margin:0 0 8px;font-family:var(--font-roboto-condensed),'Roboto Condensed',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:14px;color:#1f3a93} .ds-dato{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid #c9d8ee} .ds-dato:first-of-type{border-top:1px solid #c9d8ee} .ds-dato span{width:128px;flex-shrink:0;font-size:13px;color:#5f6779} .ds-dato input{flex:1;min-width:0;height:36px;border:0;border-radius:0;background:transparent;padding:0 4px;text-align:right;font:inherit;font-size:15px;color:#1c2333;font-variant-numeric:tabular-nums} .ds-dato input:hover,.ds-dato input:focus-visible{background:#fff} .ds-dato input:focus-visible{outline:2px solid #1f3a93;outline-offset:0} .ds-dudoso{border-bottom:4px double #8a5f00 !important} .ds-dest{min-height:56px} .ds-dest span{color:#1c2333;font-weight:500} .ds-dest input{font-size:18px;font-weight:500}"
+    },
+    {
+      "name": "Etiqueta con contorno",
+      "kind": "card",
+      "refersTo": "etiqueta-contorno",
+      "description": "Un mensaje o veredicto aislado sobre la hoja; nunca para listar.",
+      "html": "<section class=\"ds-etiqueta\"><p class=\"ds-et-titulo\">Sin cheques rechazados</p><p class=\"ds-et-det\">El librador no tiene cheques rechazados informados en la Central de Deudores.</p></section>",
+      "css": ".ds-etiqueta{max-width:420px;padding:24px;background:#fff;border:1.5px solid #1f3a93;border-radius:16px;font-family: var(--font-roboto), Roboto, sans-serif;} .ds-et-titulo{margin:0;font-family:var(--font-roboto-condensed),'Roboto Condensed',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.03em;font-size:20px;color:#1f7a4a} .ds-et-det{margin:6px 0 0;font-size:14px;color:#5f6779}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La libreta del almacén",
+    "overview": "Es la misma libreta de la app (ver `apps/mobile/DESIGN.md`), abierta en la compu como libro de compras del contador. La tapa azul del cuaderno va arriba, de punta a punta, con la marca, las secciones y las acciones del lote. Abajo está la hoja fría con su margen rojo a 64 px: una planilla rayada con un renglón por comprobante y todas sus columnas (N°, comprobante y proveedor, fecha, neto, IVA, total, estado). Al elegir un renglón se abre a la derecha un cajón con borde azul de 3 px: arriba el papel escaneado, abajo los datos leídos como renglones de libreta, con rótulos condensados y el dato editable a la derecha.\n\nLa densidad es de planilla de trabajo: renglones de 64 px, cifras tabulares, nada de tarjetas ni sombras sobre la hoja. El estado se marca como en la libreta: \"Sin leer\" subrayado, \"Leyendo\" con la esquina doblada, doble raya ámbar bajo el importe dudoso (en la planilla y en el dato del cajón), verde lo listo, rojo lo que no se pudo leer. Las pantallas secundarias (Plantillas, Consultar cheque, Configuración, Usuarios) llevan la misma tapa y, sobre la hoja, el título como rótulo de cuaderno de 28 px. Ingreso, registro y \"sin acceso\" son la tapa azul de punta a punta, como el arranque de la app.\n\nDiferencias con la app que son verdad del producto: la tapa tiene dos filas en la pantalla principal (secciones arriba; \"Subir archivos\", \"Leer los pendientes\", la plantilla, el modelo, Excel y CSV abajo) porque la web lleva más controles; la columna del margen lleva el N° de orden del lote en vez de la hora, porque la web no guarda cuándo se subió cada archivo. La web no carga Caveat: la letra a lápiz no existe acá.",
+    "keyCharacteristics": [
+      "Tapa azul arriba (64 px, una o dos filas); hoja rayada abajo.",
+      "Planilla de renglones de 64 px con margen rojo a 64 px y contenido a 80 px del borde.",
+      "Cajón de detalle a la derecha (460 px en lg, 560 px desde xl) con borde azul de 3 px, sin sombra.",
+      "Mayúsculas condensadas para títulos, rótulos y encabezados de columna; Roboto con cifras tabulares para los datos.",
+      "Estado por forma (subrayado, doble raya) y color de la palabra, nunca por pastillas.",
+      "Plano: sin sombras en ninguna parte, tampoco en Clerk."
+    ],
+    "rules": [
+      {
+        "name": "La Regla del Margen Único",
+        "body": "El rojo de margen es una línea, no un acento. Si aparece en un texto, un ícono o un fondo, está mal.",
+        "section": "colors"
+      },
+      {
+        "name": "La Regla de la Tapa",
+        "body": "El azul lleno vive en la tapa (arriba, o la pantalla entera en ingreso). Sobre la hoja el azul es texto, contorno, el botón principal y la barra de \"Leyendo n de m\" del cajón; nunca un bloque decorativo.",
+        "section": "colors"
+      },
+      {
+        "name": "La Regla de una Sola Paleta",
+        "body": "Los colores salen de los tokens de `@theme` (`bg-tapa`, `text-lapiz`…), nunca de un hex suelto. La única excepción es la apariencia de Clerk en `layout.tsx`, que no lee variables de CSS y repite los mismos valores.",
+        "section": "colors"
+      },
+      {
+        "name": "La Regla de las Cifras Tabulares",
+        "body": "N° de orden, números de comprobante, fechas, importes, cuentas de chips y zoom van con cifras tabulares para que las columnas no bailen.",
+        "section": "typography"
+      },
+      {
+        "name": "La Regla del Rótulo",
+        "body": "Lo que nombra (título, sección, grupo, columna) va en condensada mayúscula azul; lo que es dato va en Roboto tinta. Nunca al revés.",
+        "section": "typography"
+      },
+      {
+        "name": "La Regla del Papel Plano",
+        "body": "Nada flota sobre la hoja. Si un elemento necesita separarse, lleva raya celeste, borde azul o va en la tapa.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** sacar los colores de los tokens de `@theme` en `app/globals.css` y armar pantallas con las piezas de `app/ui/libreta.tsx`.",
+      "**Do** alinear la hoja al renglón de 64 px y al margen de 64 px, con el contenido a 80 px.",
+      "**Do** marcar el estado con `marcaDe`: subrayado, esquina doblada, doble raya ámbar y el color de la palabra.",
+      "**Do** usar cifras tabulares en números, fechas e importes.",
+      "**Do** poner el contorno de foco de 2 px en azul sobre la hoja y en blanco sobre la tapa.",
+      "**Do** separar con raya celeste o con el borde azul de 3 px, nunca con sombra."
+    ],
+    "donts": [
+      "**Don't** usar el rojo de margen para texto, íconos o estados; el error tiene su propio rojo.",
+      "**Don't** poner sombras, ni en piezas propias ni en Clerk.",
+      "**Don't** listar comprobantes, plantillas o usuarios en tarjetas; son renglones.",
+      "**Don't** marcar estados con pastillas de color de fondo.",
+      "**Don't** pintar bloques azules dentro de la hoja fuera del botón principal y la franja de \"Leyendo\".",
+      "**Don't** escribir hex sueltos en las clases; fuera de la apariencia de Clerk, todo color es un token.",
+      "**Don't** volver al tablero gris de tres columnas con tarjetas y botones zinc."
+    ]
+  }
+}

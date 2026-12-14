@@ -50,22 +50,42 @@ export function paginasTxt(indices: number[]): string {
 }
 
 export const ESTADO_TXT: Record<Estado, string> = {
-  preparando: "Leyendo archivo",
-  esperando: "Listo para extraer",
+  preparando: "Abriendo el archivo",
+  esperando: "Sin leer",
   en_cola: "En cola",
-  extrayendo: "Extrayendo datos",
-  listo: "Listo",
-  error: "Error",
+  extrayendo: "Leyendo los datos",
+  listo: "Lista",
+  error: "No se pudo leer",
 };
 
-export const ARCA_BADGE: Record<EstadoArca["estado"], { txt: string; cls: string }> = {
-  valido: { txt: "Válido en ARCA", cls: "bg-emerald-50 text-emerald-800 ring-emerald-600/20" },
-  rechazado: { txt: "Rechazado por ARCA", cls: "bg-red-50 text-red-800 ring-red-600/20" },
-  no_verificable: { txt: "No verificable", cls: "bg-zinc-100 text-zinc-600 ring-zinc-500/15" },
-  pendiente: { txt: "ARCA pendiente", cls: "bg-amber-50 text-amber-800 ring-amber-600/20" },
-  error: { txt: "Error ARCA", cls: "bg-red-50 text-red-700 ring-red-600/20" },
-  desactivado: { txt: "ARCA desactivada", cls: "bg-zinc-100 text-zinc-500 ring-zinc-500/15" },
+/** Cómo se anota ARCA en la libreta: palabra y color de estado, sin pastillas. */
+export const ARCA_TXT: Record<EstadoArca["estado"], { txt: string; cls: string }> = {
+  valido: { txt: "Verificada en ARCA", cls: "text-ok" },
+  rechazado: { txt: "Rechazada por ARCA", cls: "text-error" },
+  no_verificable: { txt: "No se puede verificar en ARCA", cls: "text-lapiz" },
+  pendiente: { txt: "ARCA pendiente", cls: "text-aviso" },
+  error: { txt: "ARCA no respondió", cls: "text-error" },
+  desactivado: { txt: "ARCA desactivada", cls: "text-lapiz" },
 };
+
+export type Marca = "sin_leer" | "leyendo" | "lista" | "verificada" | "revisar" | "error";
+
+/**
+ * Estado de un comprobante como en la libreta de la app: "Sin leer" subrayado, "Leyendo" con la esquina,
+ * "Revisar" con doble raya ámbar bajo el importe, verde lo listo, rojo lo que no se pudo leer.
+ */
+export function marcaDe(f: Fila): { marca: Marca; txt: string; cls: string } {
+  if (f.estado === "preparando" || f.estado === "en_cola" || f.estado === "extrayendo")
+    return { marca: "leyendo", txt: f.estado === "en_cola" ? "En cola" : "Leyendo", cls: "text-lapiz" };
+  if (!f.res) {
+    if (f.estado === "error") return { marca: "error", txt: "No se pudo leer", cls: "text-error" };
+    return { marca: "sin_leer", txt: "Sin leer", cls: "text-lapiz underline underline-offset-4" };
+  }
+  if (f.res.arca.estado === "rechazado") return { marca: "revisar", txt: "Rechazada", cls: "text-error" };
+  if (f.res.advertencias.length) return { marca: "revisar", txt: "Revisar", cls: "text-aviso" };
+  if (f.res.arca.estado === "valido") return { marca: "verificada", txt: "Verificada", cls: "text-ok" };
+  return { marca: "lista", txt: "Lista", cls: "text-ok" };
+}
 
 export const TIPO_TXT: Record<string, string> = {
   factura: "Factura",
@@ -81,6 +101,13 @@ export function fmtNum(n: number | null | undefined, moneda?: string | null) {
   if (n === null || n === undefined) return "—";
   const v = n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return moneda ? `${moneda} ${v}` : v;
+}
+
+/** "30714582136" → "30-71458213-6"; lo que no es un CUIT queda como vino. */
+export function fmtCuit(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const d = id.replace(/\D/g, "");
+  return d.length === 11 ? `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}` : id;
 }
 
 export function numeroComprobante(pv: number | null, nro: number | null) {
