@@ -15,12 +15,12 @@ const URLS = {
   homologacion: {
     wsaa: "https://wsaahomo.afip.gov.ar/ws/services/LoginCms",
     wscdc: "https://wswhomo.afip.gov.ar/WSCDC/service.asmx",
-    padron: "https://awshomo.arca.gov.ar/sr-padron/webservices/personaServiceA5",
+    padron: "https://awshomo.afip.gov.ar/sr-padron/webservices/personaServiceA5",
   },
   produccion: {
     wsaa: "https://wsaa.afip.gov.ar/ws/services/LoginCms",
     wscdc: "https://servicios1.afip.gov.ar/WSCDC/service.asmx",
-    padron: "https://aws.arca.gov.ar/sr-padron/webservices/personaServiceA5",
+    padron: "https://aws.afip.gov.ar/sr-padron/webservices/personaServiceA5",
   },
 };
 
