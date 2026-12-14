@@ -10,6 +10,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   formatoCuit,
   nombrePeriodo,
+  renglonesArca,
+  resumenArca,
   totalDeuda,
   type Cheque,
   type InformeLibrador,
@@ -231,6 +233,17 @@ function Informe({ consulta }: { consulta: RespuestaConsulta }) {
         <RenglonMotivo key={i} motivo={m} />
       ))}
 
+      {consulta.arca && (
+        <Desplegable titulo="Inscripción en ARCA" resumen={resumenArca(consulta.arca)}>
+          {renglonesArca(consulta.arca).map((m, i) => (
+            <RenglonMotivo key={i} motivo={m} />
+          ))}
+          <Renglon>
+            <Text style={{ fontSize: 12, lineHeight: 17, color: L.lapiz }}>Dice si tiene que aportar, no si pagó: los pagos solo los ve el titular con su clave fiscal.</Text>
+          </Renglon>
+        </Desplegable>
+      )}
+
       {informe.deudas.length > 0 && (
         <Desplegable titulo="Deuda por entidad" resumen={`${importe(total.monto).replace(/,00$/, "")} · ${total.bancos} ${total.bancos === 1 ? "entidad" : "entidades"}`}>
           {informe.deudas.map((d) => (
@@ -278,8 +291,11 @@ function Informe({ consulta }: { consulta: RespuestaConsulta }) {
           No pudimos traer {informe.faltan.map((f) => ({ deudas: "las deudas", historia: "la historia", rechazados: "los cheques rechazados", denuncia: "si está denunciado" })[f]).join(", ")}. Probá de nuevo en un rato.
         </Text>
       )}
+      {consulta.arcaError && (
+        <Text style={{ fontSize: 13, color: L.aviso, paddingTop: 12, paddingLeft: L.margenX + 14, paddingRight: 20 }}>No pudimos traer la inscripción en ARCA. Probá de nuevo en un rato.</Text>
+      )}
       <Text style={{ fontSize: 12, lineHeight: 17, color: L.lapiz, paddingTop: 12, paddingLeft: L.margenX + 14, paddingRight: 20 }}>
-        BCRA, Central de Deudores{informe.periodo ? ` · datos a ${nombrePeriodo(informe.periodo)}` : ""}. Las entidades informan una vez por mes. Es una ayuda para decidir, no una garantía de cobro.
+        BCRA, Central de Deudores{informe.periodo ? ` · datos a ${nombrePeriodo(informe.periodo)}` : ""}. Las entidades informan una vez por mes.{consulta.arca ? " Inscripción: padrón de ARCA." : ""} Es una ayuda para decidir, no una garantía de cobro.
       </Text>
     </View>
   );
@@ -352,6 +368,7 @@ function QueTeDecimos() {
     ["banco", "Cómo paga sus deudas", "Bancos, tarjetas y otras entidades: situación del 1 al 5"],
     ["bloqueado", "Cheques rechazados", "Sin fondos, y si después los pagó"],
     ["tendencia", "Si viene mejorando o empeorando", "Los últimos 24 meses"],
+    ["credencial", "Si aporta a la seguridad social", "Monotributo, autónomos o empleador, según ARCA"],
     ["denuncia", "Si el cheque está denunciado", "Solo escaneando el cheque"],
   ];
   return (

@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { categoriaMonotributo, renglonesArca } from "@lector/core/cheque";
+import { parsearPersona } from "../lib/arca/padron";
+
+const sobre = (cuerpo: string) => `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
+<ns2:getPersona_v2Response xmlns:ns2="http://a5.soap.ws.server.puc.sr/"><personaReturn>${cuerpo}</personaReturn></ns2:getPersona_v2Response></soap:Body></soap:Envelope>`;
+
+const generales = (extra = "") => `<datosGenerales><apellido>GOMEZ</apellido><estadoClave>ACTIVO</estadoClave><idPersona>27015942210</idPersona>
+<nombre>JAZMIN</nombre><tipoClave>CUIT</tipoClave><tipoPersona>FISICA</tipoPersona>${extra}</datosGenerales>`;
+
+describe("parsearPersona", () => {
+  it("monotributista con categoría", () => {
+    const s = parsearPersona(
+      sobre(`${generales()}<datosMonotributo>
+        <categoriaMonotributo><descripcionCategoria>B LOCACIONES DE SERVICIO</descripcionCategoria><idCategoria>36</idCategoria><idImpuesto>20</idImpuesto><periodo>201804</periodo></categoriaMonotributo>
+        <impuesto><descripcionImpuesto>MONOTRIBUTO</descripcionImpuesto><idImpuesto>20</idImpuesto><periodo>201803</periodo></impuesto>
+      </datosMonotributo>`),
+    );
+    expect(s).toMatchObject({ existe: true, activa: true, tipoPersona: "FISICA", nombre: "GOMEZ JAZMIN", autonomo: null, empleador: null });
+    expect(s.monotributo).toEqual({ categoria: "B LOCACIONES DE SERVICIO", desde: "201803" });
+  });
+
+  it("autónomo y empleador en el régimen general", () => {
+    const s = parsearPersona(
+      sobre(`${generales()}<datosRegimenGeneral>
+        <impuesto><descripcionImpuesto>IVA</descripcionImpuesto><idImpuesto>30</idImpuesto><periodo>200705</periodo></impuesto>
+        <impuesto><descripcionImpuesto>EMPLEADOR-APORTES SEG.
+SOCIAL</descripcionImpuesto><idImpuesto>301</idImpuesto><periodo>201001</periodo></impuesto>
+        <impuesto><descripcionImpuesto>APORTES SEG.SOCIAL AUTONOMOS</descripcionImpuesto><idImpuesto>308</idImpuesto><periodo>200512</periodo></impuesto>
+        <categoriaAutonomo><descripcionCategoria>T1 CAT I INGRESOS &lt; 25000</descripcionCategoria><idCategoria>1</idCategoria><idImpuesto>308</idImpuesto><periodo>200512</periodo></categoriaAutonomo>
+      </datosRegimenGeneral>`),
+    );
+    expect(s.monotributo).toBeNull();
+    expect(s.autonomo).toEqual({ categoria: "T1 CAT I INGRESOS < 25000", desde: "200512" });
+    expect(s.empleador).toEqual({ desde: "201001" });
+  });
+
+  it("sociedad: usa la razón social", () => {
+    const s = parsearPersona(sobre(`<datosGenerales><razonSocial>FERRETERIA DON ALDO SRL</razonSocial><estadoClave>INACTIVO</estadoClave><tipoPersona>JURIDICA</tipoPersona></datosGenerales>`));
+    expect(s).toMatchObject({ nombre: "FERRETERIA DON ALDO SRL", activa: false, tipoPersona: "JURIDICA" });
+  });
+
+  it("CUIT que no existe, como falla o como error de constancia", () => {
+    expect(parsearPersona(`<soap:Envelope><soap:Body><soap:Fault><faultstring>No existe persona con ese Id</faultstring></soap:Fault></soap:Body></soap:Envelope>`).existe).toBe(false);
+    expect(parsearPersona(sobre(`<errorConstancia><error>No existe persona con ese Id</error><idPersona>12345678901</idPersona></errorConstancia>`)).existe).toBe(false);
+  });
+
+  it("constancia bloqueada: vienen los datos y el aviso", () => {
+    const s = parsearPersona(sobre(`${generales()}<errorConstancia><error>Domicilio Incompleto</error></errorConstancia>`));
+    expect(s.existe).toBe(true);
+    expect(s.avisos).toEqual(["Domicilio Incompleto"]);
+  });
+
+  it("otras fallas de ARCA se informan", () => {
+    expect(() => parsearPersona(`<soap:Fault><faultstring>No autorizado</faultstring></soap:Fault>`)).toThrow(/No autorizado/);
+  });
+});
+
+describe("renglonesArca", () => {
+  const base = { existe: true, activa: true, tipoPersona: "FISICA" as const, nombre: "X", monotributo: null, autonomo: null, empleador: null, avisos: [] };
+
+  it("monotributo", () => {
+    const [r] = renglonesArca({ ...base, monotributo: { categoria: "B LOCACIONES DE SERVICIO", desde: "201803" } });
+    expect(r).toEqual({ tono: "bien", titulo: "Monotributo, categoría B", detalle: "Locaciones de servicio · la cuota incluye jubilación y obra social · desde marzo 2018" });
+  });
+
+  it("persona sin monotributo ni autónomos", () => {
+    expect(renglonesArca(base).map((r) => r.titulo)).toEqual(["No aporta por su cuenta"]);
+  });
+
+  it("sociedad empleadora e inactiva", () => {
+    const r = renglonesArca({ ...base, tipoPersona: "JURIDICA", activa: false, empleador: { desde: null } });
+    expect(r.map((x) => x.titulo)).toEqual(["El CUIT está inactivo en ARCA", "Es empleador"]);
+  });
+
+  it("no existe", () => {
+    expect(renglonesArca({ ...base, existe: false })[0].tono).toBe("mal");
+  });
+
+  it("categoriaMonotributo", () => {
+    expect(categoriaMonotributo("H VENTA DE COSAS MUEBLES")).toEqual({ letra: "H", rubro: "Venta de cosas muebles" });
+    expect(categoriaMonotributo("B MONOTRIBUTO SOCIAL")).toEqual({ letra: "B", rubro: "Monotributo social" });
+    expect(categoriaMonotributo(null)).toEqual({ letra: null, rubro: null });
+  });
+});
+
+describe("resumenArca", () => {
+  const base = { existe: true, activa: true, tipoPersona: "FISICA" as const, nombre: "X", monotributo: null, autonomo: null, empleador: null, avisos: [] };
+  it("arma el resumen", async () => {
+    const { resumenArca } = await import("@lector/core/cheque");
+    expect(resumenArca({ ...base, monotributo: { categoria: "D VENTA DE COSAS MUEBLES", desde: null }, empleador: { desde: null } })).toBe("Monotributo D · Empleador");
+    expect(resumenArca(base)).toBe("No aporta por su cuenta");
+    expect(resumenArca({ ...base, tipoPersona: "JURIDICA" })).toBe("Sin empleados");
+    expect(resumenArca({ ...base, activa: false })).toBe("CUIT inactivo");
+  });
+});

@@ -8,6 +8,8 @@ import { Esquina, claseBoton } from "../ui/libreta";
 import {
   formatoCuit,
   nombrePeriodo,
+  renglonesArca,
+  resumenArca,
   totalDeuda,
   type Cheque,
   type InformeLibrador,
@@ -168,6 +170,7 @@ export default function ConsultaCheque() {
                 ["Cómo paga sus deudas", "Bancos, tarjetas y otras entidades: situación del 1 al 5"],
                 ["Cheques rechazados", "Sin fondos, y si después los pagó"],
                 ["Si viene mejorando o empeorando", "Los últimos 24 meses"],
+                ["Si aporta a la seguridad social", "Monotributo, autónomos o empleador, según ARCA"],
                 ["Si el cheque está denunciado", "Solo con la foto del cheque"],
               ].map(([t, d]) => (
                 <li key={t} className="px-4 py-3">
@@ -219,6 +222,21 @@ function Resultado({ consulta, cheque, onOtra }: { consulta: RespuestaConsulta; 
           ))}
         </ul>
       </section>
+
+      {consulta.arca && (
+        <Desplegable titulo="Inscripción en ARCA" resumen={resumenArca(consulta.arca)}>
+          {renglonesArca(consulta.arca).map((m, i) => (
+            <li key={i} className="flex gap-4 px-4 py-3 text-sm">
+              <span className={`w-10 shrink-0 pt-0.5 text-xs font-medium ${TONO[m.tono].cls}`}>{TONO[m.tono].palabra}</span>
+              <div>
+                <p className="font-medium text-tinta">{m.titulo}</p>
+                {m.detalle && <p className="text-lapiz">{m.detalle}</p>}
+              </div>
+            </li>
+          ))}
+          <li className="px-4 py-3 text-xs text-lapiz">Dice si tiene que aportar, no si pagó: los pagos solo los ve el titular con su clave fiscal.</li>
+        </Desplegable>
+      )}
 
       {informe.deudas.length > 0 && (
         <Desplegable titulo="Deuda por entidad" resumen={`${pesos(total.monto)} · ${total.bancos} ${total.bancos === 1 ? "entidad" : "entidades"}`}>
@@ -283,8 +301,9 @@ function Resultado({ consulta, cheque, onOtra }: { consulta: RespuestaConsulta; 
           No pudimos traer {informe.faltan.map((f) => ({ deudas: "las deudas", historia: "la historia", rechazados: "los cheques rechazados", denuncia: "si está denunciado" })[f]).join(", ")}. Probá de nuevo en un rato.
         </p>
       )}
+      {consulta.arcaError && <p className="text-sm text-aviso">No pudimos traer la inscripción en ARCA. Probá de nuevo en un rato.</p>}
       <p className="text-xs text-lapiz">
-        BCRA, Central de Deudores{informe.periodo ? ` · datos a ${nombrePeriodo(informe.periodo)}` : ""}. Las entidades informan una vez por mes. Es una ayuda para decidir, no una garantía de cobro.
+        BCRA, Central de Deudores{informe.periodo ? ` · datos a ${nombrePeriodo(informe.periodo)}` : ""}. Las entidades informan una vez por mes.{consulta.arca ? " Inscripción: padrón de ARCA." : ""} Es una ayuda para decidir, no una garantía de cobro.
       </p>
       <button
         onClick={onOtra}

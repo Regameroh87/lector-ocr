@@ -88,6 +88,10 @@ export interface Veredicto {
 export interface RespuestaConsulta {
   informe: InformeLibrador;
   veredicto: Veredicto;
+  /** Inscripción en ARCA. null/ausente si el servidor no tiene ARCA configurada. */
+  arca?: SituacionArca | null;
+  /** Si ARCA no respondió (el resto del informe vale igual). */
+  arcaError?: string | null;
 }
 
 /** POST /api/cheque (foto del cheque). */
@@ -262,4 +266,77 @@ export function evaluarRiesgo(inf: InformeLibrador, hoy: Date = new Date()): Ver
 export function totalDeuda(deudas: DeudaBanco[]): { monto: number; bancos: number } {
   const con = deudas.filter((d) => d.situacion > 0);
   return { monto: con.reduce((a, d) => a + d.monto, 0), bancos: con.length };
+}
+
+// ── Inscripción en ARCA (padrón, constancia de inscripción) ─────────────────────────────
+// Dice si el librador está inscripto para aportar a la seguridad social (monotributo, autónomos)
+// y si es empleador. No dice si pagó: los pagos solo los ve el titular con su clave fiscal.
+
+export interface InscripcionArca {
+  /** Descripción de la categoría tal como la da ARCA, ej. "B LOCACIONES DE SERVICIO". */
+  categoria: string | null;
+  /** Desde cuándo, AAAAMM. */
+  desde: string | null;
+}
+
+export interface SituacionArca {
+  /** false si ARCA no tiene a nadie con ese CUIT. */
+  existe: boolean;
+  activa: boolean | null; // estadoClave ACTIVO
+  tipoPersona: "FISICA" | "JURIDICA" | null;
+  nombre: string | null;
+  monotributo: InscripcionArca | null;
+  autonomo: InscripcionArca | null;
+  empleador: { desde: string | null } | null;
+  /** Avisos de ARCA (constancia bloqueada, datos incompletos…). */
+  avisos: string[];
+}
+
+/** "B LOCACIONES DE SERVICIO" → { letra: "B", rubro: "Locaciones de servicio" }. */
+export function categoriaMonotributo(desc: string | null): { letra: string | null; rubro: string | null } {
+  const m = desc?.trim().match(/^([A-K])\b\s*(.*)$/i);
+  if (!m) return { letra: null, rubro: desc?.trim() || null };
+  const rubro = m[2].trim().toLowerCase();
+  return { letra: m[1].toUpperCase(), rubro: rubro ? rubro[0].toUpperCase() + rubro.slice(1) : null };
+}
+
+/** Renglones para mostrar la inscripción, con el mismo tono que los motivos del semáforo. No cambian el semáforo. */
+export function renglonesArca(s: SituacionArca): Motivo[] {
+  if (!s.existe) return [{ tono: "mal", titulo: "ARCA no tiene este CUIT", detalle: "Revisá los números" }];
+  const filas: Motivo[] = [];
+  const desde = (p: string | null) => (p && /^\d{6}$/.test(p) ? `Desde ${nombrePeriodo(p)}` : null);
+  if (s.activa === false) filas.push({ tono: "mal", titulo: "El CUIT está inactivo en ARCA", detalle: null });
+
+  if (s.monotributo) {
+    const { letra, rubro } = categoriaMonotributo(s.monotributo.categoria);
+    filas.push({
+      tono: "bien",
+      titulo: letra ? `Monotributo, categoría ${letra}` : "Monotributista",
+      detalle: [rubro, "la cuota incluye jubilación y obra social", desde(s.monotributo.desde)?.toLowerCase()].filter(Boolean).join(" · ") || null,
+    });
+  }
+  if (s.autonomo) {
+    filas.push({ tono: "bien", titulo: "Inscripto en autónomos", detalle: [s.autonomo.categoria, desde(s.autonomo.desde)].filter(Boolean).join(" · ") || null });
+  }
+  if (!s.monotributo && !s.autonomo && s.tipoPersona !== "JURIDICA") {
+    filas.push({ tono: "info", titulo: "No aporta por su cuenta", detalle: "Ni monotributo ni autónomos. Puede trabajar en relación de dependencia" });
+  }
+  if (s.empleador) filas.push({ tono: "info", titulo: "Es empleador", detalle: [s.tipoPersona === "JURIDICA" ? "Declara aportes de su personal" : "Declara aportes de sus empleados", desde(s.empleador.desde)?.toLowerCase()].filter(Boolean).join(" · ") });
+  for (const a of s.avisos) filas.push({ tono: "ojo", titulo: "Aviso de ARCA", detalle: a });
+  return filas;
+}
+
+/** Lo que va al lado del rótulo "Inscripción en ARCA", para leerlo sin abrirlo. */
+export function resumenArca(s: SituacionArca): string {
+  if (!s.existe) return "No figura";
+  if (s.activa === false) return "CUIT inactivo";
+  const partes: string[] = [];
+  if (s.monotributo) {
+    const { letra } = categoriaMonotributo(s.monotributo.categoria);
+    partes.push(letra ? `Monotributo ${letra}` : "Monotributo");
+  }
+  if (s.autonomo) partes.push("Autónomo");
+  if (s.empleador) partes.push("Empleador");
+  if (!partes.length) return s.tipoPersona === "JURIDICA" ? "Sin empleados" : "No aporta por su cuenta";
+  return partes.join(" · ");
 }

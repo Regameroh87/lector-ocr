@@ -1,6 +1,9 @@
 import { exigirAcceso } from "@/lib/auth/acceso";
 import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { informeLibrador } from "@/lib/bcra";
+import { getArcaConfig } from "@/lib/arca/config";
+import { situacionEnArca } from "@/lib/arca/padron";
+import { arcaHabilitadaEnServidor } from "@/lib/arca/verificar";
 import { extraerCheque } from "@/lib/cheque";
 import { getModeloConfig, modeloPorDefecto } from "@/lib/models";
 import { evaluarRiesgo, type RespuestaChequeLeido, type RespuestaConsulta } from "@lector/core/cheque";
@@ -15,9 +18,22 @@ function limpiarCuit(x: unknown): string | null {
   return cuitValido(s) ? s : null;
 }
 
+/** Inscripción en ARCA. Sin certificado (o con ARCA apagada) no se muestra; si falla, el informe del BCRA sale igual. */
+async function consultarArca(cuit: string): Promise<Pick<RespuestaConsulta, "arca" | "arcaError">> {
+  if (!arcaHabilitadaEnServidor()) return { arca: null, arcaError: null };
+  try {
+    const cfg = getArcaConfig();
+    if (!cfg) return { arca: null, arcaError: null };
+    return { arca: await situacionEnArca(cfg, cuit), arcaError: null };
+  } catch (err) {
+    console.error("[cheque] padrón ARCA", err);
+    return { arca: null, arcaError: "No pudimos consultar ARCA. Probá de nuevo en un rato." };
+  }
+}
+
 async function consultar(cuit: string, cheque?: { codigoBanco: number; numero: number } | null): Promise<RespuestaConsulta> {
-  const informe = await informeLibrador(cuit, cheque);
-  return { informe, veredicto: evaluarRiesgo(informe) };
+  const [informe, arca] = await Promise.all([informeLibrador(cuit, cheque), consultarArca(cuit)]);
+  return { informe, veredicto: evaluarRiesgo(informe), ...arca };
 }
 
 // GET ?cuit=30712345671[&banco=7&numero=75239501]: consulta al librador. Gratis (no descuenta lecturas).

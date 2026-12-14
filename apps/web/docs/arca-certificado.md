@@ -17,13 +17,13 @@ Reemplazá el nombre y el CUIT. **`arca.key` es secreta**: no la compartas ni la
 
 1. Entrá a ARCA con clave fiscal y adherí el servicio **"WSASS - Autogestión Certificados Homologación"**.
 2. En WSASS: *Nuevo certificado* → pegá el contenido de `arca.csr` → copiá el certificado que te devuelve en `certs/arca.crt`.
-3. En WSASS: *Crear autorización a servicio* → elegí el certificado, tu CUIT y el servicio **`wscdc`**.
+3. En WSASS: *Crear autorización a servicio* → elegí el certificado, tu CUIT y el servicio **`wscdc`**. Repetí con **`ws_sr_constancia_inscripcion`** (inscripción del librador en *Consultar cheque*).
 
 ## 2b. Producción
 
 1. Con clave fiscal (nivel 3), adherí **"Administración de Certificados Digitales"**.
 2. Agregá un alias, subí `arca.csr` y descargá el certificado como `certs/arca.crt`.
-3. En **"Administrador de Relaciones de Clave Fiscal"** → *Nueva relación* → buscá el servicio **"Constatación de Comprobantes" (wscdc)** y asignalo al certificado (alias) que creaste.
+3. En **"Administrador de Relaciones de Clave Fiscal"** → *Nueva relación* → buscá el servicio **"Constatación de Comprobantes" (wscdc)** y asignalo al certificado (alias) que creaste. Hacé otra relación con **"ARCA - WS Consulta Constancia de Inscripción" (ws_sr_constancia_inscripcion)**: sin ella *Consultar cheque* muestra el BCRA pero no la inscripción en ARCA.
 
 ## 3. Configurar la app
 

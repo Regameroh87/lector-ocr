@@ -7,16 +7,20 @@ export interface ArcaConfig {
   env: "homologacion" | "produccion";
   wsaaUrl: string;
   wscdcUrl: string;
+  /** Padrón, constancia de inscripción (ws_sr_constancia_inscripcion). */
+  padronUrl: string;
 }
 
 const URLS = {
   homologacion: {
     wsaa: "https://wsaahomo.afip.gov.ar/ws/services/LoginCms",
     wscdc: "https://wswhomo.afip.gov.ar/WSCDC/service.asmx",
+    padron: "https://awshomo.arca.gov.ar/sr-padron/webservices/personaServiceA5",
   },
   produccion: {
     wsaa: "https://wsaa.afip.gov.ar/ws/services/LoginCms",
     wscdc: "https://servicios1.afip.gov.ar/WSCDC/service.asmx",
+    padron: "https://aws.arca.gov.ar/sr-padron/webservices/personaServiceA5",
   },
 };
 
@@ -40,5 +44,6 @@ export function getArcaConfig(): ArcaConfig | null {
     env,
     wsaaUrl: process.env.ARCA_WSAA_URL || URLS[env].wsaa,
     wscdcUrl: process.env.ARCA_WSCDC_URL || URLS[env].wscdc,
+    padronUrl: process.env.ARCA_PADRON_URL || URLS[env].padron,
   };
 }
