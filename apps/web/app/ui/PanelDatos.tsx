@@ -132,6 +132,7 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
               {fila.pre ? "No se pudieron leer los datos" : "No se pudo abrir el archivo"}
             </p>
             <p className="mt-1 break-words text-lapiz">{fila.error}</p>
+            {fila.sinCupo && <LinkPro />}
           </div>
           <div className="px-5 py-4">{control(fila.pre ? "Probar de nuevo" : "Volver a abrir el archivo", true)}</div>
         </Contenedor>
@@ -214,7 +215,10 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
       {fila.error && !ocupado && (
         <p className="flex items-start gap-2 border-b border-renglon px-5 py-2.5 text-[13px] text-error" role="alert">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <span>La última lectura falló ({fila.error}). Quedan los datos anteriores.</span>
+          <span>
+            La última lectura falló ({fila.error}). Quedan los datos anteriores.
+            {fila.sinCupo && <LinkPro />}
+          </span>
         </p>
       )}
       {fila.nota && <div className="border-b border-renglon px-5 py-2.5"><Aviso>{fila.nota}</Aviso></div>}
@@ -535,5 +539,14 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
         {texto}
       </button>
     </div>
+  );
+}
+
+/** Abre Papelito Pro en otra pestaña, para no perder el lote que está en esta. */
+function LinkPro() {
+  return (
+    <a href="/planes" target="_blank" rel="noopener" className="mt-2 block w-fit rounded text-sm font-semibold text-tapa underline underline-offset-4 hover:text-tapa-hondo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tapa">
+      Pasarte a Papelito Pro
+    </a>
   );
 }

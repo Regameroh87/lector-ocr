@@ -144,7 +144,16 @@ export default function Planes() {
             <>
               <Titulo titulo="Ya sos Pro" bajada={`Leé todos los comprobantes que quieras, hasta ${PRO_TOPE_DIARIO} por día.`} />
               <Suscripcion info={info} venceServidor={cupo?.proVence ?? null} />
-              <AccionHoja icono="info" texto="Administrar suscripción" detalle={`Cambiar de plan o cancelar en ${TIENDA}`} onPress={administrar} />
+              {/* Pro pagado en la web o regalado: no hay nada que administrar en la tienda. */}
+              {cupo?.proOrigen === "web" || cupo?.proOrigen === "regalo" ? (
+                <Renglon>
+                  <Text style={{ fontSize: 14, color: L.lapiz }}>
+                    {cupo.proOrigen === "web" ? "Lo pagaste con Mercado Pago: se cambia o se cancela desde Papelito en la compu." : "Te lo regalamos: no se te cobra nada."}
+                  </Text>
+                </Renglon>
+              ) : (
+                <AccionHoja icono="info" texto="Administrar suscripción" detalle={`Cambiar de plan o cancelar en ${TIENDA}`} onPress={administrar} />
+              )}
             </>
           ) : (
             <>

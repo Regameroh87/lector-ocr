@@ -23,6 +23,8 @@ export interface Fila {
   /** modelo con el que se está extrayendo ahora */
   modeloEnCurso?: string;
   error?: string;
+  /** El último error fue por falta de cupo (402): se ofrece Papelito Pro. */
+  sinCupo?: boolean;
   res?: RespuestaExtraccion;
   /** Si el comprobante salió de un PDF con varios: índices (base 0) de sus páginas en el PDF original. */
   paginasOrigen?: number[];

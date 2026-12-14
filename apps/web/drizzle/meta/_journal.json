@@ -22,6 +22,13 @@
       "when": 1796866538422,
       "tag": "0002_lecturas",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797240505753,
+      "tag": "0003_suscripciones_mp",
+      "breakpoints": true
     }
   ]
 }

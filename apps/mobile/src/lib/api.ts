@@ -101,6 +101,8 @@ export interface Cupo {
   /** Las lecturas de regalo de todos están en pausa hasta el mes que viene. */
   pausaGratis: boolean;
   proVence: string | null;
+  /** Dónde se pagó el Pro: "tienda", "web" (Mercado Pago, se administra en la web) o "regalo". Falta en servidores viejos. */
+  proOrigen?: "tienda" | "web" | "regalo" | null;
 }
 
 export function leerCupo(getToken: ObtenerToken) {

@@ -12,6 +12,12 @@ import {
   PRO_TOPE_DIARIO,
   REGALO_LECTURAS,
   type EstadoCupo,
+  leerProWeb,
+  origenPro,
+  planDeFrecuencia,
+  proWebVigente,
+  venceTrasCobro,
+  GRACIA_WEB_DIAS,
 } from "../lib/planes";
 
 const base: EstadoCupo = { plan: "gratis", regaloUsado: 0, gastoGratisMes: 0, presupuestoGratis: 10, lecturasHoy: 0 };
@@ -117,5 +123,44 @@ describe("webhook de RevenueCat", () => {
     expect(proDelEvento({ ...compra, type: "TEST" }, null)).toBeNull();
     expect(proDelEvento({ ...compra, entitlement_ids: ["otro"] }, null)).toBeNull();
     expect(proDelEvento({ ...compra, expiration_at_ms: null }, null)).toBeNull();
+  });
+});
+
+describe("suscripción por la web (Mercado Pago)", () => {
+  const web = { preapproval: "abc", plan: "mensual" as const, estado: "authorized" as const, vence: "2026-12-20T00:00:00.000Z" };
+
+  it("lee lo guardado en Clerk e ignora basura", () => {
+    expect(leerProWeb({ proWeb: web })).toEqual(web);
+    expect(leerProWeb({ proWeb: { ...web, vence: null } })?.vence).toBeNull();
+    expect(leerProWeb({ proWeb: { ...web, plan: "semanal" } })).toBeNull();
+    expect(leerProWeb({ proWeb: { ...web, estado: "raro" } })).toBeNull();
+    expect(leerProWeb({})).toBeNull();
+  });
+
+  it("da Pro mientras no venció, aunque esté cancelada", () => {
+    expect(planDe({ admin: false, pro: null, proWeb: web }, AHORA)).toBe("pro");
+    expect(planDe({ admin: false, pro: null, proWeb: { ...web, estado: "cancelled" } }, AHORA)).toBe("pro");
+    expect(planDe({ admin: false, pro: null, proWeb: { ...web, vence: "2026-12-01T00:00:00Z" } }, AHORA)).toBe("gratis");
+    expect(proWebVigente({ ...web, estado: "pending", vence: null }, AHORA)).toBe(false);
+  });
+
+  it("un cobro aprobado paga el período más la gracia, sin achicar lo ya pagado", () => {
+    const cobro = new Date("2026-12-09T12:00:00Z");
+    expect(venceTrasCobro("mensual", cobro, null)).toBe(new Date(Date.UTC(2027, 0, 9 + GRACIA_WEB_DIAS, 12)).toISOString());
+    expect(venceTrasCobro("anual", cobro, null)).toBe(new Date(Date.UTC(2027, 11, 9 + GRACIA_WEB_DIAS, 12)).toISOString());
+    expect(venceTrasCobro("mensual", cobro, "2028-01-01T00:00:00.000Z")).toBe("2028-01-01T00:00:00.000Z");
+    // El mismo aviso dos veces da lo mismo.
+    const una = venceTrasCobro("mensual", cobro, null);
+    expect(venceTrasCobro("mensual", cobro, una)).toBe(una);
+  });
+
+  it("reconoce el plan por la frecuencia y el origen del Pro", () => {
+    expect(planDeFrecuencia(12, "months")).toBe("anual");
+    expect(planDeFrecuencia(1, "months")).toBe("mensual");
+    const tienda = { vence: "2027-01-01T00:00:00Z", evento: 1 };
+    expect(origenPro({ pro: tienda, proWeb: web }, AHORA)).toBe("tienda");
+    expect(origenPro({ pro: null, proWeb: web }, AHORA)).toBe("web");
+    expect(origenPro({ pro: null, regalo: { vence: null, desde: "2026-01-01T00:00:00Z" } }, AHORA)).toBe("regalo");
+    expect(origenPro({ pro: null }, AHORA)).toBeNull();
   });
 });

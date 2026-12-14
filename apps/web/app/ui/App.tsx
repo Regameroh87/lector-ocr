@@ -148,12 +148,17 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         if (r.status === 401) router.push("/sign-in"); // la sesión venció
         if (r.status === 413) throw new Error("El comprobante pesa demasiado aun comprimido (máx. 4,5 MB por envío). Probá subirlo en menos páginas o a menor resolución.");
         const json = await r.json();
+        if (r.status === 402) {
+          // Sin lecturas: se ofrece Pro sin sacar a la persona del lote (lo abre en otra pestaña).
+          actualizar(id, (f) => ({ estado: f.res ? "listo" : "error", error: json.error ?? "No te quedan lecturas.", sinCupo: true, modeloEnCurso: undefined }));
+          return;
+        }
         if (!r.ok) throw new Error(json.error ?? `HTTP ${r.status}`);
-        actualizar(id, { estado: "listo", res: json as RespuestaExtraccion, modeloEnCurso: undefined, plantillaUsada: plantilla ? { id: plantilla.id, nombre: plantilla.nombre } : null });
+        actualizar(id, { estado: "listo", sinCupo: undefined, res: json as RespuestaExtraccion, modeloEnCurso: undefined, plantillaUsada: plantilla ? { id: plantilla.id, nombre: plantilla.nombre } : null });
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         // Si ya había datos, se conservan y se muestra el error aparte.
-        actualizar(id, (f) => ({ estado: f.res ? "listo" : "error", error, modeloEnCurso: undefined }));
+        actualizar(id, (f) => ({ estado: f.res ? "listo" : "error", error, sinCupo: undefined, modeloEnCurso: undefined }));
       }
     },
     [actualizar, router],
@@ -367,21 +372,25 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         activa="/"
         admin={esAdmin}
         debajo={
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 sm:px-6">
-            <label className={claseBotonTapa("principal", "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white")}>
-              <Upload className="size-4" aria-hidden />
-              Subir archivos
-              <input
-                type="file"
-                multiple
-                accept="application/pdf,image/*"
-                className="sr-only"
-                onChange={(e) => {
-                  if (e.target.files) agregar(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </label>
+          // En el teléfono, sin comprobantes la fila queda vacía (Modelo y Plantilla solo se ven en pantallas anchas).
+          <div className={`${filas.length === 0 ? "hidden md:flex" : "flex"} flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 sm:px-6`}>
+            {/* Sin comprobantes, el botón grande de la hoja vacía es el único para subir. */}
+            {filas.length > 0 && (
+              <label className={claseBotonTapa("principal", "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white")}>
+                <Upload className="size-4" aria-hidden />
+                Subir archivos
+                <input
+                  type="file"
+                  multiple
+                  accept="application/pdf,image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    if (e.target.files) agregar(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            )}
             {pendientes.length > 0 && (
               <button onClick={extraerPendientes} className={claseBotonTapa("secundario")}>
                 <Play className="size-4" aria-hidden />

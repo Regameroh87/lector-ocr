@@ -2,6 +2,7 @@
 // Una pantalla nueva se arma con estas piezas, no con estilos sueltos.
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
+import MostrarSeccionActiva from "./MostrarSeccionActiva";
 
 /** El barquito de papel de la marca (mismo dibujo que `MarcaBarquito` de la app). */
 export function MarcaBarquito({ tam = 28 }: { tam?: number }) {
@@ -40,6 +41,7 @@ const SECCIONES = [
   { href: "/plantillas", txt: "Plantillas" },
   { href: "/cheque", txt: "Consultar cheque" },
   { href: "/configuracion", txt: "Configuración" },
+  { href: "/planes", txt: "Papelito Pro" },
 ] as const;
 
 export type Seccion = (typeof SECCIONES)[number]["href"] | "/admin";
@@ -74,6 +76,7 @@ export function Tapa({ activa, admin, children, debajo }: { activa?: Seccion; ad
               </Link>
             );
           })}
+          <MostrarSeccionActiva />
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {children}

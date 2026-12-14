@@ -1,6 +1,6 @@
 import "server-only";
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { leerPro, leerProRegalado, type ProGuardado, type ProRegalado } from "../planes";
+import { leerPro, leerProRegalado, leerProWeb, type ProGuardado, type ProRegalado, type ProWeb } from "../planes";
 import { leerAdmin, leerGuardado, resolverAcceso, type OrigenAcceso } from "./permitidos";
 
 export { leerGuardado };
@@ -18,6 +18,8 @@ export interface Acceso {
   pro: ProGuardado | null;
   /** Pro regalado desde /admin (null si no tiene). */
   regalo: ProRegalado | null;
+  /** Suscripción por la web (Mercado Pago), guardada por su webhook (null si nunca se suscribió ahí). */
+  proWeb: ProWeb | null;
 }
 
 /** Todo sale de la metadata pública del usuario en Clerk. `fresco`: saltea la cache (p. ej. alguien que recién se pasó a Pro y otra instancia lo tenía guardado). */
@@ -26,7 +28,7 @@ export async function accesoDe(userId: string, { fresco = false } = {}): Promise
   if (!fresco && c && c.hasta > Date.now()) return c.valor;
   const { publicMetadata: meta } = await (await clerkClient()).users.getUser(userId);
   const admin = leerAdmin(meta);
-  const valor: Acceso = { ...resolverAcceso({ admin, guardado: leerGuardado(meta) }), admin, pro: leerPro(meta), regalo: leerProRegalado(meta) };
+  const valor: Acceso = { ...resolverAcceso({ admin, guardado: leerGuardado(meta) }), admin, pro: leerPro(meta), regalo: leerProRegalado(meta), proWeb: leerProWeb(meta) };
   cache.set(userId, { valor, hasta: Date.now() + CACHE_MS });
   return valor;
 }

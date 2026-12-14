@@ -6,6 +6,7 @@ import { getDb, schema } from "./db";
 import {
   COSTO_SIN_PRECIO_USD,
   decidirCupo,
+  origenPro,
   planDe,
   presupuestoGratisUsd,
   regaloRestante,
@@ -75,12 +76,15 @@ export async function registrarLectura(userId: string, plan: Plan, tipo: TipoLec
 export async function resumenCupo(userId: string) {
   const acceso = await accesoDe(userId);
   const plan = planDe(acceso);
+  const origen = origenPro(acceso);
   const estado = await estadoCupo(userId, plan);
   return {
     plan,
     regaloTotal: REGALO_LECTURAS,
     regaloRestante: plan === "gratis" ? regaloRestante(estado.regaloUsado) : null,
     pausaGratis: plan === "gratis" && estado.gastoGratisMes >= estado.presupuestoGratis,
-    proVence: plan === "pro" ? (acceso.pro?.vence ?? null) : null,
+    proVence: plan === "pro" ? (origen === "web" ? acceso.proWeb?.vence : origen === "tienda" ? acceso.pro?.vence : acceso.regalo?.vence) ?? null : null,
+    /** Dónde se administra el Pro: "tienda" (Play/App Store), "web" (Mercado Pago) o "regalo". */
+    proOrigen: plan === "pro" ? origen : null,
   };
 }

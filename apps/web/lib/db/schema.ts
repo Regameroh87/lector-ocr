@@ -78,3 +78,20 @@ export const lecturas = pgTable(
   },
   (t) => [index("lecturas_usuario_idx").on(t.usuario, t.creadaEn), index("lecturas_plan_idx").on(t.plan, t.creadaEn)],
 );
+
+/**
+ * Suscripciones de Mercado Pago creadas desde la web (registro propio: a MP no se le puede preguntar
+ * qué suscripciones tiene una cuenta). Sirve para darlas de baja cuando alguien borra su cuenta:
+ * el aviso user.deleted de Clerk ya no trae la metadata.
+ */
+export const suscripcionesMp = pgTable(
+  "suscripciones_mp",
+  {
+    /** id del preapproval de Mercado Pago. */
+    preapproval: text("preapproval").primaryKey(),
+    /** userId de Clerk. */
+    usuario: text("usuario").notNull(),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("suscripciones_mp_usuario_idx").on(t.usuario)],
+);

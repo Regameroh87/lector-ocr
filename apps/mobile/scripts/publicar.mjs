@@ -15,7 +15,11 @@
 //    variables EXPO_PUBLIC_* de .env.local. `eas update --environment` NO lee .env.local: usa solo
 //    las variables del servidor de EAS (vacías para este proyecto), y el 05/12/2026 publicó tres
 //    actualizaciones sin la clave de Clerk que se caían al arrancar y volvían solas al APK.
-// 5. Sube ese mismo paquete (`--skip-bundler`), solo Android (no hay build de iPhone).
+// 5. Sube ese mismo paquete (`--skip-bundler`). Por defecto, Android.
+//
+// iPhone (`--plataforma ios`, solo canal production): compara con el build de la App Store que deja
+// `npm run compilar:ios` (build/Papelito.xcarchive) y arma el paquete de iOS con las variables del
+// perfil production (appl_). Cada plataforma es una publicación aparte: correr las dos.
 //
 // Canal production: compara con el .aab más nuevo (los de tienda se compilan con
 // `npm run compilar:aab`) y arma el paquete con las variables del perfil production de eas.json
@@ -29,6 +33,7 @@
 //   npm run publicar -- "Qué cambió" --canal development
 //   npm run publicar -- "Qué cambió" --force         → sin controlar la huella
 //   npm run publicar -- --probar                     → controla huella y paquete, no publica
+//   npm run publicar -- "Qué cambió" --canal production --plataforma ios   → iPhone
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -41,8 +46,12 @@ const forzar = args.includes("--force");
 const probar = args.includes("--probar");
 const iCanal = args.indexOf("--canal");
 const canal = iCanal !== -1 ? args[iCanal + 1] : "preview";
-// El mensaje: todo lo que no es una opción ni el valor de --canal (si vino partido en palabras, se junta).
-const mensaje = args.filter((a, i) => !a.startsWith("--") && !(iCanal !== -1 && i === iCanal + 1)).join(" ").trim();
+const iPlataforma = args.indexOf("--plataforma");
+const plataforma = iPlataforma !== -1 ? args[iPlataforma + 1] : "android";
+const ios = plataforma === "ios";
+// El mensaje: todo lo que no es una opción ni el valor de --canal o --plataforma (si vino partido en palabras, se junta).
+const valores = new Set([iCanal, iPlataforma].filter((i) => i !== -1).map((i) => i + 1));
+const mensaje = args.filter((a, i) => !a.startsWith("--") && !valores.has(i)).join(" ").trim();
 
 const rojo = (t) => `\x1b[31m${t}\x1b[0m`;
 const verde = (t) => `\x1b[32m${t}\x1b[0m`;
@@ -51,6 +60,14 @@ const negrita = (t) => `\x1b[1m${t}\x1b[0m`;
 
 if (!["development", "preview", "production"].includes(canal)) {
   console.error(rojo(`Canal inválido: "${canal}". Usá development, preview o production.`));
+  process.exit(1);
+}
+if (!["android", "ios"].includes(plataforma)) {
+  console.error(rojo(`Plataforma inválida: "${plataforma}". Usá android o ios.`));
+  process.exit(1);
+}
+if (ios && canal !== "production") {
+  console.error(rojo("En iPhone solo hay build de tienda: usá --canal production."));
   process.exit(1);
 }
 if (!mensaje && !probar) {
@@ -63,6 +80,10 @@ const extension = deTienda ? ".aab" : ".apk";
 
 /** El APK (o .aab, para production) más nuevo de los lugares donde quedan los que compilamos. */
 function ultimoApk() {
+  if (ios) {
+    const app = join(raiz, "build/Papelito.xcarchive/Products/Applications/Papelito.app");
+    return existsSync(app) ? app : null;
+  }
   const carpetas = deTienda ? [raiz] : [raiz, join(raiz, "android/app/build/outputs/apk/release")];
   let mejor = null;
   for (const dir of carpetas) {
@@ -78,12 +99,16 @@ function ultimoApk() {
 }
 
 function huellaDelApk(ruta) {
+  if (ios) {
+    const f = join(ruta, "EXUpdates.bundle/fingerprint");
+    return existsSync(f) ? readFileSync(f, "utf8").trim() || null : null;
+  }
   const r = spawnSync("unzip", ["-p", ruta, deTienda ? "base/assets/fingerprint" : "assets/fingerprint"], { encoding: "utf8" });
   return r.status === 0 ? r.stdout.trim() || null : null;
 }
 
 function huellaDelProyecto() {
-  const r = spawnSync("npx", ["expo-updates", "fingerprint:generate", "--platform", "android"], { cwd: raiz, encoding: "utf8" });
+  const r = spawnSync("npx", ["expo-updates", "fingerprint:generate", "--platform", plataforma], { cwd: raiz, encoding: "utf8" });
   if (r.status !== 0) return null;
   try {
     // La salida puede traer líneas de log antes del JSON.
@@ -133,8 +158,8 @@ ${"\x1b[90m"}(Para publicar igual: agregá --force)${"\x1b[0m"}
 // Las variables: las del perfil production de eas.json para la tienda; si no, las de .env.local.
 // Las del proceso pisan a .env.local al armar el paquete.
 const varsProd = deTienda ? JSON.parse(readFileSync(join(raiz, "eas.json"), "utf8")).build?.production?.env ?? {} : null;
-if (deTienda && !String(varsProd.EXPO_PUBLIC_REVENUECAT_KEY ?? "").startsWith("goog_")) {
-  console.error(rojo("El perfil production de eas.json no tiene la clave goog_ de RevenueCat."));
+if (deTienda && !String((ios ? varsProd.EXPO_PUBLIC_REVENUECAT_KEY_IOS : varsProd.EXPO_PUBLIC_REVENUECAT_KEY) ?? "").startsWith(ios ? "appl_" : "goog_")) {
+  console.error(rojo(`El perfil production de eas.json no tiene la clave ${ios ? "appl_" : "goog_"} de RevenueCat.`));
   process.exit(1);
 }
 
@@ -142,7 +167,7 @@ if (deTienda && !String(varsProd.EXPO_PUBLIC_REVENUECAT_KEY ?? "").startsWith("g
 const salida = join(raiz, "dist-ota");
 rmSync(salida, { recursive: true, force: true });
 console.log("\n📦 Armando el paquete…");
-const exp = spawnSync("npx", ["expo", "export", "--platform", "android", "--output-dir", salida], {
+const exp = spawnSync("npx", ["expo", "export", "--platform", plataforma, "--output-dir", salida], {
   cwd: raiz,
   encoding: "utf8",
   env: { ...process.env, ...(varsProd ?? {}) },
@@ -161,13 +186,14 @@ const envLocal = varsProd ?? Object.fromEntries(
       return [k, v.join("=").replace(/^["']|["']$/g, "")];
     }),
 );
-const carpetaJs = join(salida, "_expo/static/js/android");
+const carpetaJs = join(salida, `_expo/static/js/${plataforma}`);
 const paquete = readdirSync(carpetaJs).find((n) => n.endsWith(".hbc") || n.endsWith(".js"));
 const contenido = readFileSync(join(carpetaJs, paquete));
-// El paquete es solo de Android: lo de iPhone (`Platform.OS === "ios"`) se borra al compilar, así que las
-// variables _IOS no quedan adentro y no hacen falta.
+// Cada paquete es de una plataforma: lo de la otra (`Platform.OS`) se borra al compilar. En Android las
+// variables _IOS no quedan adentro; en iPhone la clave general de RevenueCat (goog_) tampoco hace falta.
+const deLaOtra = (k) => (ios ? k === "EXPO_PUBLIC_REVENUECAT_KEY" : k.endsWith("_IOS"));
 const faltan = Object.entries(envLocal)
-  .filter(([k, v]) => v && !k.endsWith("_IOS") && !contenido.includes(v))
+  .filter(([k, v]) => v && !deLaOtra(k) && !contenido.includes(v))
   .map(([k]) => k);
 const claveDev = readFileSync(join(raiz, ".env.local"), "utf8").match(/^EXPO_PUBLIC_REVENUECAT_KEY=(\S+)/m)?.[1];
 if (deTienda && claveDev && claveDev !== envLocal.EXPO_PUBLIC_REVENUECAT_KEY && contenido.includes(claveDev)) {
@@ -185,7 +211,7 @@ if (probar) process.exit(0);
 console.log(`\n🚀 Publicando en ${negrita(canal)}…\n`);
 const r = spawnSync(
   "npx",
-  ["eas-cli@latest", "update", "--channel", canal, "--environment", canal, "--platform", "android", "--message", mensaje, "--skip-bundler", "--input-dir", "dist-ota", "--non-interactive"],
+  ["eas-cli@latest", "update", "--channel", canal, "--environment", canal, "--platform", plataforma, "--message", mensaje, "--skip-bundler", "--input-dir", "dist-ota", "--non-interactive"],
   { cwd: raiz, stdio: "inherit" },
 );
 process.exit(r.status ?? 1);

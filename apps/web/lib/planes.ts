@@ -80,10 +80,14 @@ export function armarRegalo(duracion: DuracionRegalo, desde = new Date()): ProRe
   return { vence: vence.toISOString(), desde: desde.toISOString() };
 }
 
-export function planDe(d: { admin: boolean; pro: ProGuardado | null; regalo?: ProRegalado | null }, ahora = new Date()): Plan {
+export function planDe(
+  d: { admin: boolean; pro: ProGuardado | null; regalo?: ProRegalado | null; proWeb?: ProWeb | null },
+  ahora = new Date(),
+): Plan {
   if (d.admin) return "admin";
   if (d.pro && new Date(d.pro.vence) > ahora) return "pro";
   if (regaloVigente(d.regalo ?? null, ahora)) return "pro";
+  if (proWebVigente(d.proWeb ?? null, ahora)) return "pro";
   return "gratis";
 }
 
@@ -155,4 +159,76 @@ export function proDelEvento(ev: EventoRevenueCat, previo: ProGuardado | null): 
   const evento = typeof ev.event_timestamp_ms === "number" ? ev.event_timestamp_ms : Date.now();
   if (previo && previo.evento > evento) return null;
   return { vence: new Date(ev.expiration_at_ms).toISOString(), evento, entorno: ev.environment };
+}
+
+// --- Suscripción por la web (Mercado Pago) ---
+// En la web no hay tienda: se cobra con una suscripción de Mercado Pago (preapproval sin plan, se paga en
+// el checkout de MP). El webhook guarda el resultado en Clerk (publicMetadata.proWeb), aparte de `pro`
+// para que los webhooks de RevenueCat y de MP no se pisen.
+
+/** Planes que se venden en la web: mismos precios que Google Play en Argentina. */
+export const PLANES_WEB = {
+  mensual: { meses: 1, precioArs: 8150, nombre: "Mensual" },
+  anual: { meses: 12, precioArs: 65100, nombre: "Anual" },
+} as const;
+export type PlanWeb = keyof typeof PLANES_WEB;
+
+export function esPlanWeb(v: unknown): v is PlanWeb {
+  return typeof v === "string" && Object.hasOwn(PLANES_WEB, v);
+}
+
+/** Días de gracia después del fin del período pagado: MP reintenta el cobro rechazado durante unos días. */
+export const GRACIA_WEB_DIAS = 3;
+
+/** Estados de una suscripción de MP (preapproval). */
+export type EstadoProWeb = "pending" | "authorized" | "paused" | "cancelled";
+
+export interface ProWeb {
+  /** id del preapproval de Mercado Pago. */
+  preapproval: string;
+  plan: PlanWeb;
+  estado: EstadoProWeb;
+  /** Hasta cuándo es Pro (ISO), según el último cobro aprobado; null si todavía no se cobró nada. */
+  vence: string | null;
+}
+
+const ESTADOS_WEB: readonly string[] = ["pending", "authorized", "paused", "cancelled"];
+
+export function leerProWeb(meta: Record<string, unknown> | undefined): ProWeb | null {
+  const v = meta?.proWeb as Partial<ProWeb> | undefined;
+  if (!v || typeof v.preapproval !== "string" || !esPlanWeb(v.plan)) return null;
+  if (typeof v.estado !== "string" || !ESTADOS_WEB.includes(v.estado)) return null;
+  if (v.vence !== null && typeof v.vence !== "string") return null;
+  return { preapproval: v.preapproval, plan: v.plan, estado: v.estado as EstadoProWeb, vence: v.vence };
+}
+
+export function proWebVigente(p: ProWeb | null, ahora = new Date()): boolean {
+  return !!p?.vence && new Date(p.vence) > ahora;
+}
+
+/** Fin del período que paga un cobro aprobado (con la gracia), sin achicar lo que ya estaba pago. */
+export function venceTrasCobro(plan: PlanWeb, fechaCobro: Date, venceAntes: string | null): string {
+  const fin = new Date(fechaCobro);
+  fin.setUTCMonth(fin.getUTCMonth() + PLANES_WEB[plan].meses);
+  fin.setUTCDate(fin.getUTCDate() + GRACIA_WEB_DIAS);
+  const antes = venceAntes ? new Date(venceAntes) : null;
+  return (antes && antes > fin ? antes : fin).toISOString();
+}
+
+/** El plan web de un preapproval, según su frecuencia (12 meses = anual). */
+export function planDeFrecuencia(frecuencia: unknown, tipo: unknown): PlanWeb {
+  return tipo === "months" && Number(frecuencia) === 12 ? "anual" : "mensual";
+}
+
+/** Desde dónde es Pro, para saber dónde se administra. */
+export type OrigenPro = "tienda" | "web" | "regalo";
+
+export function origenPro(
+  d: { pro: ProGuardado | null; regalo?: ProRegalado | null; proWeb?: ProWeb | null },
+  ahora = new Date(),
+): OrigenPro | null {
+  if (d.pro && new Date(d.pro.vence) > ahora) return "tienda";
+  if (proWebVigente(d.proWeb ?? null, ahora)) return "web";
+  if (regaloVigente(d.regalo ?? null, ahora)) return "regalo";
+  return null;
 }
