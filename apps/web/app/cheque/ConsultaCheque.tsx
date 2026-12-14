@@ -225,7 +225,7 @@ function Resultado({ consulta, cheque, onOtra }: { consulta: RespuestaConsulta; 
 
       {consulta.arca && (
         <Desplegable titulo="Inscripción en ARCA" resumen={resumenArca(consulta.arca)}>
-          {renglonesArca(consulta.arca).map((m, i) => (
+          {renglonesArca(consulta.arca, { montoCheque: cheque?.monto }).map((m, i) => (
             <li key={i} className="flex gap-4 px-4 py-3 text-sm">
               <span className={`w-10 shrink-0 pt-0.5 text-xs font-medium ${TONO[m.tono].cls}`}>{TONO[m.tono].palabra}</span>
               <div>

@@ -148,7 +148,7 @@ export default function ChequePantalla() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-        {resultado ? <Informe consulta={resultado.consulta} /> : <QueTeDecimos />}
+        {resultado ? <Informe consulta={resultado.consulta} cheque={resultado.cheque} /> : <QueTeDecimos />}
       </ScrollView>
 
       <Pie flotante={false}>
@@ -213,7 +213,7 @@ function Semaforo({ luz, color }: { luz: number | null; color: string }) {
   );
 }
 
-function Informe({ consulta }: { consulta: RespuestaConsulta }) {
+function Informe({ consulta, cheque }: { consulta: RespuestaConsulta; cheque: Cheque | null }) {
   const { informe, veredicto } = consulta;
   const n = NIVEL[veredicto.nivel];
   const paraMirar = veredicto.motivos.filter((m) => m.tono === "ojo" || m.tono === "mal").length;
@@ -235,7 +235,7 @@ function Informe({ consulta }: { consulta: RespuestaConsulta }) {
 
       {consulta.arca && (
         <Desplegable titulo="Inscripción en ARCA" resumen={resumenArca(consulta.arca)}>
-          {renglonesArca(consulta.arca).map((m, i) => (
+          {renglonesArca(consulta.arca, { montoCheque: cheque?.monto }).map((m, i) => (
             <RenglonMotivo key={i} motivo={m} />
           ))}
           <Renglon>

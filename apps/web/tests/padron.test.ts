@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoriaMonotributo, renglonesArca } from "@lector/core/cheque";
+import { categoriaMonotributo, renglonesArca, topeMonotributo } from "@lector/core/cheque";
 import { parsearPersona } from "../lib/arca/padron";
 
 const sobre = (cuerpo: string) => `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
@@ -76,7 +76,25 @@ describe("renglonesArca", () => {
 
   it("monotributo", () => {
     const [r] = renglonesArca({ ...base, monotributo: { categoria: "B LOCACIONES DE SERVICIO", desde: "201803" } });
-    expect(r).toEqual({ tono: "bien", titulo: "Monotributo, categoría B", detalle: "Locaciones de servicio · la cuota incluye jubilación y obra social · desde marzo 2018" });
+    expect(r).toEqual({
+      tono: "bien",
+      titulo: "Monotributo, categoría B",
+      detalle: "Factura hasta $ 17.595.183 por año · Locaciones de servicio · la cuota incluye jubilación y obra social · desde marzo 2018",
+    });
+  });
+
+  it("cheque grande para la categoría: avisa con Ojo; uno chico o sin monto, no", () => {
+    const mono = { ...base, monotributo: { categoria: "A LOCACIONES DE SERVICIO", desde: null } };
+    const grande = renglonesArca(mono, { montoCheque: 6_000_000 });
+    expect(grande[1]).toEqual({ tono: "ojo", titulo: "El cheque es grande para lo que declara facturar", detalle: "$ 6.000.000 es el 50 % de lo que puede facturar en un año en la categoría A" });
+    expect(renglonesArca(mono, { montoCheque: 1_000_000 })).toHaveLength(1);
+    expect(renglonesArca(mono)).toHaveLength(1);
+  });
+
+  it("topeMonotributo", () => {
+    expect(topeMonotributo("k")).toBe(126_610_838.75);
+    expect(topeMonotributo(null)).toBeNull();
+    expect(topeMonotributo("Z")).toBeNull();
   });
 
   it("persona sin monotributo ni autónomos", () => {

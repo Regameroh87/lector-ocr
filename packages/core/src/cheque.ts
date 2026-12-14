@@ -306,8 +306,39 @@ export function categoriaMonotributo(desc: string | null): { letra: string | nul
   return { letra: m[1].toUpperCase(), rubro: rubro ? rubro[0].toUpperCase() + rubro.slice(1) : null };
 }
 
-/** Renglones para mostrar la inscripción, con el mismo tono que los motivos del semáforo. No cambian el semáforo. */
-export function renglonesArca(s: SituacionArca): Motivo[] {
+/**
+ * Tope de ingresos brutos anuales de cada categoría del monotributo (arca.gob.ar/monotributo/categorias.asp).
+ * ARCA los actualiza por inflación en febrero y en agosto: al cambiar, reemplazar la tabla y la vigencia.
+ */
+export const TOPES_MONOTRIBUTO = {
+  vigenteDesde: "2026-08-01",
+  topes: {
+    A: 12_009_410.45,
+    B: 17_595_182.74,
+    C: 24_670_494.31,
+    D: 30_628_651.43,
+    E: 36_028_231.33,
+    F: 45_151_659.41,
+    G: 53_995_798.87,
+    H: 81_924_660.37,
+    I: 91_699_761.9,
+    J: 105_012_519.2,
+    K: 126_610_838.75,
+  } as Record<string, number>,
+};
+
+/** Un cheque mayor a esta parte del tope anual es grande para lo que declara facturar. */
+export const CHEQUE_GRANDE_PARTE_DEL_TOPE = 0.2;
+
+export function topeMonotributo(letra: string | null): number | null {
+  return letra ? (TOPES_MONOTRIBUTO.topes[letra.toUpperCase()] ?? null) : null;
+}
+
+/**
+ * Renglones para mostrar la inscripción, con el mismo tono que los motivos del semáforo. No cambian el semáforo.
+ * Con el monto del cheque (si se escaneó), avisa si es grande para lo que declara facturar un monotributista.
+ */
+export function renglonesArca(s: SituacionArca, { montoCheque = null }: { montoCheque?: number | null } = {}): Motivo[] {
   if (!s.existe) return [{ tono: "mal", titulo: "ARCA no tiene este CUIT", detalle: "Revisá los números" }];
   const filas: Motivo[] = [];
   const desde = (p: string | null) => (p && /^\d{6}$/.test(p) ? `Desde ${nombrePeriodo(p)}` : null);
@@ -315,11 +346,23 @@ export function renglonesArca(s: SituacionArca): Motivo[] {
 
   if (s.monotributo) {
     const { letra, rubro } = categoriaMonotributo(s.monotributo.categoria);
+    const tope = topeMonotributo(letra);
     filas.push({
       tono: "bien",
       titulo: letra ? `Monotributo, categoría ${letra}` : "Monotributista",
-      detalle: [rubro, "la cuota incluye jubilación y obra social", desde(s.monotributo.desde)?.toLowerCase()].filter(Boolean).join(" · ") || null,
+      detalle:
+        [tope ? `Factura hasta ${pesos(tope)} por año` : null, rubro, "la cuota incluye jubilación y obra social", desde(s.monotributo.desde)?.toLowerCase()]
+          .filter(Boolean)
+          .join(" · ") || null,
     });
+    if (tope && montoCheque && montoCheque > tope * CHEQUE_GRANDE_PARTE_DEL_TOPE) {
+      const parte = Math.round((montoCheque / tope) * 100);
+      filas.push({
+        tono: "ojo",
+        titulo: "El cheque es grande para lo que declara facturar",
+        detalle: `${pesos(montoCheque)} es el ${parte} % de lo que puede facturar en un año en la categoría ${letra}`,
+      });
+    }
   }
   if (s.autonomo) {
     filas.push({ tono: "bien", titulo: "Inscripto en autónomos", detalle: [s.autonomo.categoria, desde(s.autonomo.desde)].filter(Boolean).join(" · ") || null });
