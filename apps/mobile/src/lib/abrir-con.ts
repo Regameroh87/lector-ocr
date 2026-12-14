@@ -1,7 +1,7 @@
-// "Abrir con Papelito": un PDF o un Word que se abre desde otra app (Archivos, Gmail, WhatsApp…).
-// Android manda el archivo como un enlace content://, que expo-router recibe como si fuera una ruta.
-// +native-intent lo intercepta, lo deja acá y manda al inicio, que lo toma y lo importa.
-// (Compartir a Papelito es otra cosa: eso lo maneja expo-share-intent.)
+// "Abrir con Papelito" en el iPhone: un PDF, un Word, una planilla o un texto que se abre desde otra
+// app (Archivos, Mail, WhatsApp…) llega como un file:// (copia en Inbox), que expo-router recibe como
+// si fuera una ruta. +native-intent lo intercepta, lo deja acá y manda al inicio, que lo importa.
+// (En Android, "Abrir con" y Compartir los maneja expo-share-intent.)
 import { File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 import type { Archivo } from "./entrada";

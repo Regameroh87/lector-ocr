@@ -12,9 +12,13 @@
     "test": "npm test -w web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "publicar": "node apps/mobile/scripts/publicar.mjs"
+    "publicar": "node apps/mobile/scripts/publicar.mjs",
+    "postinstall": "patch-package"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "patch-package": "^8.0.1"
   }
 }

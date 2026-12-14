@@ -2,7 +2,7 @@
 // ni cuenta, y siguen como cualquier PDF.
 // - Word (.docx): a HTML con mammoth. Queda el texto, las tablas y las imágenes; el diseño fino
 //   (columnas, cuadros de texto, encabezados de página) no siempre se respeta.
-// - Planillas (Excel .xlsx/.xls, LibreOffice .ods, .csv): cada hoja como una tabla, en A4 apaisado.
+// - Planillas (Excel .xlsx/.xls, LibreOffice .ods, .csv, .tsv): cada hoja como una tabla, en A4 apaisado.
 // - Texto (.txt): tal cual, en letra de máquina.
 // Los formatos viejos o cerrados (.doc, PowerPoint) no se pueden leer acá: se avisa qué hacer.
 import { File, Paths } from "expo-file-system";
@@ -32,6 +32,10 @@ export const TIPOS_CONVERTIBLES = [
   MIME.ods,
   "text/csv",
   "text/comma-separated-values",
+  "text/x-csv",
+  "application/csv",
+  "application/x-csv",
+  "text/tab-separated-values",
   "text/plain",
 ];
 
@@ -45,7 +49,7 @@ export function claseDe(a: Archivo): Clase | null {
   const m = a.mime?.toLowerCase() ?? "";
   const ext = /\.([a-z0-9]+)$/i.exec(a.nombre)?.[1]?.toLowerCase() ?? "";
   if (m === MIME.docx || ext === "docx") return "word";
-  if ([MIME.xlsx, MIME.xlsm, MIME.xls, MIME.ods].includes(m) || ["xlsx", "xlsm", "xls", "ods", "csv"].includes(ext) || m.includes("csv")) return "planilla";
+  if ([MIME.xlsx, MIME.xlsm, MIME.xls, MIME.ods].includes(m) || ["xlsx", "xlsm", "xls", "ods", "csv", "tsv"].includes(ext) || m.includes("csv") || m.includes("tab-separated")) return "planilla";
   if (m === "text/plain" || ext === "txt") return "texto";
   if ([MIME.doc, MIME.ppt, MIME.pptx].includes(m) || ["doc", "ppt", "pptx", "odt", "rtf", "pages", "numbers", "key"].includes(ext)) return "viejo";
   return null;
@@ -107,7 +111,7 @@ async function leerTexto(uri: string): Promise<string> {
 }
 
 async function htmlDePlanilla(a: Archivo, nombre: string): Promise<string> {
-  const csv = a.mime?.toLowerCase().includes("csv") || /\.csv$/i.test(a.nombre);
+  const csv = /csv|tab-separated/.test(a.mime?.toLowerCase() ?? "") || /\.(csv|tsv)$/i.test(a.nombre);
   const libro = csv
     ? XLSX.read(await leerTexto(a.uri), { type: "string", sheetRows: MAX_FILAS + 1 })
     : XLSX.read(await leerBytes(a.uri), { type: "array", sheetRows: MAX_FILAS + 1 });

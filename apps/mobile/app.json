@@ -10,11 +10,30 @@
     "ios": {
       "icon": "./assets/lector.icon",
       "bundleIdentifier": "com.lectorocr.mobile",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Comprobantes",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "com.adobe.pdf",
+              "public.image",
+              "org.openxmlformats.wordprocessingml.document",
+              "org.openxmlformats.spreadsheetml.sheet",
+              "com.microsoft.excel.xls",
+              "org.oasis-open.opendocument.spreadsheet",
+              "public.comma-separated-values-text",
+              "public.tab-separated-values-text",
+              "public.plain-text"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -26,7 +45,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.lectorocr.mobile",
-      "versionCode": 6,
+      "versionCode": 7,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -60,6 +79,21 @@
             },
             {
               "mimeType": "text/comma-separated-values"
+            },
+            {
+              "mimeType": "text/plain"
+            },
+            {
+              "mimeType": "text/x-csv"
+            },
+            {
+              "mimeType": "application/csv"
+            },
+            {
+              "mimeType": "application/x-csv"
+            },
+            {
+              "mimeType": "text/tab-separated-values"
             }
           ]
         }
@@ -106,7 +140,12 @@
       [
         "expo-share-intent",
         {
-          "disableIOS": true,
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsFileWithMaxCount": 10,
+            "NSExtensionActivationSupportsImageWithMaxCount": 10
+          },
+          "iosShareExtensionName": "PapelitoShare",
+          "iosShareExtensionDisplayName": "Papelito",
           "androidIntentFilters": [
             "image/*",
             "application/pdf",
@@ -115,7 +154,12 @@
             "application/vnd.ms-excel",
             "application/vnd.oasis.opendocument.spreadsheet",
             "text/csv",
-            "text/comma-separated-values"
+            "text/comma-separated-values",
+            "text/plain",
+            "text/x-csv",
+            "application/csv",
+            "application/x-csv",
+            "text/tab-separated-values"
           ],
           "androidMultiIntentFilters": [
             "image/*",
@@ -125,7 +169,12 @@
             "application/vnd.ms-excel",
             "application/vnd.oasis.opendocument.spreadsheet",
             "text/csv",
-            "text/comma-separated-values"
+            "text/comma-separated-values",
+            "text/plain",
+            "text/x-csv",
+            "application/csv",
+            "application/x-csv",
+            "text/tab-separated-values"
           ]
         }
       ]

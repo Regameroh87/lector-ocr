@@ -1,0 +1,65 @@
+diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+index ff5b100..abd34d4 100644
+--- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
++++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+@@ -66,13 +66,22 @@ class ExpoShareIntentModule : Module() {
+                     "filePath" to instance?.getAbsolutePath(uri),
+                 )
+             }
+-            val queryResult: Cursor = resolver.query(uri, null, null, null, null)!!
+-            queryResult.moveToFirst()
+-            val fileName = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.DISPLAY_NAME))
+-            val fileSize = queryResult.getString(queryResult.getColumnIndex(OpenableColumns.SIZE))
+-            queryResult.close()
++            // Papelito: algunas apps devuelven la consulta vacía o sin tipo; no cerrar la app por eso.
++            var fileName: String? = null
++            var fileSize: String? = null
++            try {
++                resolver.query(uri, null, null, null, null)?.use { c ->
++                    if (c.moveToFirst()) {
++                        val iNombre = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
++                        val iTam = c.getColumnIndex(OpenableColumns.SIZE)
++                        if (iNombre >= 0) fileName = c.getString(iNombre)
++                        if (iTam >= 0) fileSize = c.getString(iTam)
++                    }
++                }
++            } catch (e: Exception) {}
++            if (fileName == null) fileName = uri.lastPathSegment
+ 
+-            val mimeType = resolver.getType(uri)!!
++            val mimeType = resolver.getType(uri) ?: "application/octet-stream"
+ 
+             var mediaWidth: String? = null;
+             var mediaHeight: String? = null;
+@@ -122,7 +131,7 @@ class ExpoShareIntentModule : Module() {
+                 return
+             }
+             if (intent.type == null) return
+-            if (intent.type!!.startsWith("text/plain")) {
++            if (intent.type!!.startsWith("text/plain") && !intent.hasExtra(Intent.EXTRA_STREAM) && intent.action != Intent.ACTION_VIEW) {
+                 // text / urls
+                 if (intent.action == Intent.ACTION_SEND) {
+                     notifyShareIntent(mapOf(
+@@ -153,6 +162,9 @@ class ExpoShareIntentModule : Module() {
+                     } else {
+                         notifyError("empty uris array for file sharing: " + intent.action)
+                     }
++                } else if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
++                    // Papelito: "Abrir con" llega como un archivo más, con su nombre de verdad.
++                    notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(intent.data!!)), "type" to "file"))
+                 } else {
+                     notifyError("Invalid action for file sharing: " + intent.action)
+                 }
+diff --git a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js b/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
+index 9ceec1c..76d7c8f 100644
+--- a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
++++ b/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
+@@ -69,7 +69,7 @@ function getShareExtensionInfoFilePath(platformProjectRoot, parameters) {
+ function getShareExtensionInfoContent(appName, appIdentifier, parameters) {
+     return plist_1.default.build({
+         CFBundleName: "$(PRODUCT_NAME)",
+-        CFBundleDisplayName: parameters.iosShareExtensionName || `${appName} - Share Extension`,
++        CFBundleDisplayName: parameters.iosShareExtensionDisplayName || parameters.iosShareExtensionName || `${appName} - Share Extension`,
+         CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)",
+         CFBundleDevelopmentRegion: "$(DEVELOPMENT_LANGUAGE)",
+         CFBundleExecutable: "$(EXECUTABLE_NAME)",

@@ -3,7 +3,7 @@
 import { useAuth } from "@clerk/expo";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { actualizarDocumento, borrarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
@@ -35,6 +35,32 @@ async function preguntarModo(hojas: number, conCuenta: boolean): Promise<ModoSep
   ];
   opciones.push({ texto: "Separar sola", detalle: conCuenta ? "Papelito lee las hojas y ve dónde empieza cada comprobante" : "Papelito lee las hojas en el teléfono y ve dónde empieza cada comprobante", icono: "leer", valor: "auto" });
   return (await elegir(`Son ${hojas} hojas`, opciones)) ?? "uno";
+}
+
+// El documento recién guardado lo abre el inicio, no quien lo guardó: si el archivo vino de otra app,
+// Android puede relanzar la pantalla mientras se guarda y la navegación de la instancia vieja ya no está.
+let porAbrir: string | null = null;
+const oyentesPorAbrir = new Set<() => void>();
+
+function pedirQueSeAbra(id: string) {
+  porAbrir = id;
+  oyentesPorAbrir.forEach((f) => f());
+}
+
+/** El id del documento que hay que abrir, o null. */
+export function usePorAbrir(): string | null {
+  return useSyncExternalStore(
+    (f) => {
+      oyentesPorAbrir.add(f);
+      return () => oyentesPorAbrir.delete(f);
+    },
+    () => porAbrir,
+  );
+}
+
+/** La pantalla del documento avisa que ya se mostró, para que no se abra dos veces. */
+export function yaSeAbrio(id: string) {
+  if (porAbrir === id) porAbrir = null;
 }
 
 const PAPEL = {
@@ -107,7 +133,7 @@ export function useEntrada() {
       if (nuevos.length === 1) {
         const ir = { pathname: "/documento/[id]" as const, params: { id: nuevos[0].id } };
         if (desdeCamara) router.replace(ir);
-        else router.push(ir);
+        else pedirQueSeAbra(nuevos[0].id);
         avisar("ok", "Guardado", undefined, deshacer);
       } else {
         if (desdeCamara) router.back();

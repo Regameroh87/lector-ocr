@@ -20,7 +20,7 @@ import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { ESTADO_ARCA } from "@/ui/estado-arca";
 import { libreta as L } from "@/ui/estilos";
 import { AccionTapa, BotonEncabezado, colorControl, EstadoTapa, Icono, Pie } from "@/ui/libreta";
-import { preguntarDuda, useEntrada } from "@/ui/usar-entrada";
+import { preguntarDuda, useEntrada, yaSeAbrio } from "@/ui/usar-entrada";
 import { preguntarSeparacion } from "@/ui/separar";
 import { Esquina } from "@/ui/origami";
 
@@ -60,6 +60,8 @@ function LineaTapa({ children, onPress, etiqueta }: { children: ReactNode; onPre
 
 export default function DocumentoPantalla() {
   const { id, elegir: elegirAlAbrir } = useLocalSearchParams<{ id: string; elegir?: string }>();
+  // Si el inicio estaba por abrir este documento (recién importado), ya está abierto.
+  useEffect(() => yaSeAbrio(id), [id]);
   const doc = useDocumento(id);
   const todos = useDocumentos();
   const { getToken, isSignedIn } = useAuth();

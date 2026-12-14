@@ -1,6 +1,6 @@
 import { useAuth } from "@clerk/expo";
 import { UserButton } from "@clerk/expo/native-components";
-import { router } from "expo-router";
+import { router, useNavigationContainerRef, useRootNavigationState } from "expo-router";
 import { useShareIntentContext } from "expo-share-intent";
 import { tomarAbierto, useAbiertoPendiente } from "@/lib/abrir-con";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
@@ -25,7 +25,7 @@ import { libreta as L } from "@/ui/estilos";
 import { AccionHoja, BotonEncabezado, BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
 import { useCupo } from "@/lib/cobros";
 import { BOLLO_MS, Bollo, Esquina, MarcaBarquito, volarAvion, type PiezaBollo } from "@/ui/origami";
-import { useEntrada } from "@/ui/usar-entrada";
+import { useEntrada, usePorAbrir } from "@/ui/usar-entrada";
 
 /** Qué se muestra: todo, un tipo o una carpeta del usuario. */
 type Filtro = { tipo: "todos" } | { tipo: "facturas" } | { tipo: "remitos" } | { tipo: "carpeta"; id: string };
@@ -46,6 +46,20 @@ function coincide(d: Documento, buscar: string): boolean {
     .filter(Boolean)
     .join(" ");
   return sinAcentos(donde).includes(sinAcentos(buscar.trim()));
+}
+
+// Lo último que llegó de otra app. Android puede montar el inicio dos veces seguidas con el mismo
+// archivo (p. ej. al relanzar la pantalla): sin esto se importaba repetido.
+let ultimoRecibido = { clave: "", cuando: 0 };
+// El último documento que se mandó a abrir (ver usePorAbrir, más abajo).
+let abriendo = { id: "", cuando: 0 };
+
+function esRepetido(archivos: { path: string; fileName: string; size: number | null }[]): boolean {
+  const clave = archivos.map((f) => `${f.fileName}|${f.size ?? ""}|${f.path}`).join("\n");
+  const ahora = Date.now();
+  const repetido = clave === ultimoRecibido.clave && ahora - ultimoRecibido.cuando < 15_000;
+  ultimoRecibido = { clave, cuando: ahora };
+  return repetido;
 }
 
 export default function Inicio() {
@@ -169,24 +183,63 @@ export default function Inicio() {
     if (isSignedIn) procesarPendientes(() => getToken());
   }, [getToken, isSignedIn]);
 
-  // Un PDF o una foto compartidos a Papelito desde otra app.
+  // Lo que llega de otra app puede llegar con la app recién abierta: se espera a que la navegación
+  // esté lista, porque al guardar se abre el documento.
+  const navegacionLista = !!useRootNavigationState()?.key;
+
+  // Archivos compartidos a Papelito desde otra app (Android, y en iPhone por la extensión de compartir).
   useEffect(() => {
-    if (!hasShareIntent || !shareIntent.files?.length) return;
-    const archivos = shareIntent.files.map((f) => ({ uri: f.path, nombre: f.fileName, mime: f.mimeType }));
+    if (!navegacionLista || !hasShareIntent || !shareIntent.files?.length) return;
+    const recibidos = shareIntent.files;
     resetShareIntent();
+    if (esRepetido(recibidos)) return;
+    const archivos = recibidos.map((f) => ({ uri: f.path, nombre: f.fileName, mime: f.mimeType }));
     void entrada.recibirArchivos(archivos, { tipo: "nuevo", carpeta: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasShareIntent]);
+  }, [hasShareIntent, navegacionLista]);
 
-  // Un PDF o un Word abierto con Papelito ("Abrir con") desde otra app.
+  // Un archivo abierto con Papelito ("Abrir con") desde otra app, en el iPhone.
   const abierto = useAbiertoPendiente();
   useEffect(() => {
-    if (!abierto) return;
+    if (!navegacionLista || !abierto) return;
     void tomarAbierto(abierto)
       .then((a) => entrada.recibirArchivos([a], { tipo: "nuevo", carpeta: null }))
       .catch((err) => avisar("error", "No se pudo abrir el archivo", err instanceof Error ? err.message : String(err)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierto]);
+  }, [abierto, navegacionLista]);
+
+  // El documento recién importado se abre desde acá (ver usePorAbrir). Con la app recién relanzada
+  // desde otra, el router tarda un momento en estar: se reintenta unos segundos. El pedido sigue en
+  // pie hasta que la pantalla del documento se muestra (ella lo da por abierto): si Android relanza
+  // la app en el medio, el inicio nuevo lo vuelve a abrir.
+  const porAbrir = usePorAbrir();
+  const contenedor = useNavigationContainerRef();
+  useEffect(() => {
+    if (!porAbrir) return;
+    let vivo = true;
+    const intentar = (vez: number) => {
+      if (!vivo) return;
+      if (contenedor.isReady()) {
+        // Si ya se está mostrando (dos inicios montados a la vez), no se apila otra vez.
+        const actual = contenedor.getCurrentRoute() as { name?: string; params?: { id?: string } } | undefined;
+        if (actual?.name === "documento/[id]" && actual.params?.id === porAbrir) return;
+        // Dos inicios montados a la vez (comparten este módulo): abre uno solo.
+        if (abriendo.id === porAbrir && Date.now() - abriendo.cuando < 3000) return;
+        try {
+          router.push({ pathname: "/documento/[id]", params: { id: porAbrir } });
+          abriendo = { id: porAbrir, cuando: Date.now() };
+          return;
+        } catch {
+          // Todavía no: se reintenta.
+        }
+      }
+      if (vez < 30) setTimeout(() => intentar(vez + 1), 150);
+    };
+    intentar(0);
+    return () => {
+      vivo = false;
+    };
+  }, [porAbrir, contenedor]);
 
   function alternar(id: string) {
     setSeleccion((s) => {
