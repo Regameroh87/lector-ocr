@@ -8,6 +8,10 @@ import { usePreferenciaBooleana, usePreferenciaJson } from "@/lib/client/prefere
 import EditorCampos, { validarCampos } from "../ui/EditorCampos";
 import EditorColumnas, { validarConfigColumnas } from "../ui/EditorColumnas";
 import { Opcion, Seccion } from "../ui/Formulario";
+import SelectorModelo from "../ui/SelectorModelo";
+import { useYo } from "../ui/useEsAdmin";
+import { elegirModeloGlobal } from "./acciones";
+import type { ModeloConfig } from "@/lib/models";
 
 const SIN_CAMPOS: CampoPersonalizado[] = [];
 
@@ -18,7 +22,23 @@ const SECCIONES = [
   { id: "columnas", titulo: "Columnas del Excel y CSV" },
 ] as const;
 
-export default function Configuracion() {
+export default function Configuracion({ modelos, modeloPorDefecto }: { modelos: ModeloConfig[]; modeloPorDefecto: string }) {
+  const [yo, actualizarYo] = useYo();
+  const admin = yo.admin;
+  // El modelo global se guarda en el servidor (Neon), no en el navegador.
+  const modelo = yo.modelo && modelos.some((m) => m.id === yo.modelo) ? yo.modelo : modeloPorDefecto;
+  const [estadoModelo, setEstadoModelo] = useState<{ txt: string; cls: string } | null>(null);
+  const cambiarModelo = async (id: string) => {
+    const anterior = yo.modelo;
+    actualizarYo({ modelo: id });
+    setEstadoModelo({ txt: "Guardando…", cls: "text-lapiz" });
+    const r = await elegirModeloGlobal(id);
+    if (r.ok) setEstadoModelo({ txt: "Guardado. Ya se usa en la web y en el teléfono.", cls: "text-ok" });
+    else {
+      actualizarYo({ modelo: anterior });
+      setEstadoModelo({ txt: r.error, cls: "text-error" });
+    }
+  };
   // Mismas claves que usa la pantalla principal: los cambios se ven al volver.
   const [verificarArca, setVerificarArca] = usePreferenciaBooleana("verificarArca", true);
   const [extraerAuto, setExtraerAuto] = usePreferenciaBooleana("extraerAuto", false);
@@ -90,10 +110,28 @@ export default function Configuracion() {
           <Opcion
             id="extraer-auto"
             titulo="Extraer automáticamente al subir"
-            descripcion="Apagado: primero ves la vista previa y elegís el modelo. Encendido: se extrae apenas subís cada archivo, con el modelo elegido arriba."
+            descripcion="Apagado: primero ves la vista previa y después leés los datos. Encendido: se extrae apenas subís cada archivo."
             activo={extraerAuto}
             onCambiar={setExtraerAuto}
           />
+          {admin && (
+            <div className="mt-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-t border-renglon pt-4">
+              <div className="text-sm">
+                <label htmlFor="modelo" className="font-medium text-tinta">
+                  Modelo de lectura
+                </label>
+                <p className="mt-0.5 max-w-[60ch] text-lapiz">
+                  Con este modelo leen todas las cuentas, en la web y en el teléfono. Solo lo ves como administrador. En cada comprobante podés probar otro al volver a leer.
+                </p>
+                {estadoModelo && (
+                  <p className={`mt-2 text-xs ${estadoModelo.cls}`} aria-live="polite">
+                    {estadoModelo.txt}
+                  </p>
+                )}
+              </div>
+              <SelectorModelo id="modelo" modelos={modelos} valor={modelo} onChange={cambiarModelo} className="w-full sm:w-72" />
+            </div>
+          )}
         </Seccion>
 
         <Seccion id="arca" titulo="Verificación en ARCA" descripcion="Consulta cada factura electrónica argentina en el servicio de Constatación de Comprobantes.">

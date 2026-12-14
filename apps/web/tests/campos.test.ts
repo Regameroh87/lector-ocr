@@ -85,4 +85,11 @@ describe("configuración de columnas", () => {
     expect(ids).not.toContain("ivaTotal");
     expect(ids).toContain("cae");
   });
+
+  it("Modelo y Costo USD salen solo para un admin, aunque la configuración los pida", () => {
+    const cfg: ConfigColumnas = { visibles: ["fecha", "modelo", "costo"], conocidas: todas, hojaItems: true };
+    expect(columnas([fila], cfg).map((c) => c.id)).toEqual(["fecha"]);
+    expect(columnas([fila]).map((c) => c.id)).not.toContain("modelo");
+    expect(columnas([fila], cfg, true).map((c) => c.id)).toEqual(["fecha", "modelo", "costo"]);
+  });
 });

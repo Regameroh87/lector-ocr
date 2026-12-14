@@ -90,8 +90,15 @@ export interface ConfigColumnas {
 
 export const idExtra = (clave: string) => `extra:${clave}`;
 
-/** Todas las columnas posibles: las fijas + una por cada campo personalizado (antes de "Estado ARCA"). */
-export function catalogo(extras: { clave: string; nombre: string }[]): Columna[] {
+/** Modelo y costo de la lectura: solo los ve un admin. */
+const SOLO_ADMIN = new Set(["modelo", "costo"]);
+
+/**
+ * Todas las columnas posibles: las fijas + una por cada campo personalizado (antes de "Estado ARCA").
+ * `admin`: suma Modelo y Costo USD (sin eso no salen, aunque una plantilla compartida las tenga elegidas).
+ */
+export function catalogo(extras: { clave: string; nombre: string }[], admin = false): Columna[] {
+  const fijas = admin ? COLUMNAS : COLUMNAS.filter((c) => !SOLO_ADMIN.has(c.id));
   const nombres = new Set(COLUMNAS.map((c) => c.titulo));
   const vistas = new Set<string>();
   const nuevas: Columna[] = [];
@@ -100,8 +107,8 @@ export function catalogo(extras: { clave: string; nombre: string }[]): Columna[]
     vistas.add(clave);
     nuevas.push(col(idExtra(clave), nombres.has(nombre) ? `${nombre} (personalizado)` : nombre, "Campos personalizados", (r) => r.factura.extras?.[clave] ?? null));
   }
-  const i = COLUMNAS.findIndex((c) => c.id === "estadoArca");
-  return [...COLUMNAS.slice(0, i), ...nuevas, ...COLUMNAS.slice(i)];
+  const i = fijas.findIndex((c) => c.id === "estadoArca");
+  return [...fijas.slice(0, i), ...nuevas, ...fijas.slice(i)];
 }
 
 /** Columnas que salen, en orden, según la configuración (sin configuración: todas menos las ocultas por defecto). */
@@ -115,8 +122,8 @@ export function aplicarConfig(todas: Columna[], cfg?: ConfigColumnas | null): Co
 }
 
 /** Columnas del export para estas filas: las fijas + campos personalizados presentes, filtradas por la configuración. */
-export function columnas(filas: FilaExport[], cfg?: ConfigColumnas | null): Columna[] {
-  return aplicarConfig(catalogo(filas.flatMap((r) => r.campos)), cfg);
+export function columnas(filas: FilaExport[], cfg?: ConfigColumnas | null, admin = false): Columna[] {
+  return aplicarConfig(catalogo(filas.flatMap((r) => r.campos), admin), cfg);
 }
 
 function celdaCsv(v: string | number | null): string {
@@ -128,18 +135,18 @@ function celdaCsv(v: string | number | null): string {
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export function toCSV(filas: FilaExport[], cfg?: ConfigColumnas | null): string {
-  const cols = columnas(filas, cfg);
+export function toCSV(filas: FilaExport[], cfg?: ConfigColumnas | null, admin = false): string {
+  const cols = columnas(filas, cfg, admin);
   const lineas = [cols.map((c) => celdaCsv(c.titulo)).join(";")];
   for (const r of filas) lineas.push(cols.map((c) => celdaCsv(c.valor(r))).join(";"));
   return "﻿" + lineas.join("\r\n");
 }
 
-export async function toXLSX(filas: FilaExport[], cfg?: ConfigColumnas | null): Promise<ArrayBuffer> {
+export async function toXLSX(filas: FilaExport[], cfg?: ConfigColumnas | null, admin = false): Promise<ArrayBuffer> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Comprobantes");
-  const cols = columnas(filas, cfg);
+  const cols = columnas(filas, cfg, admin);
   ws.columns = cols.map((c) => ({ header: c.titulo, key: c.id, width: Math.max(12, c.titulo.length + 2) }));
   for (const r of filas) ws.addRow(Object.fromEntries(cols.map((c) => [c.id, c.valor(r)])));
   ws.getRow(1).font = { bold: true };

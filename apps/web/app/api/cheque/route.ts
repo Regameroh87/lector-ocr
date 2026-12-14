@@ -1,11 +1,10 @@
-import { exigirAcceso } from "@/lib/auth/acceso";
+import { exigirAcceso, modeloPara } from "@/lib/auth/acceso";
 import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { informeLibrador } from "@/lib/bcra";
 import { getArcaConfig } from "@/lib/arca/config";
 import { situacionEnArca } from "@/lib/arca/padron";
 import { arcaHabilitadaEnServidor } from "@/lib/arca/verificar";
 import { extraerCheque } from "@/lib/cheque";
-import { getModeloConfig, modeloPorDefecto } from "@/lib/models";
 import { evaluarRiesgo, type RespuestaChequeLeido, type RespuestaConsulta } from "@lector/core/cheque";
 import { cuitValido } from "@lector/core/validate";
 
@@ -54,7 +53,7 @@ export async function GET(req: Request) {
   }
 }
 
-// POST multipart/form-data: imagen (foto del cheque), modelo (opcional).
+// POST multipart/form-data: imagen (foto del cheque). El modelo es el global.
 // Lee el cheque (descuenta una lectura) y, si el CUIT es válido, consulta al librador.
 export async function POST(req: Request) {
   const sinAcceso = await exigirAcceso();
@@ -63,12 +62,7 @@ export async function POST(req: Request) {
   if (cupo instanceof Response) return cupo;
   try {
     const form = await req.formData();
-    const modelo = String(form.get("modelo") || modeloPorDefecto());
-    try {
-      getModeloConfig(modelo);
-    } catch (e) {
-      return Response.json({ error: (e as Error).message }, { status: 400 });
-    }
+    const modelo = await modeloPara(cupo.userId, null);
     const f = form.get("imagen");
     if (!(f instanceof File)) return Response.json({ error: "No se recibió la foto del cheque" }, { status: 400 });
     if (!f.type.startsWith("image/")) return Response.json({ error: `Tipo no soportado: ${f.type}` }, { status: 400 });

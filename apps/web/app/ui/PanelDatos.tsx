@@ -98,7 +98,8 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
   plantilla: ControlPlantilla;
   modelos: ModeloConfig[];
   modeloElegido: string;
-  onElegirModelo: (id: string) => void;
+  /** Sin esto (cuenta que no es admin) no se muestra el selector de modelo. */
+  onElegirModelo?: (id: string) => void;
   onExtraer: () => void;
   arcaDisponible: boolean;
   camposPedidos: CampoPersonalizado[];
@@ -107,6 +108,8 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
 }) {
   const res = fila.res;
   const ocupado = fila.estado === "en_cola" || fila.estado === "extrayendo";
+  // Modelo, tokens y costo: solo para el admin (quien puede elegir el modelo).
+  const verModelo = !!onElegirModelo;
   const control = (texto: string, primario: boolean) => (
     <ControlExtraccion
       modelos={modelos}
@@ -145,7 +148,7 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
           <div className="space-y-4 px-5 py-4">
             <div>
               <Rotulo className="text-base">Sin leer</Rotulo>
-              <p className="mt-1 text-sm text-lapiz">Mirá el papel, elegí el modelo y leé los datos.</p>
+              <p className="mt-1 text-sm text-lapiz">{onElegirModelo ? "Mirá el papel, elegí el modelo y leé los datos." : "Mirá el papel y leé los datos."}</p>
             </div>
             {fila.pre?.qr ? (
               <p className="flex items-start gap-2 text-[13px] text-tinta">
@@ -172,7 +175,7 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
         <p className="flex items-center gap-2 px-5 pt-4 text-sm text-lapiz" aria-live="polite">
           <Esquina />
           {fila.progreso ?? ESTADO_TXT[fila.estado]}
-          {fila.modeloEnCurso && ocupado ? ` con ${nombreModelo(modelos, fila.modeloEnCurso)}` : ""}…
+          {verModelo && fila.modeloEnCurso && ocupado ? ` con ${nombreModelo(modelos, fila.modeloEnCurso)}` : ""}…
         </p>
         <div className="mt-4" aria-hidden>
           {Array.from({ length: 8 }).map((_, i) => (
@@ -209,7 +212,8 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
       {ocupado && (
         <p className="sticky top-0 z-10 flex items-center gap-2 bg-tapa px-5 py-2.5 text-[13px] text-white" aria-live="polite">
           <Esquina clara />
-          {fila.estado === "en_cola" ? "En cola para leer con" : "Leyendo de nuevo con"} {nombreModelo(modelos, fila.modeloEnCurso)}… los datos de abajo se van a reemplazar.
+          {fila.estado === "en_cola" ? "En cola para leer" : "Leyendo de nuevo"}
+          {verModelo && <> con {nombreModelo(modelos, fila.modeloEnCurso)}</>}… los datos de abajo se van a reemplazar.
         </p>
       )}
       {fila.error && !ocupado && (
@@ -348,10 +352,11 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
         <div className="space-y-2 border-t border-renglon pt-4">
           <Rotulo>Volver a leer</Rotulo>
           {camposCambiaron && <Aviso>Los campos a leer cambiaron desde esta lectura (otra plantilla o configuración). Volvé a leer para obtenerlos.</Aviso>}
-          <p className="text-[13px] text-lapiz">Probá otro modelo si algún dato quedó mal. Se reemplazan los datos y lo que corregiste a mano.</p>
+          <p className="text-[13px] text-lapiz">{onElegirModelo ? "Probá otro modelo si algún dato quedó mal." : "Si algún dato quedó mal, podés corregirlo a mano o volver a leer."} Se reemplazan los datos y lo que corregiste a mano.</p>
           {control("Volver a leer", false)}
         </div>
 
+        {verModelo && (
         <p className="text-xs text-lapiz">
           Leído con {nombreModelo(modelos, res.uso.modelo)} · {(res.uso.ms / 1000).toFixed(1)} s
           {res.uso.inputTokens !== null && <> · {res.uso.inputTokens.toLocaleString("es-AR")} / {res.uso.outputTokens?.toLocaleString("es-AR")} tokens</>}
@@ -359,6 +364,7 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
           {res.uso.intentos > 1 && <> · {res.uso.intentos} intentos</>}
           {res.uso.modo === "json" && <span title="El proveedor no aceptó el esquema estricto; se pidió JSON por prompt y se validó igual"> · modo JSON</span>}
         </p>
+        )}
       </div>
     </Contenedor>
   );
@@ -500,7 +506,7 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
   plantilla: ControlPlantilla;
   plantillaAuto: boolean;
   valor: string;
-  onChange: (id: string) => void;
+  onChange?: (id: string) => void;
   onExtraer: () => void;
   texto: string;
   primario: boolean;
@@ -526,10 +532,12 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
           </select>
         </label>
       )}
-      <label className="block">
-        <span className="mb-1 block text-xs font-medium text-lapiz">Modelo</span>
-        <SelectorModelo modelos={modelos} valor={valor} onChange={onChange} className="w-full" />
-      </label>
+      {onChange && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-lapiz">Modelo</span>
+          <SelectorModelo modelos={modelos} valor={valor} onChange={onChange} className="w-full" />
+        </label>
+      )}
       <button
         onClick={onExtraer}
         disabled={deshabilitado}

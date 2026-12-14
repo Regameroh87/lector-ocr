@@ -29,6 +29,13 @@
       "when": 1797240505753,
       "tag": "0003_suscripciones_mp",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797284773281,
+      "tag": "0004_ajustes",
+      "breakpoints": true
     }
   ]
 }

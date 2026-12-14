@@ -1,15 +1,14 @@
-import { exigirAcceso } from "@/lib/auth/acceso";
+import { exigirAcceso, modeloPara } from "@/lib/auth/acceso";
 import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { senalesConModelo } from "@/lib/senales-modelo";
 import type { Imagen } from "@/lib/extract";
-import { getModeloConfig } from "@/lib/models";
 
 export const maxDuration = 120;
 
 const MAX_IMAGENES = 20;
 const MAX_BYTES = 4 * 1024 * 1024;
 
-// POST multipart/form-data: modelo, imagenes (1..20 páginas, image/*).
+// POST multipart/form-data: imagenes (1..20 páginas, image/*).
 // Devuelve { senales: SenalesPagina[], costoUsd } en el mismo orden que las imágenes.
 export async function POST(req: Request) {
   const sinAcceso = await exigirAcceso();
@@ -18,12 +17,7 @@ export async function POST(req: Request) {
   if (cupo instanceof Response) return cupo;
   try {
     const form = await req.formData();
-    const modelo = String(form.get("modelo") ?? "");
-    try {
-      getModeloConfig(modelo);
-    } catch (e) {
-      return Response.json({ error: (e as Error).message }, { status: 400 });
-    }
+    const modelo = await modeloPara(cupo.userId, null);
     const archivos = form.getAll("imagenes").filter((x): x is File => x instanceof File);
     if (!archivos.length) return Response.json({ error: "No se recibieron imágenes" }, { status: 400 });
     if (archivos.length > MAX_IMAGENES) return Response.json({ error: `Máximo ${MAX_IMAGENES} páginas por pedido` }, { status: 400 });

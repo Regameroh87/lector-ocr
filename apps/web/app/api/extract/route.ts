@@ -1,10 +1,9 @@
-import { exigirAcceso } from "@/lib/auth/acceso";
+import { exigirAcceso, modeloPara } from "@/lib/auth/acceso";
 import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { extraerFactura, type Imagen } from "@/lib/extract";
 import { parseQrFiscal, type QrFiscal } from "@lector/core/qr";
 import { aplicarQr, compararConQr, corregirCuitsConTexto, validarFactura } from "@lector/core/validate";
 import { verificarEnArca, ARCA_DESACTIVADA_USUARIO, type EstadoArca } from "@/lib/arca/verificar";
-import { getModeloConfig } from "@/lib/models";
 import { normalizarCampos } from "@lector/core/campos";
 import { instruccionesPlantilla } from "@/lib/plantillas";
 import { z } from "zod";
@@ -25,7 +24,7 @@ const MAX_IMAGENES = 5;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_TEXTO = 30_000;
 
-// POST multipart/form-data: modelo, qr (texto crudo del QR, opcional), arca ("0" para no verificar),
+// POST multipart/form-data: modeloAdmin (opcional, solo admin), qr (texto crudo del QR, opcional), arca ("0" para no verificar),
 // campos (JSON con campos personalizados, opcional), texto (capa de texto del PDF, opcional),
 // plantilla (JSON {nombre, tipoDocumento, descripcion, fiscal}, opcional),
 // imagenes (1..5 archivos image/*)
@@ -37,12 +36,7 @@ export async function POST(req: Request) {
   if (cupo instanceof Response) return cupo;
   try {
     const form = await req.formData();
-    const modelo = String(form.get("modelo") ?? "");
-    try {
-      getModeloConfig(modelo);
-    } catch (e) {
-      return Response.json({ error: (e as Error).message }, { status: 400 });
-    }
+    const modelo = await modeloPara(cupo.userId, form.get("modeloAdmin"));
 
     const archivos = form.getAll("imagenes").filter((x): x is File => x instanceof File);
     if (!archivos.length) return Response.json({ error: "No se recibieron imágenes" }, { status: 400 });

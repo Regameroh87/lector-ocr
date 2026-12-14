@@ -95,3 +95,15 @@ export const suscripcionesMp = pgTable(
   },
   (t) => [index("suscripciones_mp_usuario_idx").on(t.usuario)],
 );
+
+/**
+ * Ajustes globales de la app, uno por clave (p. ej. "modelo": el modelo de lectura de todas las cuentas).
+ * Los cambia un admin desde Configuración.
+ */
+export const ajustes = pgTable("ajustes", {
+  clave: text("clave").primaryKey(),
+  valor: jsonb("valor").notNull(),
+  /** userId de Clerk de quien lo cambió por última vez. */
+  actualizadoPor: text("actualizado_por"),
+  actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -15,7 +15,7 @@ export interface ResultadoSeparacion extends Segmentacion {
   aviso?: string;
 }
 
-export async function separarPdf(paginas: PaginaPdf[], modelo: string, onProgreso?: (txt: string) => void): Promise<ResultadoSeparacion> {
+export async function separarPdf(paginas: PaginaPdf[], onProgreso?: (txt: string) => void): Promise<ResultadoSeparacion> {
   const senales: SenalesPagina[] = paginas.map((p) => senalesDeTexto(p.texto, p.qr ? parseQrFiscal(p.qr) : null));
   if (paginas.length === 1) return { grupos: [[0]], descartadas: [], dudosas: [], costoUsd: 0, paginasConModelo: 0 };
 
@@ -30,7 +30,6 @@ export async function separarPdf(paginas: PaginaPdf[], modelo: string, onProgres
     onProgreso?.(`Identificando comprobantes (0 de ${faltan.length} págs.)`);
     const procesar = async (tanda: number[]) => {
       const fd = new FormData();
-      fd.set("modelo", modelo);
       const minis = await ajustarPeso(await Promise.all(tanda.map((i) => miniatura(paginas[i].imagen))));
       minis.forEach((b, j) => fd.append("imagenes", b, `pagina-${tanda[j] + 1}.jpg`));
       const r = await fetch("/api/segmentar", { method: "POST", body: fd });

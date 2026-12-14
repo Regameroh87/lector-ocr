@@ -2,6 +2,8 @@ import "server-only";
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { leerPro, leerProRegalado, leerProWeb, type ProGuardado, type ProRegalado, type ProWeb } from "../planes";
 import { leerAdmin, leerGuardado, resolverAcceso, type OrigenAcceso } from "./permitidos";
+import { MODELOS } from "../models";
+import { modeloGlobal } from "../modelo-global";
 
 export { leerGuardado };
 
@@ -66,4 +68,14 @@ export async function usuarioConAcceso(): Promise<{ userId: string; admin: boole
   const a = await accesoDe(userId);
   if (!a.permitido) throw new Error("Tu cuenta no tiene acceso a esta app");
   return { userId, admin: a.admin };
+}
+
+/**
+ * Con qué modelo se lee: el global (elegido por un admin en Configuración) para todas las cuentas.
+ * Solo un admin puede pedir otro para un comprobante puntual (`modeloAdmin`, al volver a leer en la web);
+ * el campo `modelo` que manda la app del teléfono se ignora.
+ */
+export async function modeloPara(userId: string, pedidoAdmin: FormDataEntryValue | null): Promise<string> {
+  if (typeof pedidoAdmin === "string" && MODELOS.some((m) => m.id === pedidoAdmin) && (await accesoDe(userId)).admin) return pedidoAdmin;
+  return modeloGlobal();
 }

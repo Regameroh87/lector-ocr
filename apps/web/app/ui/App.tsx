@@ -19,12 +19,12 @@ import { usePreferenciaBooleana, usePreferenciaJson } from "@/lib/client/prefere
 import type { CampoPersonalizado } from "@lector/core/campos";
 import { validarCampos } from "./EditorCampos";
 import { validarConfigColumnas } from "./EditorColumnas";
+import { useYo } from "./useEsAdmin";
 import { TIPO_TXT, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
 import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./ListaDocumentos";
 import { Rotulo, Tapa, claseBoton, claseBotonTapa, claseCampo } from "./libreta";
 import Visor from "./Visor";
 import PanelDatos from "./PanelDatos";
-import SelectorModelo from "./SelectorModelo";
 
 const CONCURRENCIA = 3;
 const SIN_CAMPOS: CampoPersonalizado[] = [];
@@ -52,11 +52,14 @@ function descargar(nombre: string, data: BlobPart, tipo: string) {
 }
 
 export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[]; modeloInicial: string }) {
-  const [modeloGuardado, setModelo] = useState(modeloInicial);
-  // Si un modelo sale de lib/models.ts, se ignora la elección vieja y se usa el de por defecto.
-  const existe = (id?: string) => !!id && modelos.some((m) => m.id === id);
-  const modelo = existe(modeloGuardado) ? modeloGuardado : modeloInicial;
-  const modeloDe = (f: Fila) => (existe(f.modelo) ? f.modelo! : modelo);
+  const [yo] = useYo();
+  const esAdmin = yo.admin;
+  // El modelo es uno para todas las cuentas: lo elige un admin en Configuración y lo aplica el servidor.
+  // Acá solo sirve para mostrarlo; un admin puede además probar otro en un comprobante puntual.
+  const eligeModelo = esAdmin;
+  const existe = (id?: string | null) => !!id && modelos.some((m) => m.id === id);
+  const modelo = existe(yo.modelo) ? yo.modelo! : modeloInicial;
+  const modeloDe = (f: Fila) => (eligeModelo && existe(f.modelo) ? f.modelo! : modelo);
   const [filas, setFilas] = useState<Fila[]>([]);
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   const [arrastrando, setArrastrando] = useState(false);
@@ -74,7 +77,6 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const plantillaDe = (f: Pick<Fila, "plantillaId">) => (f.plantillaId === undefined ? plantillaGlobal : (plantillas.find((p) => p.id === f.plantillaId) ?? null));
   const [servidorArca, setServidorArca] = useState<EstadoServidorArca | null>(null);
   const router = useRouter();
-  const [esAdmin, setEsAdmin] = useState(false);
 
   const activos = useRef(0);
   const cola = useRef<{ id: string; modelo: string; arca: boolean; plantilla: PlantillaCliente | null }[]>([]);
@@ -105,13 +107,6 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   }, []);
 
   useEffect(() => {
-    fetch("/api/yo")
-      .then((r) => r.json())
-      .then((y: { admin?: boolean }) => setEsAdmin(!!y.admin))
-      .catch(() => setEsAdmin(false));
-  }, []);
-
-  useEffect(() => {
     fetch("/api/arca")
       .then((r) => r.json())
       .then(setServidorArca)
@@ -132,7 +127,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       actualizar(id, { estado: "extrayendo", modeloEnCurso: modeloId, error: undefined });
       try {
         const fd = new FormData();
-        fd.set("modelo", modeloId);
+        // Solo se manda si un admin eligió otro para este comprobante; si no, el servidor usa el global.
+        if (modeloId !== actuales.current.modelo) fd.set("modeloAdmin", modeloId);
         if (pre.qr) fd.set("qr", pre.qr);
         if (pre.texto) fd.set("texto", pre.texto);
         fd.set("arca", arca ? "1" : "0");
@@ -214,7 +210,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         const paginas = await leerPdf(archivo, (h, t) => {
           if (t > 1) actualizar(id, { progreso: `Leyendo página ${Math.min(h + 1, t)} de ${t}` });
         });
-        const sep = await separarPdf(paginas, actuales.current.modelo, (txt) => actualizar(id, { progreso: txt }));
+        const sep = await separarPdf(paginas, (txt) => actualizar(id, { progreso: txt }));
         for (const i of sep.descartadas) URL.revokeObjectURL(paginas[i].url);
         if (!sep.grupos.length) throw new Error("No se encontraron comprobantes en el PDF");
 
@@ -372,7 +368,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         activa="/"
         admin={esAdmin}
         debajo={
-          // En el teléfono, sin comprobantes la fila queda vacía (Modelo y Plantilla solo se ven en pantallas anchas).
+          // En el teléfono, sin comprobantes la fila queda vacía (Plantilla solo se ve en pantallas anchas).
           <div className={`${filas.length === 0 ? "hidden md:flex" : "flex"} flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 sm:px-6`}>
             {/* Sin comprobantes, el botón grande de la hoja vacía es el único para subir. */}
             {filas.length > 0 && (
@@ -413,20 +409,16 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 </select>
               </label>
             )}
-            <label className="hidden items-center gap-2 text-[13px] text-tapa-clara md:flex">
-              Modelo
-              <SelectorModelo modelos={modelos} valor={modelo} onChange={setModelo} className="max-w-64 border-transparent" />
-            </label>
             {filas.length > 0 && (
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <p className="mr-1 hidden text-[13px] tabular-nums text-tapa-clara sm:block" aria-live="polite">
                   <span className="font-semibold text-white">{conDatos.length}</span> de {filas.length} leídos
                   {enCurso > 0 && <> · {enCurso} leyendo</>}
-                  {costoTotal > 0 && <> · US$ {costoTotal.toLocaleString("es-AR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</>}
+                  {eligeModelo && costoTotal > 0 && <> · US$ {costoTotal.toLocaleString("es-AR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</>}
                 </p>
                 <button
                   disabled={!conDatos.length}
-                  onClick={async () => descargar(`${prefijo}-${hoy()}.xlsx`, await toXLSX(exportables, columnasExport), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+                  onClick={async () => descargar(`${prefijo}-${hoy()}.xlsx`, await toXLSX(exportables, columnasExport, esAdmin), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
                   className={claseBotonTapa("secundario")}
                 >
                   <FileSpreadsheet className="size-4" aria-hidden />
@@ -434,7 +426,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 </button>
                 <button
                   disabled={!conDatos.length}
-                  onClick={() => descargar(`${prefijo}-${hoy()}.csv`, toCSV(exportables, columnasExport), "text/csv;charset=utf-8")}
+                  onClick={() => descargar(`${prefijo}-${hoy()}.csv`, toCSV(exportables, columnasExport, esAdmin), "text/csv;charset=utf-8")}
                   className={claseBotonTapa("secundario")}
                 >
                   <FileText className="size-4" aria-hidden />
@@ -494,7 +486,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 fila={actual}
                 modelos={modelos}
                 modeloElegido={modeloDe(actual)}
-                onElegirModelo={(m) => actualizar(actual.id, { modelo: m })}
+                onElegirModelo={eligeModelo ? (m) => actualizar(actual.id, { modelo: m }) : undefined}
                 onExtraer={() => extraerUno(actual)}
                 arcaDisponible={arcaDisponible}
                 camposPedidos={plantillaDe(actual)?.campos ?? camposActivos}
@@ -560,7 +552,9 @@ function EstadoVacio({ onAgregar, arcaActiva, extraerAuto }: {
           <span className="text-sm text-lapiz">o arrastralos a esta hoja</span>
         </div>
         <p className="max-w-[60ch] text-sm leading-8 text-lapiz">
-          {extraerAuto ? "Los datos se leen apenas subís cada archivo, con el modelo elegido arriba." : "Primero ves el papel; después elegís el modelo y leés los datos."} Se usa el QR fiscal si lo tiene y se
+          {extraerAuto
+            ? "Los datos se leen apenas subís cada archivo."
+            : "Primero ves el papel; después leés los datos."} Se usa el QR fiscal si lo tiene y se
           controlan CUIT e importes{arcaActiva ? ", y se verifica en ARCA" : ""}. Los archivos no se guardan.
         </p>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { useEsAdmin } from "./useEsAdmin";
 import { aplicarConfig, catalogo, COLUMNAS_BASICAS, type ConfigColumnas, type Grupo } from "@/lib/export";
 
 const GRUPOS: Grupo[] = ["Comprobante", "Emisor y receptor", "Importes", "ARCA y control", "Campos personalizados"];
@@ -23,7 +24,7 @@ export default function EditorColumnas({ config, onCambiar, extras }: {
   /** Campos personalizados configurados (para ofrecerlos como columnas). */
   extras: { clave: string; nombre: string }[];
 }) {
-  const todas = catalogo(extras);
+  const todas = catalogo(extras, useEsAdmin());
   const visibles = aplicarConfig(todas, config);
   const ids = new Set(visibles.map((c) => c.id));
   const hojaItems = config?.hojaItems ?? true;

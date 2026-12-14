@@ -15,7 +15,7 @@ App web para extraer datos de facturas y otros documentos (PDF o imagen) y expor
 ## Stack
 
 - Next.js 16 (App Router, Turbopack) con `cacheComponents` y `partialPrefetching`. El middleware se llama `proxy.ts`.
-- AI SDK 7 (`generateText` + `Output.object` / `Output.json`) vía OpenRouter; modelos en `lib/models.ts`.
+- AI SDK 7 (`generateText` + `Output.object` / `Output.json`) vía OpenRouter; modelos en `lib/models.ts`. El modelo de lectura es uno para todas las cuentas (web y teléfono): lo elige un admin en Configuración y se guarda en Neon (tabla `ajustes`, `lib/modelo-global.ts`). El servidor ignora el `modelo` que mande el cliente; solo un admin puede pedir otro por comprobante (`modeloAdmin`).
 - Zod 4. Tailwind 4. lucide-react.
 - Clerk (`@clerk/nextjs` 7, en español) para login; Neon Postgres con Drizzle para datos.
 - En el navegador: pdfjs-dist, jsQR y `BarcodeDetector`; exceljs para exportar.
@@ -34,7 +34,7 @@ App web para extraer datos de facturas y otros documentos (PDF o imagen) y expor
 Esta app es `apps/web` del monorepo (ver el `AGENTS.md` de la raíz). El esquema de extracción (`schema`), los tipos de la respuesta (`types`), `qr`, `segmentar`, `validate`, `campos` y `afip-codigos` viven en `packages/core` y se importan como `@lector/core/<módulo>`: la app móvil usa los mismos.
 
 
-- `app/ui/App.tsx`: pantalla principal (subir, cola de extracción, selector de modelo y plantilla, exportar). `PanelDatos.tsx` es el panel de la derecha y `comun.ts` define el tipo `Fila`.
+- `app/ui/App.tsx`: pantalla principal (subir, cola de extracción, selector de plantilla, exportar). `PanelDatos.tsx` es el panel de la derecha y `comun.ts` define el tipo `Fila`.
 - `lib/client/preprocess.ts`: render de páginas, capa de texto y lectura de QR (detector nativo → jsQR en grilla → re-render en alta resolución). Solo acepta QR de ARCA.
 - `@lector/core/segmentar` + `lib/client/separar.ts` + `app/api/segmentar`: separar un PDF con varios comprobantes (firma pto. vta.-número/CAE, ORIGINAL/DUPLICADO, "pág. n de m").
 - `app/api/extract/route.ts` + `lib/extract.ts`: extracción con el modelo. Orden: QR → corrección de CUIT con el texto del PDF → validación → ARCA.
