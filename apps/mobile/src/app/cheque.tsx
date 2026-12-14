@@ -368,7 +368,7 @@ function QueTeDecimos() {
     ["banco", "Cómo paga sus deudas", "Bancos, tarjetas y otras entidades: situación del 1 al 5"],
     ["bloqueado", "Cheques rechazados", "Sin fondos, y si después los pagó"],
     ["tendencia", "Si viene mejorando o empeorando", "Los últimos 24 meses"],
-    ["credencial", "Si aporta a la seguridad social", "Monotributo, autónomos o empleador, según ARCA"],
+    ["credencial", "Si aporta a la seguridad social", "Monotributo, autónomos, empleador, IVA, Ganancias o Bienes Personales, según ARCA"],
     ["denuncia", "Si el cheque está denunciado", "Solo escaneando el cheque"],
   ];
   return (

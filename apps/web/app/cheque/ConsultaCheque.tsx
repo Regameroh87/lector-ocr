@@ -170,7 +170,7 @@ export default function ConsultaCheque() {
                 ["Cómo paga sus deudas", "Bancos, tarjetas y otras entidades: situación del 1 al 5"],
                 ["Cheques rechazados", "Sin fondos, y si después los pagó"],
                 ["Si viene mejorando o empeorando", "Los últimos 24 meses"],
-                ["Si aporta a la seguridad social", "Monotributo, autónomos o empleador, según ARCA"],
+                ["Si aporta a la seguridad social", "Monotributo, autónomos, empleador, IVA, Ganancias o Bienes Personales, según ARCA"],
                 ["Si el cheque está denunciado", "Solo con la foto del cheque"],
               ].map(([t, d]) => (
                 <li key={t} className="px-4 py-3">

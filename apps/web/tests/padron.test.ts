@@ -33,6 +33,21 @@ SOCIAL</descripcionImpuesto><idImpuesto>301</idImpuesto><periodo>201001</periodo
     expect(s.monotributo).toBeNull();
     expect(s.autonomo).toEqual({ categoria: "T1 CAT I INGRESOS < 25000", desde: "200512" });
     expect(s.empleador).toEqual({ desde: "201001" });
+    expect(s.iva).toEqual({ desde: "200705" });
+    expect(s.ganancias).toBeNull();
+    expect(s.bienesPersonales).toBeNull();
+  });
+
+  it("Ganancias y Bienes Personales", () => {
+    const s = parsearPersona(
+      sobre(`${generales()}<datosRegimenGeneral>
+        <impuesto><descripcionImpuesto>GANANCIAS PERSONAS FISICAS</descripcionImpuesto><idImpuesto>11</idImpuesto><periodo>201501</periodo></impuesto>
+        <impuesto><descripcionImpuesto>IMPTO.S/BIENES PERSONALES</descripcionImpuesto><idImpuesto>180</idImpuesto><periodo>201601</periodo></impuesto>
+      </datosRegimenGeneral>`),
+    );
+    expect(s.ganancias).toEqual({ desde: "201501" });
+    expect(s.bienesPersonales).toEqual({ desde: "201601" });
+    expect(s.iva).toBeNull();
   });
 
   it("sociedad: usa la razón social", () => {
@@ -73,6 +88,13 @@ describe("renglonesArca", () => {
     expect(r.map((x) => x.titulo)).toEqual(["El CUIT está inactivo en ARCA", "Es empleador"]);
   });
 
+  it("impuestos", () => {
+    const r = renglonesArca({ ...base, autonomo: { categoria: null, desde: null }, iva: { desde: null }, ganancias: { desde: "201501" }, bienesPersonales: { desde: null } });
+    expect(r.map((x) => x.titulo)).toEqual(["Inscripto en autónomos", "Responsable inscripto en IVA", "Inscripto en Ganancias", "Inscripto en Bienes Personales"]);
+    expect(r[2].detalle).toBe("Desde enero 2015");
+    expect(r[3].tono).toBe("bien");
+  });
+
   it("no existe", () => {
     expect(renglonesArca({ ...base, existe: false })[0].tono).toBe("mal");
   });
@@ -92,5 +114,6 @@ describe("resumenArca", () => {
     expect(resumenArca(base)).toBe("No aporta por su cuenta");
     expect(resumenArca({ ...base, tipoPersona: "JURIDICA" })).toBe("Sin empleados");
     expect(resumenArca({ ...base, activa: false })).toBe("CUIT inactivo");
+    expect(resumenArca({ ...base, autonomo: { categoria: null, desde: null }, iva: { desde: null }, bienesPersonales: { desde: null } })).toBe("Autónomo · Resp. inscripto · Bienes Personales");
   });
 });

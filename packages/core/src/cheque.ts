@@ -269,8 +269,9 @@ export function totalDeuda(deudas: DeudaBanco[]): { monto: number; bancos: numbe
 }
 
 // ── Inscripción en ARCA (padrón, constancia de inscripción) ─────────────────────────────
-// Dice si el librador está inscripto para aportar a la seguridad social (monotributo, autónomos)
-// y si es empleador. No dice si pagó: los pagos solo los ve el titular con su clave fiscal.
+// Dice si el librador está inscripto para aportar a la seguridad social (monotributo, autónomos),
+// si es empleador y en qué impuestos está inscripto (IVA, Ganancias, Bienes Personales).
+// No dice si pagó: los pagos solo los ve el titular con su clave fiscal.
 
 export interface InscripcionArca {
   /** Descripción de la categoría tal como la da ARCA, ej. "B LOCACIONES DE SERVICIO". */
@@ -288,6 +289,11 @@ export interface SituacionArca {
   monotributo: InscripcionArca | null;
   autonomo: InscripcionArca | null;
   empleador: { desde: string | null } | null;
+  /** Responsable inscripto en IVA. Opcionales: el servidor viejo no los manda. */
+  iva?: { desde: string | null } | null;
+  ganancias?: { desde: string | null } | null;
+  /** Inscripto en Bienes Personales: su patrimonio superó el mínimo no imponible. No dice qué bienes tiene. */
+  bienesPersonales?: { desde: string | null } | null;
   /** Avisos de ARCA (constancia bloqueada, datos incompletos…). */
   avisos: string[];
 }
@@ -322,6 +328,15 @@ export function renglonesArca(s: SituacionArca): Motivo[] {
     filas.push({ tono: "info", titulo: "No aporta por su cuenta", detalle: "Ni monotributo ni autónomos. Puede trabajar en relación de dependencia" });
   }
   if (s.empleador) filas.push({ tono: "info", titulo: "Es empleador", detalle: [s.tipoPersona === "JURIDICA" ? "Declara aportes de su personal" : "Declara aportes de sus empleados", desde(s.empleador.desde)?.toLowerCase()].filter(Boolean).join(" · ") });
+  if (s.iva) filas.push({ tono: "info", titulo: "Responsable inscripto en IVA", detalle: ["Factura con IVA discriminado", desde(s.iva.desde)?.toLowerCase()].filter(Boolean).join(" · ") });
+  if (s.ganancias) filas.push({ tono: "info", titulo: "Inscripto en Ganancias", detalle: desde(s.ganancias.desde) });
+  if (s.bienesPersonales) {
+    filas.push({
+      tono: "bien",
+      titulo: "Inscripto en Bienes Personales",
+      detalle: ["Su patrimonio superó el mínimo no imponible. ARCA no dice qué bienes tiene", desde(s.bienesPersonales.desde)?.toLowerCase()].filter(Boolean).join(" · "),
+    });
+  }
   for (const a of s.avisos) filas.push({ tono: "ojo", titulo: "Aviso de ARCA", detalle: a });
   return filas;
 }
@@ -337,6 +352,8 @@ export function resumenArca(s: SituacionArca): string {
   }
   if (s.autonomo) partes.push("Autónomo");
   if (s.empleador) partes.push("Empleador");
+  if (s.iva) partes.push("Resp. inscripto");
+  if (s.bienesPersonales) partes.push("Bienes Personales");
   if (!partes.length) return s.tipoPersona === "JURIDICA" ? "Sin empleados" : "No aporta por su cuenta";
   return partes.join(" · ");
 }

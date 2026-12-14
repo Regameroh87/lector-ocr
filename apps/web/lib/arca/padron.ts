@@ -1,5 +1,6 @@
 // Padrón de ARCA, constancia de inscripción (ws_sr_constancia_inscripcion, método getPersona_v2).
-// Dice cómo está inscripta una CUIT: monotributo, autónomos, empleador. No dice si pagó.
+// Dice cómo está inscripta una CUIT: monotributo, autónomos, empleador, IVA, Ganancias y Bienes Personales.
+// No dice si pagó. Los ids de impuesto son los de la tabla de ARCA.
 import type { InscripcionArca, SituacionArca } from "@lector/core/cheque";
 import type { ArcaConfig } from "./config";
 import { obtenerTicket, tag, desescapar } from "./wsaa";
@@ -10,6 +11,10 @@ const NS = "http://a5.soap.ws.server.puc.sr/";
 const IMP_MONOTRIBUTO = "20";
 const IMP_EMPLEADOR = "301";
 const IMP_AUTONOMOS = "308";
+const IMP_IVA = "30";
+const IMP_GANANCIAS_SOCIEDADES = "10";
+const IMP_GANANCIAS_PERSONAS = "11";
+const IMP_BIENES_PERSONALES = "180";
 const DURACION_CACHE_MS = 6 * 3600_000;
 
 function bloques(xml: string, nombre: string): string[] {
@@ -60,6 +65,9 @@ export function parsearPersona(xml: string): SituacionArca {
   const enMono = impuesto(mono, IMP_MONOTRIBUTO) ?? (mono ? { desde: null } : null);
   const autonomo = impuesto(general, IMP_AUTONOMOS);
   const empleador = impuesto(general, IMP_EMPLEADOR) ?? impuesto(mono, IMP_EMPLEADOR);
+  const iva = impuesto(general, IMP_IVA);
+  const ganancias = impuesto(general, IMP_GANANCIAS_PERSONAS) ?? impuesto(general, IMP_GANANCIAS_SOCIEDADES);
+  const bienesPersonales = impuesto(general, IMP_BIENES_PERSONALES) ?? impuesto(mono, IMP_BIENES_PERSONALES);
   const errMono = bloques(xml, "errorMonotributo").flatMap((b) => bloques(b, "error").map((e) => desescapar(e).trim()));
   const errGeneral = bloques(xml, "errorRegimenGeneral").flatMap((b) => bloques(b, "error").map((e) => desescapar(e).trim()));
 
@@ -71,12 +79,15 @@ export function parsearPersona(xml: string): SituacionArca {
     monotributo: enMono ? { categoria: categoria(mono, "categoriaMonotributo", IMP_MONOTRIBUTO), desde: enMono.desde } : null,
     autonomo: autonomo ? { categoria: categoria(general, "categoriaAutonomo", IMP_AUTONOMOS), desde: autonomo.desde } : null,
     empleador,
+    iva,
+    ganancias,
+    bienesPersonales,
     avisos: [...new Set([...errores, ...errMono, ...errGeneral])],
   };
 }
 
 function sinPersona(): SituacionArca {
-  return { existe: false, activa: null, tipoPersona: null, nombre: null, monotributo: null, autonomo: null, empleador: null, avisos: [] };
+  return { existe: false, activa: null, tipoPersona: null, nombre: null, monotributo: null, autonomo: null, empleador: null, iva: null, ganancias: null, bienesPersonales: null, avisos: [] };
 }
 
 const cache = new Map<string, { hasta: number; datos: SituacionArca }>();
