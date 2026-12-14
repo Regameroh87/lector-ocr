@@ -439,7 +439,7 @@ export default function Inicio() {
             Papelito
           </Text>
           {isSignedIn && <RotuloPro />}
-          <BotonEncabezado icono="cheque" etiqueta="Consultar cheque: cómo está el librador en el Banco Central" onPress={() => router.push("/cheque")} />
+          <BotonEncabezado icono="credencial" etiqueta="Consultar CUIT: deudas, cheques rechazados e inscripción en ARCA" onPress={() => router.push("/cuit")} />
           {/* Con sesión, la foto de la cuenta: tocarla abre el perfil de Clerk (datos, cerrar sesión). */}
           {isSignedIn ? (
             <View accessibilityLabel="Tu cuenta" style={{ width: 48, height: 48, marginRight: 4, alignItems: "center", justifyContent: "center" }}>

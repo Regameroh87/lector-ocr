@@ -39,7 +39,7 @@ export function Esquina({ clara, tam = 14, etiqueta }: { clara?: boolean; tam?: 
 const SECCIONES = [
   { href: "/", txt: "Comprobantes" },
   { href: "/plantillas", txt: "Plantillas" },
-  { href: "/cheque", txt: "Consultar cheque" },
+  { href: "/cuit", txt: "Consultar CUIT" },
   { href: "/configuracion", txt: "Configuración" },
   { href: "/planes", txt: "Papelito Pro" },
 ] as const;

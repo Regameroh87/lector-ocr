@@ -1,11 +1,13 @@
 ---
 version: 1
-slug: "src-app-cheque-tsx"
-primary_target: "src/app/cheque.tsx"
+slug: "src-app-cuit-tsx"
+primary_target: "src/app/cuit.tsx"
 related_targets: []
 ---
 
-# Consultar cheque
+# Consultar CUIT
+
+Antes "Consultar cheque": desde el 2026-12-14 sirve para consultar a cualquier persona o empresa; el cheque es una de las dos entradas.
 
 Modo: operate. Pantalla nueva dentro del mundo "La libreta del almacén" (DESIGN.md). También va en la web con el mismo orden.
 

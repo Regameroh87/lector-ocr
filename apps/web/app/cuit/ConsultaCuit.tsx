@@ -1,7 +1,7 @@
 "use client";
 
-// Consultar cheque: CUIT tipeado (gratis) o foto del cheque (una lectura) → informe del BCRA con el semáforo.
-// Mismo orden que la app: lo leído del cheque arriba, el veredicto, un renglón por motivo y el detalle desplegable.
+// Consultar CUIT: CUIT tipeado (gratis) o foto de un cheque (una lectura) → informe del BCRA y de ARCA con el semáforo.
+// Mismo orden que la app: a quién se consultó (y el cheque, si se escaneó) arriba, el veredicto, un renglón por motivo y el detalle desplegable.
 import { useRef, useState } from "react";
 import { Camera, Check, ChevronDown } from "lucide-react";
 import { Esquina, claseBoton } from "../ui/libreta";
@@ -43,7 +43,7 @@ async function leerJson<T>(r: Response): Promise<T> {
   return json as T;
 }
 
-export default function ConsultaCheque() {
+export default function ConsultaCuit() {
   const [cuit, setCuit] = useState("");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,10 +113,10 @@ export default function ConsultaCheque() {
         <div className="space-y-6">
           <form onSubmit={consultar} className="border-b border-renglon pt-1 pb-6">
             <label htmlFor="cuit" className="text-sm font-medium text-tinta">
-              CUIT del librador
+              CUIT de la persona o empresa
             </label>
             <p className="mt-0.5 text-sm text-lapiz">
-              {chequeLeido ? `Leímos el cheque N.º ${chequeLeido.numero ?? "—"}. Revisá el CUIT y consultá.` : "Tipear el CUIT es gratis. Subir la foto del cheque usa 1 lectura y además dice si está denunciado."}
+              {chequeLeido ? `Leímos el cheque N.º ${chequeLeido.numero ?? "—"}. Revisá el CUIT y consultá.` : "Tipear el CUIT es gratis. Si te dieron un cheque, subí la foto: usa 1 lectura y además dice si está denunciado."}
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <div className="relative flex-1">
@@ -171,7 +171,7 @@ export default function ConsultaCheque() {
                 ["Cheques rechazados", "Sin fondos, y si después los pagó"],
                 ["Si viene mejorando o empeorando", "Los últimos 24 meses"],
                 ["Si aporta a la seguridad social", "Monotributo, autónomos, empleador, IVA, Ganancias o Bienes Personales, según ARCA"],
-                ["Si el cheque está denunciado", "Solo con la foto del cheque"],
+                ["Si un cheque está denunciado", "Solo con la foto del cheque"],
               ].map(([t, d]) => (
                 <li key={t} className="px-4 py-3">
                   <p className="font-medium text-tinta">{t}</p>
@@ -191,7 +191,7 @@ function Resultado({ consulta, cheque, onOtra }: { consulta: RespuestaConsulta; 
   const { informe, veredicto } = consulta;
   const n = NIVEL[veredicto.nivel];
   const paraMirar = veredicto.motivos.filter((m) => m.tono === "ojo" || m.tono === "mal").length;
-  const bajada = veredicto.nivel === "sin_historial" ? "No sabemos cómo paga" : paraMirar ? `${paraMirar} ${paraMirar === 1 ? "cosa" : "cosas"} para mirar antes de aceptarlo` : "Nada para marcar";
+  const bajada = veredicto.nivel === "sin_historial" ? "No sabemos cómo paga" : paraMirar ? `${paraMirar} ${paraMirar === 1 ? "cosa" : "cosas"} para mirar` : "Nada para marcar";
   const total = totalDeuda(informe.deudas);
   const sinPagar = informe.rechazados.filter((r) => !r.fechaPago).length;
   return (
@@ -326,7 +326,7 @@ function EtiquetaCheque({ informe, cheque }: { informe: InformeLibrador; cheque:
         </div>
       )}
       <div className="mt-0.5 flex items-baseline justify-between gap-4">
-        <p className="text-base font-medium text-tinta">{informe.denominacion ?? cheque?.librador ?? "Librador sin nombre"}</p>
+        <p className="text-base font-medium text-tinta">{informe.denominacion ?? cheque?.librador ?? "Sin nombre"}</p>
         {cheque?.monto != null && <p className="text-base font-medium tabular-nums text-tinta">{pesos(cheque.monto, 2)}</p>}
       </div>
       <div className="mt-0.5 flex justify-between gap-4">

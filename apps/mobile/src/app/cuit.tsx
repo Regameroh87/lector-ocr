@@ -1,4 +1,4 @@
-// Consultar cheque: el CUIT del librador (tipeado, gratis) o la foto del cheque (una lectura)
+// Consultar CUIT: el CUIT de una persona o empresa (tipeado, gratis) o la foto de un cheque (una lectura)
 // y el informe del Banco Central ordenado como una hoja de la libreta, con el semáforo arriba.
 // No se guarda nada en el teléfono.
 import { useAuth } from "@clerk/expo";
@@ -49,7 +49,7 @@ function conGuiones(digitos: string): string {
   return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`;
 }
 
-export default function ChequePantalla() {
+export default function CuitPantalla() {
   const insets = useSafeAreaInsets();
   const { getToken, isSignedIn } = useAuth();
   const [cuit, setCuit] = useState("");
@@ -117,7 +117,7 @@ export default function ChequePantalla() {
         <View style={{ height: 56, flexDirection: "row", alignItems: "center", paddingLeft: 4, paddingRight: 8 }}>
           <BotonEncabezado icono="atras" etiqueta="Volver" onPress={() => (resultado ? otra() : router.back())} />
           <Text style={{ flex: 1, paddingLeft: 8, color: L.sobreTapa, fontSize: 20, fontFamily: L.condensada }} accessibilityRole="header">
-            {resultado ? "Cheque" : "Consultar cheque"}
+            {resultado ? (resultado.cheque ? "Cheque" : "Informe") : "Consultar CUIT"}
           </Text>
         </View>
         {resultado ? (
@@ -129,13 +129,13 @@ export default function ChequePantalla() {
               <TextInput
                 value={conGuiones(cuit)}
                 onChangeText={(t) => setCuit(t.replace(/\D/g, "").slice(0, 11))}
-                placeholder="CUIT del librador"
+                placeholder="CUIT a consultar"
                 placeholderTextColor={L.lapiz}
                 keyboardType="number-pad"
                 returnKeyType="search"
                 onSubmitEditing={consultar}
                 editable={etapa.tipo === "entrada"}
-                accessibilityLabel="CUIT del librador"
+                accessibilityLabel="CUIT de la persona o empresa"
                 style={{ flex: 1, fontSize: 20, fontWeight: "500", color: L.tinta, fontVariant: ["tabular-nums"], paddingVertical: 0 }}
               />
               {valido && <Icono nombre="tildado" color={L.ok} />}
@@ -174,7 +174,7 @@ export default function ChequePantalla() {
 
 /** El papel apoyado en la tapa: lo que se leyó del cheque, o solo el librador si se tipeó el CUIT. */
 function EtiquetaCheque({ informe, cheque }: { informe: InformeLibrador; cheque: Cheque | null }) {
-  const nombre = informe.denominacion ?? cheque?.librador ?? "Librador sin nombre";
+  const nombre = informe.denominacion ?? cheque?.librador ?? "Sin nombre";
   const den = informe.denuncia;
   return (
     <View style={{ marginHorizontal: 20, backgroundColor: L.papel, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 14, gap: 4 }}>
@@ -218,7 +218,7 @@ function Informe({ consulta, cheque }: { consulta: RespuestaConsulta; cheque: Ch
   const n = NIVEL[veredicto.nivel];
   const paraMirar = veredicto.motivos.filter((m) => m.tono === "ojo" || m.tono === "mal").length;
   const bajada =
-    veredicto.nivel === "sin_historial" ? "No sabemos cómo paga" : paraMirar ? `${paraMirar} ${paraMirar === 1 ? "cosa" : "cosas"} para mirar antes de aceptarlo` : "Nada para marcar";
+    veredicto.nivel === "sin_historial" ? "No sabemos cómo paga" : paraMirar ? `${paraMirar} ${paraMirar === 1 ? "cosa" : "cosas"} para mirar` : "Nada para marcar";
   const total = totalDeuda(informe.deudas);
   const sinPagar = informe.rechazados.filter((r) => !r.fechaPago).length;
   return (
@@ -369,7 +369,7 @@ function QueTeDecimos() {
     ["bloqueado", "Cheques rechazados", "Sin fondos, y si después los pagó"],
     ["tendencia", "Si viene mejorando o empeorando", "Los últimos 24 meses"],
     ["credencial", "Si aporta a la seguridad social", "Monotributo, autónomos, empleador, IVA, Ganancias o Bienes Personales, según ARCA"],
-    ["denuncia", "Si el cheque está denunciado", "Solo escaneando el cheque"],
+    ["denuncia", "Si un cheque está denunciado", "Solo escaneando el cheque"],
   ];
   return (
     <View>
