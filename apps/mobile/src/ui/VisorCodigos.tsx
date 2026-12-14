@@ -1,6 +1,7 @@
 // La ventana de la cámara de Controlar. Un visor de cuatro esquinas que late mientras espera y se pinta
 // del color de la lectura durante la espera entre códigos; abajo, adentro de la misma ventana, la franja
-// con la cuenta de lo último que se leyó. La linterna va en la esquina de la ventana.
+// con la cuenta de lo último que se leyó (con el botón para cambiar la cantidad, si se puede). La linterna
+// va en la esquina de la ventana.
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
 import Animated, {
@@ -26,7 +27,7 @@ const GROSOR = 4;
 const VELO = "rgba(8,12,28,0.48)";
 const FONDO_FRANJA = "rgba(8,12,28,0.84)";
 const FONDO_BOTON = "rgba(8,12,28,0.55)";
-/** Cuánto queda a la vista la franja de la última lectura. */
+/** Cuánto queda a la vista la franja de la última lectura. Con el botón Cantidad queda hasta la próxima. */
 const FRANJA_MS = 2400;
 
 interface Textos {
@@ -62,6 +63,7 @@ export function VisorCodigos({
   esperaMs,
   linterna,
   onLinterna,
+  onCantidad,
 }: {
   /** La cámara. */
   children: ReactNode;
@@ -70,6 +72,8 @@ export function VisorCodigos({
   esperaMs: number;
   linterna: boolean;
   onLinterna: () => void;
+  /** Para escribir cuántas unidades vinieron del producto recién leído (no aparece si no está en el remito). */
+  onCantidad?: () => void;
 }) {
   const reducir = useReducedMotion();
   // La lectura cuya espera ya pasó: con ella las esquinas vuelven a blanco.
@@ -91,22 +95,30 @@ export function VisorCodigos({
     latido.value = withRepeat(withTiming(1, { duration: 800, easing: Easing.inOut(Easing.quad) }), -1, true);
   }, [reducir, tono, latido]);
 
+  // Con botón, la franja espera a la próxima lectura: que dé tiempo a contar la caja antes de tocarlo.
+  const conBoton = !!onCantidad && !!lectura && lectura.tipo !== "ajeno";
+
   useEffect(() => {
-    if (!lectura) return;
+    if (!lectura) {
+      franja.value = 0;
+      return;
+    }
     if (!reducir) {
       golpe.value = withSequence(withTiming(1.035, { duration: 110, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 180, easing: Easing.out(Easing.exp) }));
       salto.value = withSequence(withTiming(1.15, { duration: 110, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 200, easing: Easing.out(Easing.exp) }));
     }
     franja.value = withTiming(1, { duration: reducir ? 0 : 220, easing: Easing.out(Easing.exp) });
     const volver = setTimeout(() => setEsperada(lectura), esperaMs);
-    const esconder = setTimeout(() => {
-      franja.value = withTiming(0, { duration: reducir ? 0 : 400 });
-    }, FRANJA_MS);
+    const esconder = conBoton
+      ? undefined
+      : setTimeout(() => {
+          franja.value = withTiming(0, { duration: reducir ? 0 : 400 });
+        }, FRANJA_MS);
     return () => {
       clearTimeout(volver);
       clearTimeout(esconder);
     };
-  }, [lectura, reducir, esperaMs, golpe, salto, franja]);
+  }, [lectura, conBoton, reducir, esperaMs, golpe, salto, franja]);
 
   const estiloVisor = useAnimatedStyle(() => ({ opacity: latido.value, transform: [{ scale: golpe.value }] }));
   const estiloCuenta = useAnimatedStyle(() => ({ transform: [{ scale: salto.value }] }));
@@ -120,7 +132,7 @@ export function VisorCodigos({
   return (
     <View style={{ height: ALTO_CAMARA, borderRadius: 16, overflow: "hidden", backgroundColor: "rgba(0,0,0,0.28)" }}>
       {children}
-      <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>
+      <View pointerEvents="box-none" style={{ position: "absolute", inset: 0 }}>
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: arriba, backgroundColor: VELO }} />
         <View style={{ position: "absolute", top: arriba + alto, left: 0, right: 0, bottom: 0, backgroundColor: VELO }} />
         <View style={{ position: "absolute", top: arriba, height: alto, left: 0, width: lado, backgroundColor: VELO }} />
@@ -149,10 +161,22 @@ export function VisorCodigos({
                 {t.cuenta}
               </Animated.Text>
             </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 28, paddingLeft: 6, paddingRight: t.palabra ? 10 : 6, borderRadius: 8, backgroundColor: L.papel }}>
-              <Icono nombre={t.icono} color={t.color} tam={18} />
-              {t.palabra ? <Text style={{ fontSize: 13, fontWeight: "600", color: t.color }}>{t.palabra}</Text> : null}
-            </View>
+            {conBoton ? (
+              <Pressable
+                onPress={onCantidad}
+                accessibilityRole="button"
+                accessibilityLabel={`Cambiar la cantidad de ${t.arriba}`}
+                style={({ pressed }) => ({ height: 48, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, borderRadius: 16, backgroundColor: L.sobreTapa, opacity: pressed ? 0.85 : 1 })}
+              >
+                <Icono nombre="numeros" color={L.tapa} tam={20} />
+                <Text style={{ fontSize: 15, fontWeight: "600", color: L.tapa }}>Cantidad</Text>
+              </Pressable>
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 28, paddingLeft: 6, paddingRight: t.palabra ? 10 : 6, borderRadius: 8, backgroundColor: L.papel }}>
+                <Icono nombre={t.icono} color={t.color} tam={18} />
+                {t.palabra ? <Text style={{ fontSize: 13, fontWeight: "600", color: t.color }}>{t.palabra}</Text> : null}
+              </View>
+            )}
           </Animated.View>
         )}
       </View>

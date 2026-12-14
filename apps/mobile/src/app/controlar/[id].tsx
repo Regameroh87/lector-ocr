@@ -1,6 +1,7 @@
 // Control de recepción: la cámara lee los códigos de barra de los productos y los compara con el remito.
 // La cámara es una ventana en la tapa azul con un visor que responde a cada lectura; abajo, la hoja rayada
-// con lo que dice el remito y lo contado.
+// con lo que dice el remito y lo contado. La cantidad de una línea se puede escribir: desde la franja de la
+// última lectura (una caja que trae varias) o tocando la cuenta del renglón.
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { Stack, router, useLocalSearchParams } from "expo-router";
@@ -8,7 +9,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actualizarDocumento, useDocumentos } from "@/lib/almacen";
-import { CONTROL_VACIO, cambiosDeEntrega, codigosNumericos, entregaDe, lecturaValida, quitarAjeno, registrarLectura, resumir, sumar, textoCorto, type ControlRecepcion, type LineaControl, type ResultadoLectura } from "@/lib/control";
+import { CONTROL_VACIO, cambiosDeEntrega, codigosNumericos, entregaDe, fijarCantidad, lecturaValida, quitarAjeno, registrarLectura, resumir, sumar, textoCorto, type ControlRecepcion, type LineaControl, type ResultadoLectura } from "@/lib/control";
 import { titulo } from "@/lib/formato";
 import { libreta as L } from "@/ui/estilos";
 import { BotonEncabezado, BotonTapa, colorControl, Icono, Renglon, Rotulo, type NombreIcono } from "@/ui/libreta";
@@ -30,6 +31,9 @@ const ESPERA_MS = 1000;
 /** La hora de cada lectura de la cámara. Afuera del componente: el lint de React toma `Date.now()` adentro como si corriera al dibujar, y acá solo corre al leer un código. */
 const ahoraMs = () => Date.now();
 
+/** Un teclado que se cierra hasta este tiempo después de abrir la cantidad viene del campo anterior. */
+const MARGEN_TECLADO_MS = 600;
+
 /** Cómo se anota cada línea en el margen: la cuenta y una palabra, en el color del estado. */
 const ESTADO: Record<LineaControl["estado"], { color: string; palabra: string }> = {
   ok: { color: L.ok, palabra: "Listo" },
@@ -37,6 +41,43 @@ const ESTADO: Record<LineaControl["estado"], { color: string; palabra: string }>
   sobra: { color: L.error, palabra: "Sobra" },
   sin_cantidad: { color: L.aviso, palabra: "Contar" },
 };
+
+/** La línea que se está escribiendo a mano, y el número tal como va en el campo. */
+interface Edicion {
+  docId: string;
+  indice: number;
+  valor: string;
+}
+
+const clave = (l: { docId: string; indice: number }) => `${l.docId}:${l.indice}`;
+
+/** Con qué número arranca el campo: lo esperado (si vino todo, es tocar Listo); sin cantidad en el remito, lo contado. */
+const inicial = (l: LineaControl) => String(l.esperado ?? l.contado);
+
+/** Raya de lápiz punteada debajo de la cuenta: la pista de que se puede tocar para escribirla. */
+function RayaPunteada({ color }: { color: string }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 2, marginTop: 1 }}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <View key={i} style={{ width: 3, height: 1.5, backgroundColor: color }} />
+      ))}
+    </View>
+  );
+}
+
+/** Atajo debajo del renglón en edición: Todo o Ninguno. */
+function Atajo({ texto, onPress }: { texto: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={6}
+      style={({ pressed }) => ({ height: 36, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: L.renglon, backgroundColor: pressed ? L.seleccionado : L.papel, justifyContent: "center" })}
+    >
+      <Text style={{ fontSize: 14, fontWeight: "500", color: L.tapa, fontVariant: ["tabular-nums"] }}>{texto}</Text>
+    </Pressable>
+  );
+}
 
 /** − o + de una línea: 48 dp, solo el ícono en azul. */
 function BotonCuenta({ icono, etiqueta, deshabilitado, onPress }: { icono: NombreIcono; etiqueta: string; deshabilitado?: boolean; onPress: () => void }) {
@@ -69,7 +110,16 @@ export default function Controlar() {
   const [manual, setManual] = useState("");
   // Mientras se escribe un código a mano, la cámara se guarda para que el teclado no tape el renglón.
   const [escribiendo, setEscribiendo] = useState(false);
+  // Si el teclado está abierto. Al cerrarse un campo, Android le pasa el foco al primero de la pantalla
+  // (el del código) aunque nadie lo toque: con el foco solo, sin teclado, la cámara tiene que seguir.
+  const [teclado, setTeclado] = useState(false);
+  // La línea cuya cantidad se está escribiendo. Mientras tanto la cámara también se guarda.
+  const [edicion, setEdicion] = useState<Edicion | null>(null);
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
+  const lista = useRef<FlatList<LineaControl>>(null);
+  const campoCantidad = useRef<ComponentRef<typeof TextInput>>(null);
+  // Cuándo se abrió la edición: el teclado que se cierra en ese instante es el del campo anterior, no un "cancelar".
+  const abiertaEn = useRef(0);
   const insets = useSafeAreaInsets();
   // Códigos ya contados y cuándo se vieron por última vez.
   const vistos = useRef(new Map<string, number>());
@@ -80,10 +130,22 @@ export default function Controlar() {
   const entregaAnotada = useRef(false);
 
   // Cerrar el teclado (con el gesto o la flecha de atrás de Android) no le saca el foco al renglón:
-  // se lo saca acá para que vuelva la cámara.
+  // se lo saca acá para que vuelva la cámara. Con la cantidad pasa lo mismo: cerrar el teclado la deja
+  // como estaba (se guarda con Listo o un atajo).
   useEffect(() => {
-    const sub = Keyboard.addListener("keyboardDidHide", () => campo.current?.blur());
-    return () => sub.remove();
+    const abre = Keyboard.addListener("keyboardDidShow", () => setTeclado(true));
+    const cierra = Keyboard.addListener("keyboardDidHide", () => {
+      setTeclado(false);
+      campo.current?.blur();
+      // Al pasar de un campo a otro el teclado se cierra un instante: eso no cancela la cantidad recién abierta.
+      if (ahoraMs() - abiertaEn.current < MARGEN_TECLADO_MS) return;
+      campoCantidad.current?.blur();
+      setEdicion(null);
+    });
+    return () => {
+      abre.remove();
+      cierra.remove();
+    };
   }, []);
 
   if (!doc) return null;
@@ -92,6 +154,7 @@ export default function Controlar() {
 
   function leer(codigo: string) {
     if (!doc) return;
+    setEdicion(null);
     const { docId, control: nuevo, resultado } = registrarLectura(docs, codigo);
     guardar(docId, nuevo);
     setUltimo(resultado);
@@ -144,11 +207,50 @@ export default function Controlar() {
     actualizarDocumento(docId, { control: { ...control, entrega: ids } });
   }
 
-  // Lo contado se guarda en el remito de la línea.
+  // Lo contado se guarda en el remito de la línea. Si es la última leída, la franja ya no dice lo que hay: se va.
   function cambiar(l: LineaControl, delta: number) {
     const d = docs.find((x) => x.id === l.docId);
-    if (d) guardar(d.id, sumar(d.control ?? CONTROL_VACIO, l.indice, delta));
+    if (!d) return;
+    guardar(d.id, sumar(d.control ?? CONTROL_VACIO, l.indice, delta));
+    olvidarLectura(l);
   }
+
+  function olvidarLectura(l: { docId: string; indice: number }) {
+    if (ultimo && ultimo.tipo !== "ajeno" && clave(ultimo.linea) === clave(l)) setUltimo(null);
+  }
+
+  /** Abre la línea para escribir su cantidad y la lleva arriba de la hoja, donde el teclado no la tapa. */
+  function editar(l: LineaControl) {
+    campo.current?.blur();
+    abiertaEn.current = ahoraMs();
+    setEdicion({ docId: l.docId, indice: l.indice, valor: inicial(l) });
+    const i = resumen.lineas.findIndex((x) => clave(x) === clave(l));
+    // Espera a que se guarde la cámara (cambia el alto de arriba) antes de correr la lista.
+    if (i >= 0) setTimeout(() => lista.current?.scrollToIndex({ index: i, viewPosition: 0, animated: true }), 80);
+  }
+
+  function editarUltima() {
+    if (!ultimo || ultimo.tipo === "ajeno") return;
+    const l = resumen.lineas.find((x) => clave(x) === clave(ultimo.linea));
+    if (l) editar(l);
+  }
+
+  /** Guarda la cantidad escrita (o la de un atajo). Un campo vacío o que no es un número deja la línea como estaba. */
+  function fijar(cantidad: number) {
+    if (!edicion) return;
+    const d = docs.find((x) => x.id === edicion.docId);
+    if (d && Number.isFinite(cantidad)) {
+      guardar(d.id, fijarCantidad(d.control ?? CONTROL_VACIO, edicion.indice, Math.floor(cantidad)));
+      olvidarLectura(edicion);
+      Haptics.selectionAsync();
+    }
+    setEdicion(null);
+    // Después de que se va el campo: si no, Android le pasa el foco (y el teclado) al del código.
+    setTimeout(() => Keyboard.dismiss(), 80);
+  }
+
+
+  const confirmar = () => fijar(edicion && /^\d+$/.test(edicion.valor.trim()) ? Number(edicion.valor.trim()) : NaN);
 
   // Un código de afuera puede estar anotado en cualquiera de los remitos: se saca de todos.
   function quitar(codigo: string) {
@@ -171,7 +273,7 @@ export default function Controlar() {
   const camara = (
     <View style={{ backgroundColor: L.tapa, paddingHorizontal: 16, paddingBottom: 16 }}>
       {permiso?.granted ? (
-        <VisorCodigos lectura={ultimo} esperaMs={ESPERA_MS} linterna={linterna} onLinterna={() => setLinterna((v) => !v)}>
+        <VisorCodigos lectura={ultimo} esperaMs={ESPERA_MS} linterna={linterna} onLinterna={() => setLinterna((v) => !v)} onCantidad={editarUltima}>
           <CameraView style={{ flex: 1 }} facing="back" enableTorch={linterna} barcodeScannerSettings={{ barcodeTypes: [...TIPOS] }} onBarcodeScanned={alLeer} />
         </VisorCodigos>
       ) : (
@@ -214,7 +316,7 @@ export default function Controlar() {
       </View>
       <Renglon
         afuera={
-          escribiendo ? (
+          escribiendo && teclado ? (
             <Pressable
               onPress={() => campo.current?.blur()}
               accessibilityRole="button"
@@ -297,9 +399,12 @@ export default function Controlar() {
     // En Android el renglón queda arriba de todo al esconder la cámara: no hace falta correr nada.
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: L.hoja }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Stack.Screen options={{ title: varios ? `Controlar ${docs.length} remitos` : "Controlar mercadería", headerRight: () => <BotonEncabezado icono="listo" etiqueta="Listo" onPress={() => router.back()} /> }} />
-      {!escribiendo && camara}
+      {!(escribiendo && teclado) && !edicion && camara}
       <FlatList
+        ref={lista}
         data={resumen.lineas}
+        extraData={edicion}
+        onScrollToIndexFailed={({ averageItemLength, index }) => lista.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })}
         keyExtractor={(l) => `${l.docId}:${l.indice}`}
         contentContainerStyle={{ paddingBottom: 40 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
@@ -313,15 +418,68 @@ export default function Controlar() {
         renderItem={({ item: l, index }) => {
           const est = ESTADO[l.estado];
           const d = varios && (index === 0 || resumen.lineas[index - 1].docId !== l.docId) ? docs.find((x) => x.id === l.docId) : undefined;
-          const renglon = (
+          const enEdicion = edicion && clave(edicion) === clave(l);
+          const renglon = enEdicion ? (
+            <Renglon
+              elegido
+              afuera={
+                // La cifra pasa a ser un campo, escrito sobre una raya azul.
+                <TextInput
+                  ref={campoCantidad}
+                  value={edicion.valor}
+                  onChangeText={(valor) => setEdicion({ ...edicion, valor: valor.replace(/\D/g, "") })}
+                  onSubmitEditing={confirmar}
+                  autoFocus
+                  selectTextOnFocus
+                  keyboardType="number-pad"
+                  returnKeyType="done"
+                  maxLength={5}
+                  accessibilityLabel={`Cantidad recibida de ${l.descripcion}`}
+                  cursorColor={L.tapa}
+                  selectionColor={L.renglon}
+                  style={{ width: 54, height: 44, padding: 0, borderBottomWidth: 2.5, borderColor: L.tapa, textAlign: "center", fontFamily: L.condensada, fontSize: 28, color: L.tinta, fontVariant: ["tabular-nums"] }}
+                />
+              }
+              derecha={
+                <Pressable
+                  onPress={confirmar}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Guardar la cantidad de ${l.descripcion}`}
+                  hitSlop={4}
+                  style={({ pressed }) => ({ height: 48, justifyContent: "center", paddingHorizontal: 4, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <Text style={{ fontSize: 16, fontWeight: "600", color: L.tapa }}>Listo</Text>
+                </Pressable>
+              }
+            >
+              <Text style={{ fontSize: 15, color: L.tinta }} numberOfLines={2}>
+                {l.descripcion}
+              </Text>
+              <Text style={{ fontSize: 13, color: L.lapiz, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
+                {l.esperado !== null ? `Esperado ${l.esperado} · contado ${l.contado}` : `Contado ${l.contado}`}
+              </Text>
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 8, marginBottom: 4 }}>
+                {l.esperado !== null && <Atajo texto={`Todo (${l.esperado})`} onPress={() => fijar(l.esperado!)} />}
+                <Atajo texto="Ninguno" onPress={() => fijar(0)} />
+              </View>
+            </Renglon>
+          ) : (
             <Renglon
               afuera={
-                <View style={{ alignItems: "center" }}>
+                // La cuenta se toca para escribirla; la raya punteada lo avisa.
+                <Pressable
+                  onPress={() => editar(l)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Escribir la cantidad de ${l.descripcion}: ${l.contado} de ${l.esperado ?? "sin cantidad"}`}
+                  hitSlop={4}
+                  style={({ pressed }) => ({ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 8, backgroundColor: pressed ? L.seleccionado : "transparent" })}
+                >
                   <Text style={{ fontSize: 15, fontWeight: "700", color: est.color, fontVariant: ["tabular-nums"], paddingHorizontal: 4 }} numberOfLines={1} adjustsFontSizeToFit>
                     {l.contado}/{l.esperado ?? "?"}
                   </Text>
+                  <RayaPunteada color={est.color} />
                   <Text style={{ fontSize: 12, fontWeight: "500", color: est.color }}>{est.palabra}</Text>
-                </View>
+                </Pressable>
               }
               derecha={
                 <View style={{ flexDirection: "row", alignItems: "center", marginRight: -8 }}>

@@ -56,6 +56,7 @@ const ICONOS = {
   abrir: 0xe5cf,
   cerrarLista: 0xe5ce,
   cheque: 0xf1b6,
+  numeros: 0xe0bc,
 } as const;
 
 export type NombreIcono = keyof typeof ICONOS;
