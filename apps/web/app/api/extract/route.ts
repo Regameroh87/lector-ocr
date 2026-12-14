@@ -1,4 +1,4 @@
-import { exigirAcceso, modeloPara } from "@/lib/auth/acceso";
+import { accesoDe, exigirAcceso, modeloPara } from "@/lib/auth/acceso";
 import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { extraerFactura, type Imagen } from "@/lib/extract";
 import { parseQrFiscal, type QrFiscal } from "@lector/core/qr";
@@ -94,7 +94,10 @@ export async function POST(req: Request) {
       campos,
       advertencias,
       arca,
-      uso: { modelo: r.modelo, ms: r.ms, inputTokens: r.inputTokens, outputTokens: r.outputTokens, costoUsd: r.costoUsd, intentos: r.intentos, modo: r.modo },
+      // Modelo, tokens y costo solo para un admin (la app vieja igual espera `uso` con `ms`).
+      uso: (await accesoDe(cupo.userId)).admin
+        ? { modelo: r.modelo, ms: r.ms, inputTokens: r.inputTokens, outputTokens: r.outputTokens, costoUsd: r.costoUsd, intentos: r.intentos, modo: r.modo }
+        : { modelo: "", ms: r.ms, inputTokens: null, outputTokens: null, costoUsd: null, intentos: r.intentos },
     };
     return Response.json(body);
   } catch (err) {

@@ -267,7 +267,9 @@ export default function DatosPantalla() {
 
                 {!conImportes && paraElContador}
                 <Text style={{ fontSize: 12, color: L.lapiz, textAlign: "center", marginTop: 16 }}>
-                  Leída con {r.uso.modelo} · {(r.uso.ms / 1000).toFixed(1).replace(".", ",")} s
+                  {/* El servidor solo le manda el modelo a un admin. */}
+                  {r.uso.modelo ? `Leída con ${r.uso.modelo} · ` : "Leída en "}
+                  {(r.uso.ms / 1000).toFixed(1).replace(".", ",")} s
                 </Text>
               </>
             )}

@@ -79,7 +79,7 @@ export async function segmentar(paginas: string[], getToken: ObtenerToken) {
   const fd = new FormData();
   fd.append("modelo", MODELO);
   paginas.forEach((uri, i) => adjuntar(fd, "imagenes", uri, `pagina-${i + 1}.jpg`));
-  return pedir<{ senales: SenalesPagina[]; costoUsd: number }>("/api/segmentar", getToken, { method: "POST", body: fd });
+  return pedir<{ senales: SenalesPagina[]; costoUsd: number | null }>("/api/segmentar", getToken, { method: "POST", body: fd });
 }
 
 export async function extraer(paginas: string[], tipo: TipoElegido, qr: string | null, getToken: ObtenerToken) {

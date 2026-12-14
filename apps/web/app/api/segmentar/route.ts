@@ -1,4 +1,4 @@
-import { exigirAcceso, modeloPara } from "@/lib/auth/acceso";
+import { accesoDe, exigirAcceso, modeloPara } from "@/lib/auth/acceso";
 import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { senalesConModelo } from "@/lib/senales-modelo";
 import type { Imagen } from "@/lib/extract";
@@ -9,7 +9,7 @@ const MAX_IMAGENES = 20;
 const MAX_BYTES = 4 * 1024 * 1024;
 
 // POST multipart/form-data: imagenes (1..20 páginas, image/*).
-// Devuelve { senales: SenalesPagina[], costoUsd } en el mismo orden que las imágenes.
+// Devuelve { senales: SenalesPagina[], costoUsd (null si no es admin) } en el mismo orden que las imágenes.
 export async function POST(req: Request) {
   const sinAcceso = await exigirAcceso();
   if (sinAcceso) return sinAcceso;
@@ -30,7 +30,8 @@ export async function POST(req: Request) {
     }
     const r = await senalesConModelo(imagenes, modelo);
     await registrarLectura(cupo.userId, cupo.plan, "segmentar", r.costoUsd);
-    return Response.json(r);
+    // El costo solo se le muestra a un admin.
+    return Response.json((await accesoDe(cupo.userId)).admin ? r : { ...r, costoUsd: null });
   } catch (err) {
     console.error("[segmentar]", err);
     return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });

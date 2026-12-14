@@ -12,6 +12,7 @@ export type EstadoArca =
   | { estado: "error"; detalle: string[] }
   | { estado: "desactivado"; detalle: string[] };
 
+/** Cómo se leyó. A quien no es admin el servidor le manda modelo "" y tokens/costo en null. */
 export interface Uso {
   modelo: string;
   ms: number;
