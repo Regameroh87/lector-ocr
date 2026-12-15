@@ -45,7 +45,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.lectorocr.mobile",
-      "versionCode": 7,
+      "versionCode": 8,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -58,6 +58,9 @@
             },
             {
               "scheme": "file"
+            },
+            {
+              "mimeType": "image/*"
             },
             {
               "mimeType": "application/pdf"

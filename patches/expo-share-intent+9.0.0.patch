@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-index ff5b100..abd34d4 100644
+index ff5b100..d4f33b9 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 @@ -66,13 +66,22 @@ class ExpoShareIntentModule : Module() {
@@ -31,12 +31,14 @@ index ff5b100..abd34d4 100644
  
              var mediaWidth: String? = null;
              var mediaHeight: String? = null;
-@@ -122,7 +131,7 @@ class ExpoShareIntentModule : Module() {
+@@ -121,8 +130,8 @@ class ExpoShareIntentModule : Module() {
+                 activity.finish()
                  return
              }
-             if (intent.type == null) return
+-            if (intent.type == null) return
 -            if (intent.type!!.startsWith("text/plain")) {
-+            if (intent.type!!.startsWith("text/plain") && !intent.hasExtra(Intent.EXTRA_STREAM) && intent.action != Intent.ACTION_VIEW) {
++            if (!ExpoShareIntentSingleton.hayQueAtender(intent)) return
++            if (intent.type?.startsWith("text/plain") == true && !intent.hasExtra(Intent.EXTRA_STREAM) && intent.action != Intent.ACTION_VIEW) {
                  // text / urls
                  if (intent.action == Intent.ACTION_SEND) {
                      notifyShareIntent(mapOf(
@@ -50,6 +52,47 @@ index ff5b100..abd34d4 100644
                  } else {
                      notifyError("Invalid action for file sharing: " + intent.action)
                  }
+@@ -182,7 +194,7 @@ class ExpoShareIntentModule : Module() {
+         AsyncFunction("getShareIntent") { _: String ->
+             // get the Intent from onCreate activity (app not running in background)
+             ExpoShareIntentSingleton.isPending = false
+-            if (ExpoShareIntentSingleton.intent?.type != null) {
++            if (ExpoShareIntentSingleton.hayQueAtender(ExpoShareIntentSingleton.intent)) {
+                 handleShareIntent(ExpoShareIntentSingleton.intent!!);
+                 ExpoShareIntentSingleton.intent = null
+             }
+diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
+index db573ec..a359bb2 100644
+--- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
++++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
+@@ -14,7 +14,7 @@ class ExpoShareIntentReactActivityLifecycleListener(activityContext: Context) :
+ 
+     override fun onCreate(activity: Activity?, savedInstanceState: Bundle?) {
+         // only store when the new intent is not empty
+-        if (activity?.intent?.type != null) {
++        if (ExpoShareIntentSingleton.hayQueAtender(activity?.intent)) {
+             ExpoShareIntentSingleton.intent = activity?.intent
+             ExpoShareIntentSingleton.isPending = true
+         }
+diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
+index 7f93abe..186f6ef 100644
+--- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
++++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
+@@ -12,4 +12,13 @@ object ExpoShareIntentSingleton : SingletonModule {
+   // members to store the initial launch intent
+   var intent: Intent? = null
+   var isPending: Boolean = false
++
++  // Papelito: "Abrir con" desde apps que mandan solo el content:// sin decir el tipo (Android lo
++  // averigua para ofrecer la app, pero intent.type queda vacío). Sin esto el archivo se ignoraba.
++  fun esArchivoAbierto(intent: Intent?): Boolean {
++    val esquema = intent?.data?.scheme
++    return intent?.action == Intent.ACTION_VIEW && (esquema == "content" || esquema == "file")
++  }
++
++  fun hayQueAtender(intent: Intent?): Boolean = intent?.type != null || esArchivoAbierto(intent)
+ }
+\ No newline at end of file
 diff --git a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js b/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
 index 9ceec1c..76d7c8f 100644
 --- a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
