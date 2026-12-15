@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { dejarArchivos, textoPeso } from "@/lib/herramientas/descargar";
 import { guardarHastaIngresar } from "@/lib/client/guardados";
+import { useCantidadGuardada } from "@/app/ui/lote";
 import Herramienta from "@/app/ui/herramienta/Herramienta";
 import { claseBoton } from "@/app/ui/libreta";
 import { useArrastre, CapaSoltar } from "@/app/ui/soltar";
@@ -184,13 +185,19 @@ export default function ZonaPortada() {
  * "Leer documento con IA" (no solo facturas: también un CV, un remito o lo que sea): la herramienta Pro (con 10 lecturas de regalo), en su propio renglón debajo de las
  * gratis. Es la única entrada a la lectura: con PDF o fotos ya soltados, se los lleva a /leer-facturas; sin
  * archivos, abre el selector y los lleva apenas los elegís. Sin sesión, primero a crear la cuenta.
+ * Si quedaron documentos abiertos (guardados en el navegador), sin archivos nuevos lleva directo a seguir con
+ * ellos, y los que se suelten se suman a esos.
  */
 function FilaLeerFacturas({ archivos, soltados, onEnviados }: { archivos: { archivo: File; tipo: Tipo }[]; soltados: { nombre: string; tipo: Tipo }[]; onEnviados: () => void }) {
   const router = useRouter();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, userId } = useAuth();
+  const guardados = useCantidadGuardada(userId);
   const facturas = archivos.filter((a) => a.tipo === "pdf" || a.tipo === "imagen");
   const sirve = facturas.length > 0;
   const apagada = archivos.length > 0 && !sirve;
+  // Sin archivos nuevos y con documentos abiertos: el renglón lleva a seguir con ellos (no abre el selector).
+  const seguir = !!isSignedIn && guardados > 0 && archivos.length === 0;
+  const tusDocumentos = guardados === 1 ? "tu documento" : `tus ${guardados} documentos`;
   const primera = soltados.find((a) => a.tipo === "pdf" || a.tipo === "imagen")?.nombre;
 
   async function leer(lista: File[]) {
@@ -209,10 +216,12 @@ function FilaLeerFacturas({ archivos, soltados, onEnviados }: { archivos: { arch
       </span>
       <span className="min-w-0 flex-1 pl-4 sm:flex sm:items-baseline sm:gap-4">
         <span className={`block text-base font-semibold sm:w-44 sm:shrink-0 ${apagada ? "text-lapiz" : "text-tinta"}`}>Leer documento con IA</span>
-        <span className={`block truncate text-sm tabular-nums ${sirve ? "font-medium text-tapa" : "text-lapiz"}`}>
+        <span className={`block truncate text-sm tabular-nums ${sirve || seguir ? "font-medium text-tapa" : "text-lapiz"}`}>
           {sirve
-            ? `${facturas.length === 1 ? primera : `${facturas.length} archivos`} → datos en Excel`
-            : "Facturas, remitos, CV → datos en Excel"}
+            ? `${facturas.length === 1 ? primera : `${facturas.length} archivos`} → ${guardados ? `se ${facturas.length === 1 ? "suma" : "suman"} a ${tusDocumentos}` : "datos en Excel"}`
+            : seguir
+              ? `Seguir con ${tusDocumentos}`
+              : "Facturas, remitos, CV → datos en Excel"}
         </span>
       </span>
       <span className="mr-3 hidden shrink-0 text-[13px] text-ok lg:inline">{isSignedIn ? "Con tu cuenta" : "10 lecturas de regalo"}</span>
@@ -220,9 +229,15 @@ function FilaLeerFacturas({ archivos, soltados, onEnviados }: { archivos: { arch
     </>
   );
   const clase = `group flex min-h-16 w-full cursor-pointer items-center border-b border-renglon text-left transition-colors duration-150 ${
-    sirve ? "bg-elegido hover:bg-renglon/60" : "hover:bg-elegido/60"
+    sirve || seguir ? "bg-elegido hover:bg-renglon/60" : "hover:bg-elegido/60"
   }`;
-  // "leer-factura" es el ancla a la que lleva «Leer facturas» de la barra.
+  // "leer-factura" es el ancla a la que llevan «Leer facturas» de la portada y Leer facturas sin documentos.
+  if (seguir)
+    return (
+      <Link id="leer-factura" href="/leer-facturas" className={`${clase} scroll-mt-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tapa`}>
+        {contenido}
+      </Link>
+    );
   return sirve ? (
     <button id="leer-factura" type="button" onClick={() => leer(facturas.map((a) => a.archivo))} className={`${clase} scroll-mt-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tapa`}>
       {contenido}

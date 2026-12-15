@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
 import { AlertTriangle, FileSpreadsheet, FileText, Play, Trash2, Upload, X } from "lucide-react";
 import type { ModeloConfig } from "@/lib/models";
 import { esOtroDocumento, type Factura } from "@lector/core/schema";
@@ -26,6 +27,7 @@ import { Rotulo, claseBotonTapa, claseCampo } from "./libreta";
 import { Tapa } from "./Tapa";
 import { olvidarArchivos, verArchivos } from "@/lib/herramientas/descargar";
 import { tomarGuardados } from "@/lib/client/guardados";
+import { guardarLote, traerLote } from "./lote";
 import Visor from "./Visor";
 import PanelDatos from "./PanelDatos";
 
@@ -57,6 +59,7 @@ function descargar(nombre: string, data: BlobPart, tipo: string) {
 
 export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[]; modeloInicial: string }) {
   const [yo] = useYo();
+  const { userId: usuario } = useAuth();
   const esAdmin = yo.admin;
   // El modelo es uno para todas las cuentas: lo elige un admin en Configuración y lo aplica el servidor.
   // Acá solo sirve para mostrarlo; un admin puede además probar otro en un comprobante puntual.
@@ -271,40 +274,68 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     nuevas.forEach((n) => preparar(n.id, n.archivo, n.original));
   };
 
-  // Los archivos entran solo por la portada ("Leer documento con IA"): llegan en memoria del navegador, sin subirse.
-  // Si los mandó alguien sin sesión, esperan guardados en el navegador mientras crea la cuenta o ingresa.
+  /** Saca todo de la pantalla (no toca lo guardado). */
+  const vaciar = () => {
+    for (const f of filas) {
+      URL.revokeObjectURL(f.original);
+      f.paginas?.forEach((p) => URL.revokeObjectURL(p));
+    }
+    cola.current = [];
+    preparados.current.clear();
+    setFilas([]);
+    setSeleccionada(null);
+  };
+
+  // Al entrar: primero vuelve el lote guardado en el navegador (lote.ts) y después se suman los archivos nuevos,
+  // que llegan solo por la portada ("Leer documento con IA"), en memoria y sin subirse. Si los mandó alguien
+  // sin sesión, esperan guardados en el navegador mientras crea la cuenta o ingresa.
   // Con cacheComponents, Next no desmonta esta pantalla al salir: la esconde (<Activity>) y al volver corre los
   // efectos otra vez con el estado intacto. Por eso se revisa cada vez que se muestra: si trae archivos se suman
   // al lote; si no trae y no hay lote, se vuelve a ese renglón de la portada.
   const cuantas = useRef(0);
-  const llegaron = useRef(false); // ya entraron archivos en este lote
-  // En desarrollo el efecto corre dos veces: las dos esperan la misma lectura y solo la primera suma los archivos.
-  const tomando = useRef<Promise<File[]> | null>(null);
+  /** De qué cuenta se trajo (o se intentó traer) el lote guardado. */
+  const traido = useRef<string | null>(null);
+  /** De qué cuenta es el lote en pantalla, una vez traído bien lo guardado: recién ahí se guardan los cambios. */
+  const duenio = useRef<string | null>(null);
+  const entrando = useRef(false); // en desarrollo el efecto corre dos veces: la segunda no hace nada
   useEffect(() => {
     cuantas.current = filas.length;
   });
   useEffect(() => {
+    if (!usuario || entrando.current) return;
+    entrando.current = true;
     const desdePortada = verArchivos().filter(sePuedeLeer);
     olvidarArchivos();
-    if (desdePortada.length) {
-      llegaron.current = true;
-      queueMicrotask(() => agregar(desdePortada));
-      return;
-    }
-    const pedido = (tomando.current ??= tomarGuardados());
-    pedido.then((guardados) => {
-      if (tomando.current !== pedido) return;
-      tomando.current = null;
-      const aLeer = guardados.filter(sePuedeLeer);
-      if (aLeer.length) {
-        llegaron.current = true;
-        agregar(aLeer);
-      } else if (!llegaron.current && cuantas.current === 0) {
-        router.replace("/#leer-factura");
+    (async () => {
+      let hay = cuantas.current;
+      if (traido.current !== usuario) {
+        // Otra cuenta en la misma pestaña (cerró sesión y entró otra): no mostrarle el lote de la anterior.
+        if (traido.current) vaciar();
+        traido.current = usuario;
+        duenio.current = null;
+        const lote = await traerLote(usuario);
+        // Si no se pudo leer, no se guarda nada en esta visita: así no se pisa lo que había.
+        if (lote) {
+          for (const f of lote) if (f.pre) preparados.current.set(f.id, f.pre);
+          setFilas(lote);
+          lote.filter((f) => f.estado === "preparando").forEach((f) => preparar(f.id, f.archivo, f.original));
+          duenio.current = usuario;
+          hay = lote.length;
+        }
       }
+      const nuevos = desdePortada.length ? desdePortada : (await tomarGuardados()).filter(sePuedeLeer);
+      if (nuevos.length) agregar(nuevos);
+      else if (hay === 0) router.replace("/#leer-factura");
+    })().finally(() => {
+      entrando.current = false;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [usuario]);
+
+  // Cada cambio queda guardado en el navegador, para volver a este lote después.
+  useEffect(() => {
+    if (usuario && duenio.current === usuario) guardarLote(usuario, filas);
+  }, [filas, usuario]);
 
   /** Extraer (o volver a extraer) un comprobante con el modelo elegido para él. */
   const extraerUno = (fila: Fila) => {
@@ -316,15 +347,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const extraerPendientes = () => encolarExtraccion(pendientes.map((f) => ({ id: f.id, modelo: modeloDe(f), plantilla: plantillaDe(f) })));
 
   const limpiar = () => {
-    for (const f of filas) {
-      URL.revokeObjectURL(f.original);
-      f.paginas?.forEach((p) => URL.revokeObjectURL(p));
-    }
-    cola.current = [];
-    preparados.current.clear();
-    setFilas([]);
-    setSeleccionada(null);
-    llegaron.current = false;
+    vaciar();
+    if (usuario) guardarLote(usuario, []);
     router.push("/#leer-factura");
   };
 

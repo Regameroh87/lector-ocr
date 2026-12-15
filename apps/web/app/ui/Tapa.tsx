@@ -9,6 +9,7 @@ import { UserButton, useAuth } from "@clerk/nextjs";
 import { ChevronDown } from "lucide-react";
 import { MarcaBarquito, claseBotonTapa } from "./libreta";
 import MostrarSeccionActiva from "./MostrarSeccionActiva";
+import { olvidarLotes } from "./lote";
 
 export type Seccion = "/" | "/leer-facturas" | "/plantillas" | "/cuit" | "/configuracion" | "/planes" | "/admin";
 
@@ -33,6 +34,10 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
   // Mientras Clerk carga, las páginas públicas muestran "Ingresar": casi todos los que llegan no tienen sesión.
   const sinSesion = !sesion && !(isLoaded && isSignedIn);
   const mas = admin ? [...MAS, { href: "/admin" as const, txt: "Usuarios" }] : MAS;
+  // Al cerrar sesión se borran del navegador los documentos que quedaron abiertos en Leer facturas.
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) olvidarLotes();
+  }, [isLoaded, isSignedIn]);
 
   return (
     <header className="shrink-0 bg-tapa text-white">
