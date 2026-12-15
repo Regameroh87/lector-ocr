@@ -54,7 +54,7 @@ export default function PaginaHerramienta({ slug }: { slug: string }) {
             <Link href="/#herramientas" className="inline-flex h-8 items-center gap-1.5 rounded text-sm text-lapiz underline-offset-4 hover:text-tapa hover:underline focus-visible:outline-2 focus-visible:outline-tapa">
               Herramientas PDF
             </Link>
-            <h1 className="mt-1 max-w-4xl font-cond text-4xl leading-[1.1] font-bold tracking-[0.02em] text-balance text-tapa uppercase sm:text-5xl">{h.titulo}</h1>
+            <h1 className="mt-1 max-w-4xl font-cond text-4xl leading-[1.1] font-bold tracking-[-0.01em] text-balance text-tapa sm:text-5xl">{h.titulo}</h1>
             <p className="mt-3 max-w-[64ch] text-base leading-relaxed text-tinta">{h.descripcion}</p>
           </div>
           <Herramienta slug={slug} />
@@ -62,7 +62,7 @@ export default function PaginaHerramienta({ slug }: { slug: string }) {
 
         <section aria-labelledby="titulo-pasos" className="con-margen border-b border-renglon bg-hoja">
           <div className="max-w-4xl py-14 pr-4 pl-20 sm:pr-12">
-            <h2 id="titulo-pasos" className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">
+            <h2 id="titulo-pasos" className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa">
               Cómo se usa
             </h2>
             <ol className="mt-6 border-t border-renglon">
@@ -78,7 +78,7 @@ export default function PaginaHerramienta({ slug }: { slug: string }) {
 
         <section aria-labelledby="titulo-preguntas" className="con-margen border-b border-renglon bg-hoja">
           <div className="max-w-4xl py-14 pr-4 pl-20 sm:pr-12">
-            <h2 id="titulo-preguntas" className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">
+            <h2 id="titulo-preguntas" className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa">
               Preguntas frecuentes
             </h2>
             <Preguntas lista={h.preguntas} />
@@ -87,7 +87,7 @@ export default function PaginaHerramienta({ slug }: { slug: string }) {
 
         <nav aria-labelledby="titulo-otras" className="con-margen bg-hoja">
           <div className="max-w-4xl py-14 pr-4 pl-20 sm:pr-12">
-            <h2 id="titulo-otras" className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">
+            <h2 id="titulo-otras" className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa">
               Otras herramientas gratis
             </h2>
             <ul className="mt-6 grid border-t border-renglon sm:grid-cols-2 sm:gap-x-8">

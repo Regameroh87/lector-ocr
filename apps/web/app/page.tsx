@@ -86,7 +86,7 @@ export default function Portada() {
           <span id="app" className="block scroll-mt-4" aria-hidden />
           <div className="grid max-w-7xl items-center gap-10 px-4 py-16 sm:pr-12 md:pl-20 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:py-24 lg:pr-28">
             <div>
-              <h2 id="titulo-facturas" className="font-cond text-4xl leading-[1.05] font-bold tracking-[0.02em] text-balance uppercase sm:text-5xl">
+              <h2 id="titulo-facturas" className="font-cond text-4xl leading-[1.05] font-bold tracking-[-0.01em] text-balance sm:text-5xl">
                 ¿Facturas? Papelito lee los datos por vos
               </h2>
               <p className="mt-5 max-w-[52ch] text-base leading-7 text-tapa-clara">
@@ -139,7 +139,7 @@ export default function Portada() {
 
         <section aria-labelledby="titulo-privado" className="con-margen border-b border-renglon bg-hoja">
           <div className="max-w-4xl py-16 pr-4 pl-20 sm:py-20 sm:pr-12">
-            <h2 id="titulo-privado" className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">
+            <h2 id="titulo-privado" className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa">
               Tus archivos no salen de tu compu
             </h2>
             <p className="mt-4 max-w-[62ch] text-base leading-relaxed text-tinta">
@@ -151,7 +151,7 @@ export default function Portada() {
 
         <section aria-labelledby="titulo-preguntas" className="con-margen bg-hoja">
           <div className="max-w-4xl py-16 pr-4 pl-20 sm:py-20 sm:pr-12">
-            <h2 id="titulo-preguntas" className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">
+            <h2 id="titulo-preguntas" className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa">
               Preguntas frecuentes
             </h2>
             <Preguntas lista={PREGUNTAS} />

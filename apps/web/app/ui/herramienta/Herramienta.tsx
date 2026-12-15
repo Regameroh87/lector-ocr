@@ -154,7 +154,7 @@ export default function Herramienta({ slug, archivos, enPortada }: { slug: strin
     <div {...(enPortada ? {} : arrastre.props)} className={enPortada ? "w-full text-left" : "pr-4 pb-16 pl-20 sm:pr-12"}>
       {enPortada && (
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-          <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">{h.nombre}</h2>
+          <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa">{h.nombre}</h2>
           <button type="button" onClick={enPortada.onVolver} disabled={ocupado} className="inline-flex items-center gap-1.5 rounded text-sm text-lapiz underline-offset-4 hover:text-tapa hover:underline focus-visible:outline-2 focus-visible:outline-tapa disabled:opacity-50">
             <ArrowLeft className="size-4" aria-hidden />
             Elegir otra herramienta
@@ -163,7 +163,7 @@ export default function Herramienta({ slug, archivos, enPortada }: { slug: strin
       )}
       {items.length === 0 ? (
         <div className="relative z-[2] flex min-h-72 max-w-4xl flex-col items-start justify-center rounded-[20px] border-2 border-dashed border-tapa bg-papel px-6 py-10 sm:px-10">
-          <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase sm:text-4xl">Soltá {sustantivo} acá</h2>
+          <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa sm:text-4xl">Soltá {sustantivo} acá</h2>
           <p className="mt-2 max-w-[56ch] text-base leading-7 text-lapiz">Elegilos desde tu compu o arrastralos a cualquier parte de esta página.</p>
           <Elegir accept={acceptDe(h.acepta)} varios={!deAUno} onElegir={sumar} grande texto={h.acepta[0] === "imagen" ? "Elegir fotos" : h.acepta[0] === "pdf" ? (deAUno ? "Elegir PDF" : "Elegir los PDF") : "Elegir archivo"} />
           <p className="mt-5 text-sm text-lapiz">

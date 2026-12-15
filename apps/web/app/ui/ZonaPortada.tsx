@@ -68,10 +68,10 @@ export default function ZonaPortada() {
                   </li>
                 ))}
               </ul>
-              <h1 id="titulo-soltar" className="mt-3 font-cond text-4xl leading-[48px] font-bold tracking-[0.02em] text-balance text-tapa uppercase sm:text-5xl sm:leading-[64px]">
-                Soltá tus archivos acá
+              <h1 id="titulo-soltar" className="mt-3 font-cond text-4xl leading-[48px] font-bold tracking-[-0.01em] text-balance text-tapa sm:text-5xl sm:leading-[64px]">
+                Unir, separar y comprimir PDF
               </h1>
-              <p className="mt-1 max-w-[52ch] text-base leading-7 text-lapiz">Papelito te muestra qué podés hacer con ellos: unir, separar, comprimir o pasarlos a PDF.</p>
+              <p className="mt-1 max-w-[52ch] text-base leading-7 text-balance text-lapiz">Arrastrá tus archivos acá o elegilos. También pasa Word, Excel y fotos a PDF.</p>
               <BotonElegir onElegir={sumar} />
               <p className="mt-5 text-sm text-lapiz">
                 <strong className="font-semibold text-ok">Gratis y sin cuenta.</strong> Tus archivos no salen de tu compu.
@@ -80,7 +80,7 @@ export default function ZonaPortada() {
           ) : (
             <div className="w-full max-w-2xl text-left">
               <div className="flex items-end justify-between gap-4 border-b border-renglon pb-3">
-                <h1 id="titulo-soltar" className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">
+                <h1 id="titulo-soltar" className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa">
                   {archivos.length === 1 ? "Tu archivo" : `Tus ${archivos.length} archivos`}
                 </h1>
                 <button type="button" onClick={() => setArchivos([])} className="rounded text-sm text-lapiz underline-offset-4 hover:text-tapa hover:underline focus-visible:outline-2 focus-visible:outline-tapa">
@@ -154,15 +154,19 @@ export default function ZonaPortada() {
             }`;
             return (
               <li key={h.slug} className={i < 4 ? "md:border-r md:border-renglon" : ""}>
-                {sirve ? (
-                  <button type="button" aria-pressed={activa} onClick={() => usar(h.slug)} className={`${clase} cursor-pointer ${activa ? "bg-renglon/60" : ""}`}>
-                    {contenido}
-                  </button>
-                ) : (
-                  <Link href={`/${h.slug}`} className={clase}>
-                    {contenido}
-                  </Link>
-                )}
+                {/* El link queda para Google; al tocarlo, la herramienta se abre acá mismo con lo que ya cargaste. */}
+                <Link
+                  href={`/${h.slug}`}
+                  aria-current={activa ? "true" : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    usar(h.slug);
+                  }}
+                  className={`${clase} ${activa ? "bg-renglon/60" : ""}`}
+                >
+                  {contenido}
+                </Link>
               </li>
             );
           })}
