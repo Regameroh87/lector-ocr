@@ -207,9 +207,13 @@ export default function DatosPantalla() {
                       derecha={<Text style={{ fontSize: 13, fontWeight: "600", color: colorControl(control) }}>{textoCorto(control)}</Text>}
                     />
                     {control.empezado && <Dato etiqueta="Escaneado" valor={`${control.contado} de ${control.esperado} unidades`} />}
+                    {control.faltan > 0 && <Dato etiqueta="Faltan" valor={`${control.faltan} ${control.faltan === 1 ? "unidad" : "unidades"}`} />}
+                    {control.sobran > 0 && <Dato etiqueta="Sobran" valor={`${control.sobran} ${control.sobran === 1 ? "unidad" : "unidades"}`} />}
+                    {/* Primero lo que falta y después lo que sobra, de los productos del remito. */}
                     {control.empezado &&
                       control.lineas
                         .filter((l) => l.estado === "falta" || l.estado === "sobra")
+                        .sort((x, y) => (x.estado === y.estado ? 0 : x.estado === "falta" ? -1 : 1))
                         .slice(0, 6)
                         .map((l) => (
                           <Renglon key={`${l.docId}-${l.indice}`} afuera={<Text style={{ fontSize: 13, fontWeight: "600", color: l.estado === "falta" ? L.lapiz : L.error }}>{l.estado === "falta" ? "Falta" : "Sobra"}</Text>}>
@@ -224,15 +228,26 @@ export default function DatosPantalla() {
                             )}
                           </Renglon>
                         ))}
-                    {/* Lo que llegó y no está en el remito: con el texto corto arriba, acá se ve qué fue. */}
-                    {control.empezado &&
-                      control.ajenos.slice(0, 3).map((a) => (
-                        <Renglon key={`ajeno-${a.codigo}`} afuera={<Text style={{ fontSize: 13, fontWeight: "600", color: L.error }}>Afuera</Text>}>
-                          <Text style={{ fontSize: 15, color: L.tinta, fontVariant: ["tabular-nums"] }} numberOfLines={1}>
-                            {a.veces} · {a.codigo}
-                          </Text>
-                        </Renglon>
-                      ))}
+                    {/* Lo que llegó y no está en el remito: lista aparte, no se suma a lo contado. */}
+                    {control.ajenos.length > 0 && (
+                      <Rotulo
+                        texto={entrega.length > 1 ? "Fuera de los remitos" : "Fuera del remito"}
+                        derecha={<Text style={{ fontSize: 13, fontWeight: "600", color: L.error, fontVariant: ["tabular-nums"] }}>{control.ajenos.length}</Text>}
+                      />
+                    )}
+                    {control.ajenos.slice(0, 5).map((a) => (
+                      <Renglon key={`ajeno-${a.codigo}`} afuera={<Icono nombre="aviso" color={L.error} tam={20} />}>
+                        <Text style={{ fontSize: 15, color: L.tinta, fontVariant: ["tabular-nums"] }} numberOfLines={1} selectable>
+                          {a.codigo}
+                        </Text>
+                        <Text style={{ fontSize: 13, color: L.lapiz }}>{a.veces === 1 ? "Leído una vez" : `Leído ${a.veces} veces`}</Text>
+                      </Renglon>
+                    ))}
+                    {control.ajenos.length > 5 && (
+                      <Renglon>
+                        <Text style={{ fontSize: 13, color: L.lapiz }}>Y {control.ajenos.length - 5} más: se ven todos en Seguir controlando.</Text>
+                      </Renglon>
+                    )}
                     {control.sinCodigo > 0 && (
                       <Renglon>
                         <Text style={{ fontSize: 13, color: L.lapiz }}>

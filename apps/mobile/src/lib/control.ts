@@ -31,9 +31,14 @@ export interface LineaControl {
 
 export interface ResumenControl {
   lineas: LineaControl[];
+  /** Lo que llegó y no está en el remito: va en su propia lista y no entra en lo contado ni en el estado. */
   ajenos: { codigo: string; veces: number }[];
   esperado: number;
+  /** Unidades contadas en las líneas del remito (sin lo de afuera). */
   contado: number;
+  /** Unidades que faltan y que sobran, sumando las líneas del remito. */
+  faltan: number;
+  sobran: number;
   conFaltante: number;
   conSobrante: number;
   sinCodigo: number;
@@ -158,19 +163,22 @@ export function resumir(docs: Documento | Documento[]): ResumenControl {
     for (const [codigo, n] of Object.entries((d.control ?? CONTROL_VACIO).ajenos))
       if (n > 0 && !(lista.length > 1 && claves.has(normalizarCodigo(codigo)))) veces.set(codigo, (veces.get(codigo) ?? 0) + n);
   const ajenos = [...veces].map(([codigo, n]) => ({ codigo, veces: n }));
-  const contado = lineas.reduce((s, l) => s + l.contado, 0) + ajenos.reduce((s, a) => s + a.veces, 0);
+  // Lo de afuera no se cuenta: el total, los faltantes y los sobrantes son solo del remito.
+  const contado = lineas.reduce((s, l) => s + l.contado, 0);
   const conFaltante = lineas.filter((l) => l.estado === "falta").length;
   const conSobrante = lineas.filter((l) => l.estado === "sobra").length;
-  const empezado = contado > 0;
+  const empezado = contado > 0 || ajenos.length > 0;
   return {
     lineas,
     ajenos,
     esperado: lineas.reduce((s, l) => s + (l.esperado ?? 0), 0),
     contado,
+    faltan: lineas.reduce((s, l) => s + (l.estado === "falta" ? l.esperado! - l.contado : 0), 0),
+    sobran: lineas.reduce((s, l) => s + (l.estado === "sobra" ? l.contado - l.esperado! : 0), 0),
     conFaltante,
     conSobrante,
     sinCodigo: lineas.filter((l) => !l.codigo).length,
-    estado: !empezado ? "sin_empezar" : conFaltante + conSobrante + ajenos.length === 0 ? "ok" : "con_diferencias",
+    estado: !empezado ? "sin_empezar" : conFaltante + conSobrante === 0 ? "ok" : "con_diferencias",
     empezado,
   };
 }
@@ -228,11 +236,11 @@ export function quitarAjeno(control: ControlRecepcion, codigo: string): ControlR
 
 /**
  * Cómo se marca el control en pantalla: completo, solo faltante (puede seguir llegando: lápiz)
- * o con algo que no debía venir (sobrante o códigos fuera del remito: rojo).
+ * o con sobrante (rojo). Lo de fuera del remito va en su lista y no cambia el tono.
  */
 export function tonoControl(r: ResumenControl): "ok" | "falta" | "diferencia" | "sin_empezar" {
   if (r.estado === "ok") return "ok";
-  if (r.conSobrante || r.ajenos.length) return "diferencia";
+  if (r.conSobrante) return "diferencia";
   return r.empezado ? "falta" : "sin_empezar";
 }
 
@@ -243,23 +251,23 @@ export function tonoControl(r: ResumenControl): "ok" | "falta" | "diferencia" | 
 export function textoCorto(r: ResumenControl): string {
   if (r.estado === "sin_empezar") return "Sin controlar";
   if (r.estado === "ok") return "Completo";
-  if (r.conSobrante || r.ajenos.length) return "Con diferencias";
+  if (r.conSobrante) return "Con diferencias";
   return `${r.conFaltante} con faltante`;
 }
 
-/** Texto completo, con cada diferencia contada: para el CSV y el Excel. */
+/** Texto completo, con cada diferencia contada: para el CSV y el Excel. Lo de fuera del remito va aparte, al final. */
 export function textoEstado(r: ResumenControl): string {
+  const afuera = r.ajenos.length ? ` · ${r.ajenos.length} ${r.ajenos.length === 1 ? "producto" : "productos"} fuera del remito` : "";
   switch (r.estado) {
     case "sin_empezar":
       return "Sin controlar";
     case "ok":
-      return "Recibido completo";
+      return `Recibido completo${afuera}`;
     case "con_diferencias": {
       const partes = [];
       if (r.conFaltante) partes.push(`${r.conFaltante} con faltante`);
       if (r.conSobrante) partes.push(`${r.conSobrante} con sobrante`);
-      if (r.ajenos.length) partes.push(`${r.ajenos.length} fuera del remito`);
-      return `Diferencias: ${partes.join(", ")}`;
+      return `Diferencias: ${partes.join(", ")}${afuera}`;
     }
   }
 }
