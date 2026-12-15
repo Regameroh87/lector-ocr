@@ -1,7 +1,7 @@
 "use client";
 
-// La tapa azul del cuaderno, una sola para toda la web: con y sin sesión. Siempre están Herramientas (la
-// portada, "/") y Leer facturas; con sesión se suman Papelito Pro, "Más" (Plantillas, Consultar CUIT,
+// La tapa azul del cuaderno, una sola para toda la web: con y sin sesión. Siempre está Herramientas (la
+// portada, "/"; ahí también se entra a leer documentos); con sesión se suman Papelito Pro, "Más" (Plantillas, Consultar CUIT,
 // Configuración y, para admin, Usuarios) y la cuenta. Sin sesión, "La app" y los botones para entrar.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -47,10 +47,6 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
           <nav aria-label="Secciones" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             <Link href="/" aria-current={activa === "/" ? "page" : undefined} className={claseSeccion(activa === "/")}>
               Herramientas
-            </Link>
-            {/* Las facturas se cargan solo desde la portada: fuera de un lote, lleva a su renglón. */}
-            <Link href={activa === "/leer-facturas" ? "/leer-facturas" : "/#leer-factura"} aria-current={activa === "/leer-facturas" ? "page" : undefined} className={claseSeccion(activa === "/leer-facturas")}>
-              Leer facturas
             </Link>
             {conSesion ? (
               <Link href="/planes" aria-current={activa === "/planes" ? "page" : undefined} className={claseSeccion(activa === "/planes")}>
