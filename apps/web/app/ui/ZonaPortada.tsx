@@ -10,6 +10,7 @@ import { HERRAMIENTAS, herramientasPara, resultadoCon, tipoDe, type Tipo } from 
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { dejarArchivos, textoPeso } from "@/lib/herramientas/descargar";
+import { guardarHastaIngresar } from "@/lib/client/guardados";
 import Herramienta from "@/app/ui/herramienta/Herramienta";
 import { claseBoton } from "@/app/ui/libreta";
 import { useArrastre, CapaSoltar } from "@/app/ui/soltar";
@@ -192,9 +193,10 @@ function FilaLeerFacturas({ archivos, soltados, onEnviados }: { archivos: { arch
   const apagada = archivos.length > 0 && !sirve;
   const primera = soltados.find((a) => a.tipo === "pdf" || a.tipo === "imagen")?.nombre;
 
-  function leer(lista: File[]) {
+  async function leer(lista: File[]) {
     if (!lista.length) return;
-    dejarArchivos(lista);
+    // Sin sesión se guardan en el navegador: crear la cuenta o ingresar recarga la página y en memoria se perderían.
+    if (isSignedIn || !(await guardarHastaIngresar(lista))) dejarArchivos(lista);
     // La portada no se desmonta al salir (cacheComponents): sin esto, al volver los mismos archivos seguían cargados.
     onEnviados();
     router.push(isSignedIn ? "/leer-facturas" : "/sign-up");

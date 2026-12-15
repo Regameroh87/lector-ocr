@@ -25,6 +25,7 @@ import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./Lista
 import { Rotulo, claseBotonTapa, claseCampo } from "./libreta";
 import { Tapa } from "./Tapa";
 import { olvidarArchivos, verArchivos } from "@/lib/herramientas/descargar";
+import { tomarGuardados } from "@/lib/client/guardados";
 import Visor from "./Visor";
 import PanelDatos from "./PanelDatos";
 
@@ -271,11 +272,14 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   };
 
   // Los archivos entran solo por la portada ("Leer documento con IA"): llegan en memoria del navegador, sin subirse.
+  // Si los mandó alguien sin sesión, esperan guardados en el navegador mientras crea la cuenta o ingresa.
   // Con cacheComponents, Next no desmonta esta pantalla al salir: la esconde (<Activity>) y al volver corre los
   // efectos otra vez con el estado intacto. Por eso se revisa cada vez que se muestra: si trae archivos se suman
   // al lote; si no trae y no hay lote, se vuelve a ese renglón de la portada.
   const cuantas = useRef(0);
-  const llegaron = useRef(false); // ya entraron archivos en este lote (en desarrollo el efecto corre dos veces)
+  const llegaron = useRef(false); // ya entraron archivos en este lote
+  // En desarrollo el efecto corre dos veces: las dos esperan la misma lectura y solo la primera suma los archivos.
+  const tomando = useRef<Promise<File[]> | null>(null);
   useEffect(() => {
     cuantas.current = filas.length;
   });
@@ -285,9 +289,20 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     if (desdePortada.length) {
       llegaron.current = true;
       queueMicrotask(() => agregar(desdePortada));
-    } else if (!llegaron.current && cuantas.current === 0) {
-      router.replace("/#leer-factura");
+      return;
     }
+    const pedido = (tomando.current ??= tomarGuardados());
+    pedido.then((guardados) => {
+      if (tomando.current !== pedido) return;
+      tomando.current = null;
+      const aLeer = guardados.filter(sePuedeLeer);
+      if (aLeer.length) {
+        llegaron.current = true;
+        agregar(aLeer);
+      } else if (!llegaron.current && cuantas.current === 0) {
+        router.replace("/#leer-factura");
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
