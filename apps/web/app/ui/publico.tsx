@@ -6,6 +6,7 @@ import { CONTACTO_EMAIL } from "@/lib/legal";
 import { MarcaBarquito, claseBotonTapa } from "./libreta";
 
 export const PLAY_STORE = "https://play.google.com/store/apps/details?id=com.lectorocr.mobile";
+export const APP_STORE = "https://apps.apple.com/ar/app/papelito/id6846379199";
 
 const claseLinkTapa =
   "whitespace-nowrap rounded-lg px-3 py-2 text-sm text-tapa-clara transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
@@ -25,9 +26,9 @@ export function TapaPublica({ activa }: { activa?: "herramientas" }) {
           <Link href="/herramientas#facturas" className={claseLinkTapa}>
             Leer facturas
           </Link>
-          <a href={PLAY_STORE} className={claseLinkTapa}>
+          <Link href="/herramientas#app" className={claseLinkTapa}>
             La app
-          </a>
+          </Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/sign-up" className={claseBotonTapa("secundario", "hidden sm:inline-flex")}>
@@ -78,6 +79,11 @@ export function PiePublico() {
             <li>
               <a href={PLAY_STORE} className={claseLinkPie}>
                 App para Android
+              </a>
+            </li>
+            <li>
+              <a href={APP_STORE} className={claseLinkPie}>
+                App para iPhone
               </a>
             </li>
             <li>

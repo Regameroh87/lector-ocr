@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { HERRAMIENTAS } from "@/lib/herramientas/catalogo";
 import { SITIO } from "@/lib/sitio";
 import { claseBotonTapa } from "@/app/ui/libreta";
-import { PLAY_STORE, PiePublico, Preguntas, TapaPublica } from "@/app/ui/publico";
+import { APP_STORE, PLAY_STORE, PiePublico, Preguntas, TapaPublica } from "@/app/ui/publico";
 import ZonaPortada from "./ZonaPortada";
 
 // La portada pública: quien no inició sesión la ve en "/" (proxy.ts la sirve desde acá); quien inició sesión
@@ -32,7 +32,7 @@ const PREGUNTAS = [
   },
   {
     p: "¿Funciona en el celular?",
-    r: "Sí, desde el navegador del teléfono. Y si escaneás papeles seguido, la app de Papelito para Android hace lo mismo con la cámara.",
+    r: "Sí, desde el navegador del teléfono. Y si escaneás papeles seguido, la app de Papelito para Android y iPhone hace lo mismo con la cámara.",
   },
   {
     p: "¿Qué es leer facturas con Papelito?",
@@ -81,6 +81,7 @@ export default function Portada() {
         </div>
 
         <section id="facturas" aria-labelledby="titulo-facturas" className="scroll-mt-4 bg-tapa text-white">
+          <span id="app" className="block scroll-mt-4" aria-hidden />
           <div className="grid max-w-7xl items-center gap-10 px-4 py-16 sm:pr-12 md:pl-20 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:py-24 lg:pr-28">
             <div>
               <h2 id="titulo-facturas" className="font-cond text-4xl leading-[1.05] font-bold tracking-[0.02em] text-balance uppercase sm:text-5xl">
@@ -90,15 +91,21 @@ export default function Portada() {
                 Sacale una foto o subí el PDF de una factura, un ticket o un remito. Papelito separa el CUIT, las fechas, los importes, el IVA por alícuota y el CAE, verifica la
                 factura en ARCA y arma el Excel o el CSV para tu contador.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link href="/sign-up" className={claseBotonTapa("principal", "h-12 rounded-2xl px-6 text-base")}>
                   Crear cuenta gratis
                 </Link>
-                <a href={PLAY_STORE} className={claseBotonTapa("secundario", "h-12 rounded-2xl px-6 text-base")}>
-                  Bajá la app para Android
+                <span className="text-sm text-tapa-clara">Las primeras 10 lecturas son de regalo.</span>
+              </div>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <span className="w-full text-sm text-tapa-clara sm:w-auto">O bajá la app:</span>
+                <a href={PLAY_STORE} className={claseBotonTapa("secundario")}>
+                  Android
+                </a>
+                <a href={APP_STORE} className={claseBotonTapa("secundario")}>
+                  iPhone
                 </a>
               </div>
-              <p className="mt-4 text-sm text-tapa-clara">Las primeras 10 lecturas son de regalo.</p>
             </div>
 
             <figure className="overflow-hidden rounded-2xl bg-hoja text-tinta" aria-label="Ejemplo de comprobantes leídos por Papelito">
