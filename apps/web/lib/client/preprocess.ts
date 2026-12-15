@@ -1,5 +1,6 @@
 // Preprocesamiento en el navegador: PDF/imagen → JPEGs listos para el modelo + lectura del QR.
 import jsQR from "jsqr";
+import { renglones, type Trozo } from "@lector/core/texto-pdf";
 
 export interface Preprocesado {
   imagenes: Blob[]; // JPEG, una por página
@@ -131,6 +132,7 @@ export interface PaginaPdf {
   url: string; // object URL para el visor
   qr: string | null;
   texto: string; // capa de texto del PDF (vacía en escaneos)
+  renglones: string; // la misma capa, ordenada en renglones (para leer remitos por texto)
 }
 
 /** Lee todas las páginas de un PDF: imagen, QR y texto. `onProgreso` recibe (hechas, total). */
@@ -151,6 +153,8 @@ export async function leerPdf(file: File, onProgreso?: (hechas: number, total: n
       await page.render({ canvas: c, viewport, background: "#ffffff" }).promise;
       const contenido = await page.getTextContent();
       const texto = contenido.items.map((it) => ("str" in it ? it.str : "")).join(" ");
+      const trozos: Trozo[] = [];
+      for (const it of contenido.items) if ("str" in it) trozos.push({ str: it.str, x: it.transform[4], y: it.transform[5], alto: it.height });
       const imagen = await canvasABlob(c);
       let qr = await leerQr(c, { ampliar: false });
       if (!qr && (!texto.trim() || /C\.?\s?A\.?\s?E/i.test(texto))) {
@@ -163,7 +167,7 @@ export async function leerPdf(file: File, onProgreso?: (hechas: number, total: n
         qr = await leerQr(g, { ampliar: false });
         g.width = g.height = 0;
       }
-      paginas.push({ imagen, url: URL.createObjectURL(imagen), qr, texto });
+      paginas.push({ imagen, url: URL.createObjectURL(imagen), qr, texto, renglones: renglones(trozos) });
       page.cleanup();
       c.width = c.height = 0; // liberar memoria del canvas
     }

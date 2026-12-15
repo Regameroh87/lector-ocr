@@ -3,6 +3,7 @@ import { API_URL, MODELO } from "./config";
 import type { PlantillaServidor, RespuestaExtraccion, TipoElegido } from "./tipos";
 import type { SenalesPagina } from "@lector/core/segmentar";
 import type { RespuestaChequeLeido, RespuestaConsulta } from "@lector/core/cheque";
+import type { RespuestaRemito } from "@lector/core/remito";
 
 export type ObtenerToken = () => Promise<string | null>;
 
@@ -90,6 +91,24 @@ export async function extraer(paginas: string[], tipo: TipoElegido, qr: string |
   if (tipo.campos.length) fd.append("campos", JSON.stringify(tipo.campos));
   paginas.forEach((uri, i) => adjuntar(fd, "imagenes", uri, `pagina-${i + 1}.jpg`));
   return pedir<RespuestaExtraccion>("/api/extract", getToken, { method: "POST", body: fd });
+}
+
+/**
+ * Remito por el PDF original: el servidor saca el texto (todas las páginas en un pedido, barato).
+ * Si es escaneado responde { escaneado: true } sin descontar nada.
+ */
+export function remitoDePdf(pdf: string, getToken: ObtenerToken) {
+  const fd = new FormData();
+  fd.append("pdf", new File(pdf) as unknown as Blob, "remito.pdf");
+  return pedir<RespuestaRemito>("/api/remito", getToken, { method: "POST", body: fd });
+}
+
+/** Remito escaneado: hasta 5 hojas por pedido (una lectura). En la primera tanda va el total de hojas del documento. */
+export function remitoDeImagenes(paginas: string[], paginasTotal: number | null, getToken: ObtenerToken) {
+  const fd = new FormData();
+  if (paginasTotal) fd.append("paginasTotal", String(paginasTotal));
+  paginas.forEach((uri, i) => adjuntar(fd, "imagenes", uri, `pagina-${i + 1}.jpg`));
+  return pedir<RespuestaRemito>("/api/remito", getToken, { method: "POST", body: fd });
 }
 
 /** El plan de la cuenta y las lecturas de regalo que le quedan (GET /api/cupo). */

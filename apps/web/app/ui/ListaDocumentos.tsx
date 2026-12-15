@@ -4,6 +4,9 @@ import { useEffect, useRef } from "react";
 import { Search, X } from "lucide-react";
 import { Esquina } from "./libreta";
 import { esOtroDocumento } from "@lector/core/schema";
+import { soloArticulos, totalUnidades } from "@lector/core/remito";
+
+const fmtCantidad = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 3 });
 import { TIPO_TXT, fmtCuit, fmtNum, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
 
 export type Filtro = "todos" | "revisar" | "sin_leer" | "error";
@@ -173,8 +176,18 @@ function Renglon({ fila, numero, activa, onClick, cols, anchos }: { fila: Fila; 
   const f = otro ? undefined : leida;
   const { marca, txt, cls } = marcaDe(fila);
   const iva = f?.iva.length ? f.iva.reduce((s, a) => s + a.importe, 0) : null;
-  const titulo = otro ? otro.documento || "Documento" : f ? `${TIPO_TXT[f.tipoDocumento] ?? "Comprobante"}${f.letra && f.letra !== "otro" ? ` ${f.letra}` : ""} ${numeroComprobante(f.puntoVenta, f.numero) ?? ""}`.trim() : nombreFila(fila);
-  const detalle = otro
+  // Un remito leído para controlar stock: solo artículos, sin número ni proveedor.
+  const remito = f && f.documento === "Remito" && soloArticulos(f) ? f : null;
+  const titulo = remito
+    ? "Remito"
+    : otro
+    ? otro.documento || "Documento"
+    : f
+    ? `${TIPO_TXT[f.tipoDocumento] ?? "Comprobante"}${f.letra && f.letra !== "otro" ? ` ${f.letra}` : ""} ${numeroComprobante(f.puntoVenta, f.numero) ?? ""}`.trim()
+    : nombreFila(fila);
+  const detalle = remito
+    ? `${remito.items.length} ${remito.items.length === 1 ? "artículo" : "artículos"} · ${fmtCantidad(totalUnidades(remito.items))} unidades`
+    : otro
     ? (otro.datos ?? []).slice(0, 2).map((d) => d.valor).join(" · ") || fila.archivo.name
     : f
     ? [f.emisor.razonSocial, fmtCuit(f.emisor.idFiscal)].filter(Boolean).join(" · ") || "Sin proveedor"

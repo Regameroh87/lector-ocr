@@ -40,33 +40,39 @@ export async function estadoCupo(userId: string, plan: Plan): Promise<EstadoCupo
 }
 
 /**
- * Para /api/extract y /api/segmentar, después de exigirAcceso: quién pide y con qué plan,
- * o la respuesta 402 si no le queda cupo (la app la usa para ofrecer Pro).
+ * Para /api/extract, /api/segmentar y /api/remito, después de exigirAcceso: quién pide y con qué plan,
+ * o la respuesta 402 si no le queda cupo (la app la usa para ofrecer Pro). `cuantas`: lecturas que va a descontar.
  */
-export async function controlarCupo(): Promise<{ userId: string; plan: Plan } | Response> {
+export async function controlarCupo(cuantas = 1): Promise<{ userId: string; plan: Plan } | Response> {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Sesión vencida: volvé a iniciar sesión" }, { status: 401 });
   let acceso = await accesoDe(userId);
   let estado = await estadoCupo(userId, planDe(acceso));
-  let decision = decidirCupo(estado);
+  let decision = decidirCupo(estado, cuantas);
   if (!decision.ok && estado.plan === "gratis") {
     // Puede haber pagado recién y esta instancia tener el dato viejo: se vuelve a leer de Clerk.
     acceso = await accesoDe(userId, { fresco: true });
     const plan = planDe(acceso);
     if (plan !== "gratis") {
       estado = await estadoCupo(userId, plan);
-      decision = decidirCupo(estado);
+      decision = decidirCupo(estado, cuantas);
     }
   }
   if (!decision.ok) return Response.json({ error: decision.mensaje, codigo: decision.motivo }, { status: 402 });
   return { userId, plan: estado.plan };
 }
 
-/** Anota un pedido con IA. Si falla, se avisa en el log pero no se corta la respuesta. */
-export async function registrarLectura(userId: string, plan: Plan, tipo: TipoLectura, costoUsd: number | null) {
-  const costo = costoUsd ?? COSTO_SIN_PRECIO_USD;
+/**
+ * Anota un pedido con IA. Si falla, se avisa en el log pero no se corta la respuesta.
+ * `cuantas`: lecturas que descuenta (un remito largo, una cada 5 páginas); el costo se reparte entre ellas.
+ */
+export async function registrarLectura(userId: string, plan: Plan, tipo: TipoLectura, costoUsd: number | null, cuantas = 1) {
+  const n = Math.max(1, Math.round(cuantas));
+  const costo = (costoUsd ?? COSTO_SIN_PRECIO_USD * n) / n;
   try {
-    await getDb().insert(lecturas).values({ usuario: userId, tipo, plan, costoUsd: costo.toFixed(6) });
+    await getDb()
+      .insert(lecturas)
+      .values(Array.from({ length: n }, () => ({ usuario: userId, tipo, plan, costoUsd: costo.toFixed(6) })));
   } catch (e) {
     console.error("[cupo] no se pudo anotar la lectura", e);
   }

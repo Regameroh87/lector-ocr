@@ -27,6 +27,8 @@ export interface Documento {
   tipo: TipoElegido;
   estado: EstadoDocumento;
   error?: string;
+  /** Mientras se lee un remito largo: por qué hoja va ("Leyendo… 10 de 24 hojas"). */
+  progreso?: string;
   resultado?: RespuestaExtraccion;
   /** Control de recepción de un remito (lo escaneado contra lo que dice el remito). */
   control?: ControlRecepcion;
@@ -57,6 +59,7 @@ function cargar(): Documento[] {
       paginas: d.paginas.map(nombreDe),
       // Lo que quedó a medio procesar al cerrar la app vuelve a la cola.
       estado: d.estado === "procesando" ? "pendiente" : d.estado,
+      progreso: undefined,
     }));
   } catch (e) {
     console.warn("[almacen] no se pudo leer documentos.json", e);

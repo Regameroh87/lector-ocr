@@ -38,6 +38,7 @@ Esta app es `apps/web` del monorepo (ver el `AGENTS.md` de la raíz). El esquema
 - `lib/client/preprocess.ts`: render de páginas, capa de texto y lectura de QR (detector nativo → jsQR en grilla → re-render en alta resolución). Solo acepta QR de ARCA.
 - `@lector/core/segmentar` + `lib/client/separar.ts` + `app/api/segmentar`: separar un PDF con varios comprobantes (firma pto. vta.-número/CAE, ORIGINAL/DUPLICADO, "pág. n de m").
 - `app/api/extract/route.ts` + `lib/extract.ts`: extracción con el modelo. Orden: QR → corrección de CUIT con el texto del PDF → validación → ARCA.
+- `app/api/remito` + `lib/remito.ts` + `@lector/core/remito`: remitos (tipo Remito en la app, plantilla de tipo remito en la web) para controlar stock: todas las páginas (hasta 50), solo código/descripción/cantidad, sumados por código; una lectura cada 5 páginas. Con texto en el PDF se manda el texto (`lib/pdf-texto.ts` en el servidor, `@lector/core/texto-pdf`); escaneado, imágenes de a 5. Modelo barato aparte: `REMITO_MODEL` (por defecto GPT-6 Luna).
 - `@lector/core/validate`: validación de CUIT/importes y `corregirCuitsConTexto`. `@lector/core/qr`: parseo del QR fiscal.
 - `@lector/core/campos`: campos personalizados (van en `factura.extras`). `lib/export.ts`: catálogo de columnas y `ConfigColumnas`.
 - `lib/plantillas.ts` (validación y textos, cliente y servidor), `lib/db/plantillas.ts` (consultas), `app/plantillas/` (pantallas y acciones).

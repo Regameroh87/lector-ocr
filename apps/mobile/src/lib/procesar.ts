@@ -4,10 +4,14 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { scanFromURLAsync } from "expo-camera";
 import { parseQrFiscal } from "@lector/core/qr";
 import { agrupar, combinarSenales, necesitaModelo, senalesDeTexto, type SenalesPagina } from "@lector/core/segmentar";
-import { esSinCupo, extraer, segmentar, type ObtenerToken } from "./api";
+import { File } from "expo-file-system";
+import { acumularItems, MAX_PAGINAS_REMITO, PAGINAS_POR_LECTURA, respuestaDeRemito, sumarUso, type ItemRemito, type RespuestaRemito } from "@lector/core/remito";
+import type { Uso } from "@lector/core/types";
+import { esSinCupo, extraer, remitoDeImagenes, remitoDePdf, segmentar, type ObtenerToken } from "./api";
 import { abrirPlanes, refrescarCupo } from "./cobros";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
-import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, ponerFuente, separarDocumento, suscribir, uriPagina, type Documento } from "./almacen";
+import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, ponerFuente, separarDocumento, suscribir, uriOriginal, uriPagina, type Documento } from "./almacen";
+import { esRemito } from "./control";
 import { claseDeTexto, type Clase } from "@lector/core/clasificar";
 import { detectarBordes, esPaginaDePdf, leerTexto, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
 import { TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO } from "./tipos-documento";
@@ -301,6 +305,73 @@ export async function separarGuardado(id: string, modo: "cada" | "auto" | string
   );
 }
 
+/** Lo que acepta Vercel por pedido, con margen. Un PDF más pesado casi seguro es escaneado: va por imágenes. */
+const MAX_BYTES_PDF = 4.4 * 1024 * 1024;
+/** Tandas de hojas escaneadas que se leen a la vez. */
+const TANDAS_A_LA_VEZ = 2;
+
+/**
+ * Un remito (o una factura usada como remito) para controlar stock: se leen TODAS las hojas, solo código,
+ * descripción y cantidad, y se suman por código. Si hay PDF original con texto, se manda ese (un pedido, barato);
+ * si no, las hojas de a 5 (una lectura cada una). La lista de artículos se va guardando mientras se lee.
+ */
+async function leerRemito(doc: Documento, getToken: ObtenerToken) {
+  const total = doc.paginas.length;
+  if (total > MAX_PAGINAS_REMITO) throw new Error(`El remito tiene ${total} hojas y se leen hasta ${MAX_PAGINAS_REMITO}. Separalo en partes y leé cada una.`);
+
+  if (doc.original) {
+    const pdf = uriOriginal(doc.original);
+    let pesa = Infinity;
+    try {
+      pesa = new File(pdf).size ?? Infinity;
+    } catch {
+      // sin el archivo, se sigue por imágenes
+    }
+    if (pesa <= MAX_BYTES_PDF) {
+      actualizarDocumento(doc.id, { progreso: "Leyendo el texto del PDF…" });
+      const r = await remitoDePdf(pdf, getToken);
+      if (!r.escaneado) return respuestaDeRemito(r.items, r.uso);
+    }
+  }
+
+  const tandas: number[][] = [];
+  for (let i = 0; i < total; i += PAGINAS_POR_LECTURA) tandas.push(Array.from({ length: Math.min(PAGINAS_POR_LECTURA, total - i) }, (_, k) => i + k));
+  const leidas: { items: ItemRemito[]; uso: Uso }[] = [];
+  let hechas = 0;
+  let cortado = false; // si una tanda falla, la que corría al lado no sigue escribiendo
+  const avance = () => {
+    if (cortado) return;
+    const ok = leidas.filter(Boolean);
+    const uso = ok.reduce<Uso | null>((a, r) => sumarUso(a, r.uso), null);
+    actualizarDocumento(doc.id, {
+      progreso: `Leyendo… ${Math.min(hechas * PAGINAS_POR_LECTURA, total)} de ${total} hojas`,
+      // La lista crece mientras se lee (en el orden de las hojas).
+      ...(uso && { resultado: respuestaDeRemito(acumularItems(...ok.map((r) => r.items)), uso) }),
+    });
+  };
+  const leerTanda = async (k: number) => {
+    const subir = await Promise.all(tandas[k].map((i) => paraSubir(uriPagina(doc.paginas[i]))));
+    // La primera lleva el total: el servidor controla de entrada que alcancen las lecturas para todo el remito.
+    const r: RespuestaRemito = await remitoDeImagenes(subir, k === 0 ? total : null, getToken);
+    if (r.escaneado) throw new Error("Respuesta inesperada del servidor");
+    leidas[k] = { items: r.items, uso: r.uso };
+    hechas++;
+    avance();
+  };
+  actualizarDocumento(doc.id, { progreso: `Leyendo… 0 de ${total} hojas` });
+  try {
+    await leerTanda(0);
+    for (let k = 1; k < tandas.length; k += TANDAS_A_LA_VEZ) {
+      await Promise.all(tandas.slice(k, k + TANDAS_A_LA_VEZ).map((_, j) => leerTanda(k + j)));
+    }
+  } catch (e) {
+    cortado = true;
+    throw e;
+  }
+  const uso = leidas.reduce<Uso | null>((a, r) => sumarUso(a, r.uso), null)!;
+  return respuestaDeRemito(acumularItems(...leidas.map((r) => r.items)), uso);
+}
+
 let corriendo = false;
 
 /** Extrae los documentos pendientes de a uno. Se puede llamar las veces que sea: corre una sola cola. */
@@ -314,20 +385,25 @@ export async function procesarPendientes(getToken: ObtenerToken) {
       if (!doc) break;
       actualizarDocumento(doc.id, { estado: "procesando", error: undefined });
       try {
-        const subir = await Promise.all(paginasParaExtraer(doc.paginas).map((p) => paraSubir(uriPagina(p))));
-        const resultado = await extraer(subir, doc.tipo, doc.qr, getToken);
-        actualizarDocumento(doc.id, { estado: "listo", resultado });
+        let resultado;
+        if (esRemito(doc)) resultado = await leerRemito(doc, getToken);
+        else {
+          const subir = await Promise.all(paginasParaExtraer(doc.paginas).map((p) => paraSubir(uriPagina(p))));
+          resultado = await extraer(subir, doc.tipo, doc.qr, getToken);
+        }
+        actualizarDocumento(doc.id, { estado: "listo", resultado, progreso: undefined });
         leidos++;
       } catch (e) {
         if (esSinCupo(e)) {
           // Sin lecturas: este y los que esperaban vuelven a "sin leer" (no es un error del papel)
           // y se ofrece Pro. Se leen cuando la persona vuelva a tocar Leer.
-          for (const d of obtenerDocumentos()) if (d.id === doc.id || d.estado === "pendiente") actualizarDocumento(d.id, { estado: "escaneado", error: undefined });
+          for (const d of obtenerDocumentos())
+            if (d.id === doc.id || d.estado === "pendiente") actualizarDocumento(d.id, { estado: "escaneado", error: undefined, progreso: undefined, ...(d.id === doc.id && { resultado: undefined }) });
           refrescarCupo(getToken);
           abrirPlanes();
           break;
         }
-        actualizarDocumento(doc.id, { estado: "error", error: e instanceof Error ? e.message : String(e) });
+        actualizarDocumento(doc.id, { estado: "error", error: e instanceof Error ? e.message : String(e), progreso: undefined, ...(esRemito(doc) && { resultado: undefined }) });
       }
     }
   } finally {

@@ -309,7 +309,9 @@ export default function DocumentoPantalla() {
     linea = (
       <LineaTapa onPress={verDatos} etiqueta="Leyendo el documento. Ver datos">
         <Esquina color={L.sobreTapa} />
-        <Text style={{ flex: 1, fontSize: 15, color: L.sobreTapa }}>Leyendo el documento…</Text>
+        <Text style={{ flex: 1, fontSize: 15, color: L.sobreTapa }} numberOfLines={1}>
+          {doc.progreso ?? "Leyendo el documento…"}
+        </Text>
       </LineaTapa>
     );
   } else if (doc.estado === "error") {

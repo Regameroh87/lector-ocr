@@ -110,16 +110,34 @@ export function regaloRestante(usado: number): number {
   return Math.max(0, REGALO_LECTURAS - usado);
 }
 
-/** ¿Puede hacer este pedido con IA? Separar páginas sigue las mismas reglas que leer. */
-export function decidirCupo(e: EstadoCupo): Decision {
+/**
+ * ¿Puede hacer este pedido con IA? Separar páginas sigue las mismas reglas que leer.
+ * `lecturas`: cuántas descuenta el pedido (un remito largo descuenta una cada 5 páginas).
+ */
+export function decidirCupo(e: EstadoCupo, lecturas = 1): Decision {
   if (e.plan === "admin") return { ok: true };
+  const n = Math.max(1, lecturas);
   if (e.plan === "pro") {
-    return e.lecturasHoy >= PRO_TOPE_DIARIO
-      ? { ok: false, motivo: "tope_pro", mensaje: `Llegaste al máximo de ${PRO_TOPE_DIARIO} comprobantes en 24 horas. Probá de nuevo más tarde.` }
-      : { ok: true };
+    if (e.lecturasHoy >= PRO_TOPE_DIARIO)
+      return { ok: false, motivo: "tope_pro", mensaje: `Llegaste al máximo de ${PRO_TOPE_DIARIO} comprobantes en 24 horas. Probá de nuevo más tarde.` };
+    if (e.lecturasHoy + n > PRO_TOPE_DIARIO)
+      return {
+        ok: false,
+        motivo: "tope_pro",
+        mensaje: `Este documento usa ${n} lecturas y en estas 24 horas te quedan ${PRO_TOPE_DIARIO - e.lecturasHoy}. Probá de nuevo más tarde.`,
+      };
+    return { ok: true };
   }
   if (e.regaloUsado >= REGALO_LECTURAS) {
     return { ok: false, motivo: "regalo_agotado", mensaje: `Ya usaste tus ${REGALO_LECTURAS} lecturas de regalo. Pasate a Papelito Pro para seguir leyendo comprobantes.` };
+  }
+  if (e.regaloUsado + n > REGALO_LECTURAS) {
+    const quedan = REGALO_LECTURAS - e.regaloUsado;
+    return {
+      ok: false,
+      motivo: "regalo_agotado",
+      mensaje: `Este documento usa ${n} lecturas (una cada 5 páginas) y te ${quedan === 1 ? "queda 1" : `quedan ${quedan}`}. Pasate a Papelito Pro para leerlo.`,
+    };
   }
   if (e.gastoGratisMes >= e.presupuestoGratis) {
     return { ok: false, motivo: "pausa_gratis", mensaje: "Las lecturas de regalo están pausadas hasta el mes que viene. Con Papelito Pro podés seguir leyendo ahora." };

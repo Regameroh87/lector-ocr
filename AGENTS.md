@@ -6,9 +6,9 @@ Extracción de datos de facturas, tickets, remitos y otros comprobantes argentin
 
 ## Estructura
 
-- `apps/web`: app web en Next.js 16 (Vercel). Tiene la API que usan las dos apps: `/api/extract`, `/api/segmentar`, `/api/plantillas`, `/api/arca`. Ver `apps/web/AGENTS.md`.
+- `apps/web`: app web en Next.js 16 (Vercel). Tiene la API que usan las dos apps: `/api/extract`, `/api/segmentar`, `/api/remito`, `/api/plantillas`, `/api/arca`. Ver `apps/web/AGENTS.md`.
 - `apps/mobile`: app en Expo (iOS/Android). Escanea, llama a la API de la web y guarda los resultados en el teléfono. Ver `apps/mobile/AGENTS.md`.
-- `packages/core` (`@lector/core`): lo que comparten las dos: esquema de extracción (`schema`), tipos de la respuesta (`types`), QR fiscal (`qr`), separación de comprobantes (`segmentar`), validaciones (`validate`), campos personalizados (`campos`) y códigos AFIP. Se importa como `@lector/core/<módulo>`; se publica como TypeScript sin compilar (Turbopack y Metro lo transpilan).
+- `packages/core` (`@lector/core`): lo que comparten las dos: esquema de extracción (`schema`), tipos de la respuesta (`types`), QR fiscal (`qr`), separación de comprobantes (`segmentar`), validaciones (`validate`), campos personalizados (`campos`), remitos para controlar stock (`remito`, `texto-pdf`) y códigos AFIP. Se importa como `@lector/core/<módulo>`; se publica como TypeScript sin compilar (Turbopack y Metro lo transpilan).
 
 Si cambia el esquema o la respuesta de `/api/extract`, se cambia en `packages/core` y tanto la web como la app lo ven al typecheckear.
 

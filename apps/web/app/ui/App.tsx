@@ -15,6 +15,9 @@ import { esPdf, leerPdf, preprocesarImagen } from "@/lib/client/preprocess";
 import { paginasParaExtraer, separarPdf } from "@/lib/client/separar";
 import { ajustarPeso, LIMITE_PEDIDO } from "@/lib/client/comprimir";
 import { rangoPaginas } from "@lector/core/segmentar";
+import { acumularItems, MAX_PAGINAS_REMITO, PAGINAS_POR_LECTURA, respuestaDeRemito, sumarUso, type ItemRemito, type RespuestaRemito } from "@lector/core/remito";
+import { tieneTexto } from "@lector/core/texto-pdf";
+import type { Uso } from "@lector/core/types";
 import { toCSV, toXLSX, type ConfigColumnas, type FilaExport } from "@/lib/export";
 import { usePreferenciaBooleana, usePreferenciaJson } from "@/lib/client/preferencias";
 import type { CampoPersonalizado } from "@lector/core/campos";
@@ -48,6 +51,15 @@ const sePuedeLeer = (f: File) => f.type === "application/pdf" || f.type.startsWi
 
 type Pre = NonNullable<Fila["pre"]>;
 
+/** El servidor respondió 402: no quedan lecturas (se ofrece Pro). */
+class SinCupo extends Error {}
+
+/** Una plantilla de tipo remito: se leen todas las páginas, solo artículos, y se suman por código (/api/remito). */
+const esPlantillaRemito = (p: Pick<PlantillaCliente, "tipoDocumento"> | null) => p?.tipoDocumento === "remito";
+
+/** La nota de la separación, sin el aviso de páginas salteadas (un remito se lee entero). */
+const sinAvisoDePaginas = (nota?: string) => nota?.replace(/El comprobante tiene \d+ páginas; al modelo se envían[^.]*\.\s*/, "").trim() || undefined;
+
 function descargar(nombre: string, data: BlobPart, tipo: string) {
   const url = URL.createObjectURL(new Blob([data], { type: tipo }));
   const a = document.createElement("a");
@@ -68,6 +80,10 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const modelo = existe(yo.modelo) ? yo.modelo! : modeloInicial;
   const modeloDe = (f: Fila) => (eligeModelo && existe(f.modelo) ? f.modelo! : modelo);
   const [filas, setFilas] = useState<Fila[]>([]);
+  const filasRef = useRef(filas);
+  useEffect(() => {
+    filasRef.current = filas;
+  });
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   const [arrastrando, setArrastrando] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todos");
@@ -126,6 +142,55 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     setFilas((fs) => fs.map((f) => (f.id === id ? { ...f, ...(typeof cambio === "function" ? cambio(f) : cambio) } : f)));
   }, []);
 
+  /**
+   * Un remito (plantilla de tipo remito): todas las páginas, solo código, descripción y cantidad.
+   * Con texto en el PDF se manda el texto de todas en un pedido; si no, las páginas de a 5 (una lectura cada tanda).
+   */
+  const leerRemito = useCallback(
+    async (id: string, pre: Pre, modeloAdmin: string | null) => {
+      const urls = filasRef.current.find((f) => f.id === id)?.paginas ?? [];
+      const total = pre.textos?.length || urls.length || pre.imagenes.length;
+      if (total > MAX_PAGINAS_REMITO) throw new Error(`El remito tiene ${total} páginas y se leen hasta ${MAX_PAGINAS_REMITO}. Separalo en partes y leé cada una.`);
+      const pedir = async (fd: FormData): Promise<Exclude<RespuestaRemito, { escaneado: true }>> => {
+        if (modeloAdmin) fd.set("modeloAdmin", modeloAdmin);
+        const r = await fetch("/api/remito", { method: "POST", body: fd });
+        if (r.status === 401) router.push("/sign-in"); // la sesión venció
+        if (r.status === 413) throw new Error("Las páginas pesan demasiado aun comprimidas (máx. 4,5 MB por envío).");
+        const json = await r.json();
+        if (r.status === 402) throw new SinCupo(json.error ?? "No te quedan lecturas.");
+        if (!r.ok) throw new Error(json.error ?? `HTTP ${r.status}`);
+        if (json.escaneado) throw new Error("Respuesta inesperada del servidor");
+        return json;
+      };
+
+      if (pre.textos && tieneTexto(pre.textos)) {
+        actualizar(id, { progreso: `Leyendo el texto de las ${total} páginas` });
+        const fd = new FormData();
+        fd.set("textos", JSON.stringify(pre.textos));
+        const r = await pedir(fd);
+        return respuestaDeRemito(r.items, r.uso);
+      }
+
+      // Escaneado: todas las páginas (las del visor), de a 5.
+      const blobs = urls.length ? await Promise.all(urls.map((u) => fetch(u).then((r) => r.blob()))) : pre.imagenes;
+      const partes: ItemRemito[][] = [];
+      let uso: Uso | null = null;
+      for (let i = 0; i < blobs.length; i += PAGINAS_POR_LECTURA) {
+        const tanda = blobs.slice(i, i + PAGINAS_POR_LECTURA);
+        actualizar(id, { progreso: `Leyendo páginas ${i + 1} a ${i + tanda.length} de ${blobs.length}` });
+        const fd = new FormData();
+        // La primera lleva el total: el servidor controla de entrada que alcancen las lecturas para todo el remito.
+        if (i === 0) fd.set("paginasTotal", String(blobs.length));
+        (await ajustarPeso(tanda, LIMITE_PEDIDO)).forEach((b, k) => fd.append("imagenes", b, `pagina-${i + k + 1}.jpg`));
+        const r = await pedir(fd);
+        partes.push(r.items);
+        uso = sumarUso(uso, r.uso);
+      }
+      return respuestaDeRemito(acumularItems(...partes), uso!);
+    },
+    [actualizar, router],
+  );
+
   // --- Extracción (cola con concurrencia limitada) ---
   const extraer = useCallback(
     async (id: string, modeloId: string, arca: boolean, plantilla: PlantillaCliente | null) => {
@@ -133,6 +198,19 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       if (!pre) return;
       actualizar(id, { estado: "extrayendo", modeloEnCurso: modeloId, error: undefined });
       try {
+        if (esPlantillaRemito(plantilla)) {
+          const res = await leerRemito(id, pre, modeloId !== actuales.current.modelo ? modeloId : null);
+          actualizar(id, (f) => ({
+            estado: "listo",
+            sinCupo: undefined,
+            res,
+            progreso: undefined,
+            nota: sinAvisoDePaginas(f.nota),
+            modeloEnCurso: undefined,
+            plantillaUsada: plantilla ? { id: plantilla.id, nombre: plantilla.nombre } : null,
+          }));
+          return;
+        }
         const fd = new FormData();
         // Solo se manda si un admin eligió otro para este comprobante; si no, el servidor usa el global.
         if (modeloId !== actuales.current.modelo) fd.set("modeloAdmin", modeloId);
@@ -160,11 +238,12 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         actualizar(id, { estado: "listo", sinCupo: undefined, res: json as RespuestaExtraccion, modeloEnCurso: undefined, plantillaUsada: plantilla ? { id: plantilla.id, nombre: plantilla.nombre } : null });
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
-        // Si ya había datos, se conservan y se muestra el error aparte.
-        actualizar(id, (f) => ({ estado: f.res ? "listo" : "error", error, sinCupo: undefined, modeloEnCurso: undefined }));
+        // Si ya había datos, se conservan y se muestra el error aparte. Sin lecturas: se ofrece Pro.
+        const sinCupo = e instanceof SinCupo || undefined;
+        actualizar(id, (f) => ({ estado: f.res ? "listo" : "error", error, sinCupo, progreso: undefined, modeloEnCurso: undefined }));
       }
     },
-    [actualizar, router],
+    [actualizar, router, leerRemito],
   );
 
   const arrancarTrabajadores = useCallback(() => {
@@ -236,6 +315,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
             imagenes: enviar.map((p) => p.imagen),
             qr: pags.find((p) => p.qr)?.qr ?? null,
             texto: pags.map((p) => p.texto.trim()).filter(Boolean).join("\n\n") || null,
+            // Página por página, en renglones: con una plantilla de remito se manda esto en vez de las imágenes.
+            textos: pags.map((p) => p.renglones),
           };
           const auto = detectarPlantilla(actuales.current.plantillas, pre);
           return {

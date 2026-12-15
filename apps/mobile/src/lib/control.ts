@@ -1,6 +1,7 @@
 // Control de recepción: comparar lo que dice el remito con lo que se escanea al recibir la mercadería.
 import type { Documento } from "./almacen";
 import { esFactura } from "./tipos-documento";
+import { normalizarCodigo } from "@lector/core/remito";
 
 export interface ControlRecepcion {
   /** Unidades contadas por línea del remito (clave: índice del ítem). */
@@ -102,12 +103,8 @@ export function esRemito(doc: Documento): boolean {
   return doc.tipo.clave === "remito" || doc.tipo.plantilla?.tipoDocumento === "remito";
 }
 
-/** Deja el código comparable: sin espacios ni guiones, en mayúsculas y, si es numérico, sin ceros a la izquierda
- * (así un UPC-A de 12 dígitos coincide con el mismo producto escrito como EAN-13). */
-export function normalizarCodigo(codigo: string): string {
-  const s = codigo.toUpperCase().replace(/[\s\-./]/g, "");
-  return /^\d+$/.test(s) ? s.replace(/^0+(?=\d)/, "") : s;
-}
+/** Deja el código comparable (vive en @lector/core/remito: el servidor suma los remitos con la misma regla). */
+export { normalizarCodigo };
 
 /**
  * Descarta lecturas a medias de la cámara: en EAN-13, EAN-8, UPC-A e ITF-14 el último dígito es de control

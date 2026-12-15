@@ -24,19 +24,11 @@ export const TIPO_REMITO: TipoElegido = {
     nombre: "Remito",
     tipoDocumento: "remito",
     descripcion:
-      "Remito de entrega de mercadería. Cada producto va en items con su cantidad y, en codigo, el código del artículo tal como figura en la línea (código de barras, EAN o código interno), sin precios si no figuran. El emisor es quien entrega y el receptor quien recibe.",
+      "Remito de entrega de mercadería, o factura usada como remito para controlar stock.",
     fiscal: false,
   },
-  campos: [
-    { nombre: "Número de remito", descripcion: "Número completo tal como figura, ej. 0001-00012345", tipo: "texto" },
-    { nombre: "Fecha", descripcion: "Fecha del remito", tipo: "fecha" },
-    { nombre: "Domicilio de entrega", descripcion: "Dirección donde se entrega la mercadería", tipo: "texto" },
-    { nombre: "Transportista", descripcion: "Empresa o persona que transporta", tipo: "texto" },
-    { nombre: "Orden de compra", descripcion: "Número de orden de compra si figura", tipo: "texto" },
-    { nombre: "Factura asociada", descripcion: "Número de factura relacionada si figura", tipo: "texto" },
-    { nombre: "Bultos", descripcion: "Cantidad total de bultos", tipo: "numero" },
-    { nombre: "Firma de recepción", descripcion: "Sí si hay firma o aclaración de quien recibió, No si no hay", tipo: "texto" },
-  ],
+  // Se leen solo los artículos (código, descripción y cantidad) de todas las hojas: ver leerRemito en procesar.ts.
+  campos: [],
 };
 
 export const TIPOS_FIJOS = [TIPO_DOCUMENTO, TIPO_FACTURA, TIPO_REMITO];

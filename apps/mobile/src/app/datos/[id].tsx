@@ -11,6 +11,8 @@ import { compartirExport, type Formato } from "@/lib/exportar";
 import { fechaCorta, importe, numeroComprobante, titulo } from "@/lib/formato";
 import { leer } from "@/lib/procesar";
 import { esFactura, seLee, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
+import { MAX_PAGINAS_EXTRAER } from "@/lib/config";
+import { soloArticulos } from "@lector/core/remito";
 import { avisar } from "@/ui/avisos";
 import { confirmar } from "@/ui/dialogos";
 import { ESTADO_ARCA } from "@/ui/estado-arca";
@@ -157,7 +159,14 @@ export default function DatosPantalla() {
                 <AccionHoja
                   icono="listo"
                   texto={sugerido === "remito" ? "Cambiar a Remito" : "Cambiar a Factura"}
-                  onPress={() => actualizarDocumento(doc.id, { tipo: sugerido === "remito" ? TIPO_REMITO : TIPO_FACTURA, tipoConfirmado: true })}
+                  onPress={() =>
+                    actualizarDocumento(doc.id, {
+                      tipo: sugerido === "remito" ? TIPO_REMITO : TIPO_FACTURA,
+                      tipoConfirmado: true,
+                      // Como factura se leyeron hasta 5 hojas; como remito se leen todas: hay que volver a leerlo.
+                      ...(sugerido === "remito" && doc.paginas.length > MAX_PAGINAS_EXTRAER && { estado: "escaneado" as const, resultado: undefined, control: undefined }),
+                    })
+                  }
                 />
                 <AccionHoja icono="cerrar" texto={sugerido === "remito" ? "Es una factura, dejarla así" : "Es un remito, dejarlo así"} onPress={() => actualizarDocumento(doc.id, { tipoConfirmado: true })} />
               </>
@@ -174,7 +183,7 @@ export default function DatosPantalla() {
 
             {(doc.estado === "pendiente" || doc.estado === "procesando") && (
               <Renglon afuera={<Esquina color={L.lapiz} />}>
-                <Text style={{ fontSize: 16, color: L.lapiz }}>Leyendo el documento…</Text>
+                <Text style={{ fontSize: 16, color: L.lapiz }}>{doc.progreso ?? "Leyendo el documento…"}</Text>
               </Renglon>
             )}
 
@@ -238,15 +247,20 @@ export default function DatosPantalla() {
                   </>
                 )}
 
-                <Rotulo texto="Comprobante" derecha={arca && <Text style={{ fontSize: 13, fontWeight: "600", color: arca.color }}>ARCA: {arca.txt}</Text>} />
-                <Dato etiqueta="Número" valor={numeroComprobante(f)} />
-                <Dato etiqueta="Fecha" valor={fechaCorta(f.fechaEmision)} />
-                <Dato etiqueta="Emisor" valor={f.emisor.razonSocial} />
-                <Dato etiqueta="CUIT emisor" valor={f.emisor.idFiscal} />
-                <Dato etiqueta="Receptor" valor={f.receptor.razonSocial} />
-                <Dato etiqueta="CUIT receptor" valor={f.receptor.idFiscal} />
-                <Dato etiqueta="CAE" valor={f.cae} />
-                {doc.qr && <Dato etiqueta="QR fiscal" valor="Leído" />}
+                {/* Un remito leído para controlar stock trae solo los artículos: sin datos del comprobante que mostrar. */}
+                {!(esRemito(doc) && soloArticulos(f)) && (
+                  <>
+                    <Rotulo texto="Comprobante" derecha={arca && <Text style={{ fontSize: 13, fontWeight: "600", color: arca.color }}>ARCA: {arca.txt}</Text>} />
+                    <Dato etiqueta="Número" valor={numeroComprobante(f)} />
+                    <Dato etiqueta="Fecha" valor={fechaCorta(f.fechaEmision)} />
+                    <Dato etiqueta="Emisor" valor={f.emisor.razonSocial} />
+                    <Dato etiqueta="CUIT emisor" valor={f.emisor.idFiscal} />
+                    <Dato etiqueta="Receptor" valor={f.receptor.razonSocial} />
+                    <Dato etiqueta="CUIT receptor" valor={f.receptor.idFiscal} />
+                    <Dato etiqueta="CAE" valor={f.cae} />
+                    {doc.qr && <Dato etiqueta="QR fiscal" valor="Leído" />}
+                  </>
+                )}
 
                 {r.campos.length > 0 && (
                   <>
