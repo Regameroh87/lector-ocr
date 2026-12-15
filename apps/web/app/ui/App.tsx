@@ -10,7 +10,7 @@ import type { RespuestaExtraccion, EstadoServidorArca } from "@lector/core/types
 import type { EstadoArca } from "@/lib/arca/verificar";
 import { cuitsEnTexto, validarFactura } from "@lector/core/validate";
 import { parseQrFiscal } from "@lector/core/qr";
-import { plantillaPorCuit, type PlantillaCliente } from "@/lib/plantillas";
+import { PLANTILLA_REMITO, plantillaPorCuit, type PlantillaCliente } from "@/lib/plantillas";
 import { esPdf, leerPdf, preprocesarImagen } from "@/lib/client/preprocess";
 import { paginasParaExtraer, separarPdf } from "@/lib/client/separar";
 import { ajustarPeso, LIMITE_PEDIDO } from "@/lib/client/comprimir";
@@ -32,7 +32,7 @@ import { olvidarArchivos, verArchivos } from "@/lib/herramientas/descargar";
 import { tomarGuardados } from "@/lib/client/guardados";
 import { guardarLote, traerLote } from "./lote";
 import Visor from "./Visor";
-import PanelDatos from "./PanelDatos";
+import PanelDatos, { OpcionesLectura } from "./PanelDatos";
 
 const CONCURRENCIA = 3;
 const SIN_CAMPOS: CampoPersonalizado[] = [];
@@ -93,7 +93,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const [campos] = usePreferenciaJson<CampoPersonalizado[]>("camposPersonalizados", SIN_CAMPOS, validarCampos);
   const camposActivos = campos.filter((c) => c.nombre.trim());
   const [columnas] = usePreferenciaJson<ConfigColumnas | null>("columnasExport", null, validarConfigColumnas);
-  const [plantillas, setPlantillas] = useState<PlantillaCliente[]>([]);
+  // Remito viene de fábrica para todas las cuentas; las de la cuenta llegan después.
+  const [plantillas, setPlantillas] = useState<PlantillaCliente[]>([PLANTILLA_REMITO]);
   const [plantillaGlobalId, setPlantillaGlobalId] = usePreferenciaJson<string | null>("plantilla", null, validarId);
   const plantillaGlobal = plantillas.find((p) => p.id === plantillaGlobalId) ?? null;
   /** Plantilla con la que se va a extraer este comprobante. */
@@ -115,7 +116,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       .then((r) => (r.ok ? r.json() : []))
       .then((xs: PlantillaCliente[]) => {
         const lista = Array.isArray(xs) ? xs : [];
-        setPlantillas(lista);
+        setPlantillas([PLANTILLA_REMITO, ...lista]);
         // Si las plantillas llegan después de leer los archivos, elegir igual la que corresponda por CUIT.
         if (lista.length)
           setFilas((fs) =>
@@ -126,7 +127,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
             }),
           );
       })
-      .catch(() => setPlantillas([]));
+      .catch(() => setPlantillas([PLANTILLA_REMITO]));
   }, []);
 
   useEffect(() => {
@@ -541,22 +542,17 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 Leer {pendientes.length === 1 ? "el pendiente" : `los ${pendientes.length} pendientes`}
               </button>
             )}
-            {plantillas.length > 0 && (
-              <label className="hidden items-center gap-2 text-[13px] text-tapa-clara md:flex">
-                Plantilla
-                <select
-                  value={plantillaGlobal?.id ?? ""}
-                  onChange={(e) => setPlantillaGlobalId(e.target.value || null)}
-                  title="Se aplica a los comprobantes que no tengan una plantilla propia (elegida a mano o por CUIT)"
-                  className={`${claseCampo} max-w-52 border-transparent`}
-                >
-                  <option value="">Sin plantilla</option>
-                  {plantillas.map((p) => (
-                    <option key={p.id} value={p.id}>{p.nombre}</option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <label className="hidden items-center gap-2 text-[13px] text-tapa-clara md:flex">
+              Leer como
+              <select
+                value={plantillaGlobal?.id ?? ""}
+                onChange={(e) => setPlantillaGlobalId(e.target.value || null)}
+                title="Para todo el lote, salvo los comprobantes que tengan otra elegida (a mano o por el CUIT del proveedor). Remito lee todas las páginas, solo artículos y cantidades."
+                className={`${claseCampo} max-w-52 border-transparent`}
+              >
+                <OpcionesLectura plantillas={plantillas} />
+              </select>
+            </label>
             {filas.length > 0 && (
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <p className="mr-1 hidden text-[13px] tabular-nums text-tapa-clara sm:block" aria-live="polite">

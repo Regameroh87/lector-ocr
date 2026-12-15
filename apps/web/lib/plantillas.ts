@@ -35,7 +35,28 @@ export interface PlantillaCliente {
   /** ¿Puede editarla quien la está viendo? (la creó o es admin) */
   editable: boolean;
   actualizadaEn: string;
+  /** Viene de fábrica para todas las cuentas (no está en la base ni se edita). */
+  fija?: boolean;
 }
+
+/**
+ * Remito de fábrica: para remitos y facturas usadas como remito (controlar stock). Se leen todas las páginas,
+ * solo código, descripción y cantidad (ver /api/remito). En la app es el tipo Remito.
+ */
+export const PLANTILLA_REMITO: PlantillaCliente = {
+  id: "remito",
+  nombre: "Remito",
+  tipoDocumento: "remito",
+  descripcion: "Remito o factura usada como remito: todas las páginas, solo artículos y cantidades.",
+  fiscal: false,
+  campos: [],
+  columnas: null,
+  cuitsEmisor: [],
+  compartida: true,
+  editable: false,
+  actualizadaEn: "",
+  fija: true,
+};
 
 const soloDigitos = (s: string) => s.replace(/\D/g, "");
 

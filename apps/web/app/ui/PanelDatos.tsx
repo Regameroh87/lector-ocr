@@ -85,6 +85,31 @@ function parsear(raw: string, tipo: TipoCampo): { ok: true; v: string | number |
   return Number.isFinite(n) ? { ok: true, v: n } : { ok: false };
 }
 
+/**
+ * Las opciones de "Leer como": Factura (la lectura común, sin plantilla), las de fábrica (Remito)
+ * y debajo las plantillas de la cuenta. La misma lista arriba (para todo el lote) y en el cajón.
+ */
+export function OpcionesLectura({ plantillas }: { plantillas: PlantillaCliente[] }) {
+  const propias = plantillas.filter((p) => !p.fija);
+  return (
+    <>
+      <option value="">Factura</option>
+      {plantillas
+        .filter((p) => p.fija)
+        .map((p) => (
+          <option key={p.id} value={p.id}>{p.nombre}</option>
+        ))}
+      {propias.length > 0 && (
+        <optgroup label="Tus plantillas">
+          {propias.map((p) => (
+            <option key={p.id} value={p.id}>{p.nombre}</option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
+}
+
 /** Selector de plantilla por comprobante. */
 export interface ControlPlantilla {
   plantillas: PlantillaCliente[];
@@ -587,7 +612,7 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
       {plantilla.plantillas.length > 0 && (
         <label className="block">
           <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-lapiz">
-            Plantilla
+            Leer como
             {plantillaAuto && <span className="font-normal text-tapa">elegida por el CUIT</span>}
           </span>
           <select
@@ -595,10 +620,7 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
             onChange={(e) => plantilla.onElegir(e.target.value || null)}
             className={claseCampo}
           >
-            <option value="">Sin plantilla (Configuración)</option>
-            {plantilla.plantillas.map((p) => (
-              <option key={p.id} value={p.id}>{p.nombre}</option>
-            ))}
+            <OpcionesLectura plantillas={plantilla.plantillas} />
           </select>
         </label>
       )}
