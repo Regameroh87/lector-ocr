@@ -1,8 +1,5 @@
 // Piezas de "La libreta del almacén" para la web (mismo mundo que apps/mobile/src/ui/libreta.tsx).
 // Una pantalla nueva se arma con estas piezas, no con estilos sueltos.
-import Link from "next/link";
-import { UserButton } from "@clerk/nextjs";
-import MostrarSeccionActiva from "./MostrarSeccionActiva";
 
 /** El barquito de papel de la marca (mismo dibujo que `MarcaBarquito` de la app). */
 export function MarcaBarquito({ tam = 28 }: { tam?: number }) {
@@ -33,61 +30,6 @@ export function Esquina({ clara, tam = 14, etiqueta }: { clara?: boolean; tam?: 
       <path d="M2 2h11l5 5v15H2z" fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
       <path className="esquina-punta" d="M13 2h5v5z" fill={color} />
     </svg>
-  );
-}
-
-const SECCIONES = [
-  { href: "/", txt: "Comprobantes" },
-  { href: "/plantillas", txt: "Plantillas" },
-  { href: "/cuit", txt: "Consultar CUIT" },
-  { href: "/configuracion", txt: "Configuración" },
-  { href: "/planes", txt: "Papelito Pro" },
-  { href: "/herramientas", txt: "Herramientas PDF" },
-] as const;
-
-export type Seccion = (typeof SECCIONES)[number]["href"] | "/admin";
-
-/**
- * La tapa azul del cuaderno: marca, secciones y la cuenta. `children` va a la derecha de las secciones
- * (las acciones de la pantalla); `debajo` es una segunda fila dentro de la tapa.
- */
-export function Tapa({ activa, admin, children, debajo }: { activa?: Seccion; admin?: boolean; children?: React.ReactNode; debajo?: React.ReactNode }) {
-  const secciones = admin ? [...SECCIONES, { href: "/admin" as const, txt: "Usuarios" }] : SECCIONES;
-  return (
-    <header className="shrink-0 bg-tapa text-white">
-      <div className="flex min-h-16 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-          <MarcaBarquito />
-          <span className="font-cond text-2xl font-bold leading-none">Papelito</span>
-        </Link>
-        {/* En el teléfono las secciones bajan a su propia fila (con scroll); la cuenta queda junto a la marca. */}
-        <nav aria-label="Secciones" className="order-last -mx-1 flex w-full items-center gap-1 overflow-x-auto pr-4 md:order-none md:w-auto md:pr-0">
-          {secciones.map((s) => {
-            const on = s.href === activa;
-            return (
-              <Link
-                key={s.href}
-                href={s.href}
-                aria-current={on ? "page" : undefined}
-                className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${
-                  on ? "bg-white/15 font-semibold text-white" : "text-tapa-clara hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                {s.txt}
-              </Link>
-            );
-          })}
-          <MostrarSeccionActiva />
-        </nav>
-        <div className="ml-auto flex items-center gap-2">
-          {children}
-          <span className="ml-1 flex size-9 items-center justify-center rounded-full bg-white/10">
-            <UserButton />
-          </span>
-        </div>
-      </div>
-      {debajo}
-    </header>
   );
 }
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { Tapa, type Seccion } from "./libreta";
+import { Tapa, type Seccion } from "./Tapa";
 
 /**
  * Encabezado de las pantallas secundarias: la tapa azul con la sección marcada y, sobre la hoja,
@@ -21,7 +21,7 @@ export default function EncabezadoPagina({ seccion: activa, titulo, volverA, acc
 
   return (
     <>
-      <Tapa activa={activa} admin={admin} />
+      <Tapa activa={activa} admin={admin} sesion />
       <div className="border-b border-renglon bg-hoja">
         <div className={`mx-auto flex min-h-20 ${ancho} flex-wrap items-end gap-x-4 gap-y-2 px-4 pb-3 sm:px-6`}>
           <div className="mr-auto min-w-0">

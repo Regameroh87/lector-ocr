@@ -8,7 +8,8 @@ import { HERRAMIENTAS as HERRAMIENTAS_PDF } from "@/lib/herramientas/catalogo";
 // Los webhooks no traen sesión: RevenueCat se valida con su header (REVENUECAT_WEBHOOK_AUTH) y
 // Mercado Pago y Clerk con su firma (MP_WEBHOOK_SECRET, CLERK_WEBHOOK_SIGNING_SECRET).
 // /legal (privacidad y eliminar cuenta) la piden las tiendas abierta, sin iniciar sesión.
-// La portada y las herramientas PDF gratis son públicas (y las ve Google): todo pasa en el navegador.
+// La portada ("/") y las herramientas PDF gratis son públicas (y las ve Google): todo pasa en el navegador.
+// Leer facturas (/leer-facturas) pide sesión.
 const HERRAMIENTAS = HERRAMIENTAS_PDF.map((h) => `/${h.slug}`);
 const esPublica = createRouteMatcher([
   "/sign-in(.*)",
@@ -17,7 +18,7 @@ const esPublica = createRouteMatcher([
   "/api/mercadopago",
   "/api/clerk",
   "/legal(.*)",
-  "/herramientas",
+  "/",
   ...HERRAMIENTAS,
   "/robots.txt",
   "/sitemap.xml",
@@ -29,8 +30,6 @@ export default clerkMiddleware(async (auth, req) => {
   if (esPublica(req)) return;
   const esApi = req.nextUrl.pathname.startsWith("/api/");
   const { userId, redirectToSignIn } = await auth();
-  // Sin sesión, "/" es la portada pública (con las herramientas PDF); con sesión, la app.
-  if (!userId && req.nextUrl.pathname === "/") return NextResponse.rewrite(new URL("/herramientas", req.url));
   if (!userId) {
     return esApi ? NextResponse.json({ error: "Sesión vencida: volvé a iniciar sesión" }, { status: 401 }) : redirectToSignIn();
   }

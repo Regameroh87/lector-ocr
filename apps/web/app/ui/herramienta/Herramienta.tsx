@@ -24,11 +24,15 @@ function pesoDe(d: Blob | Uint8Array) {
   return d instanceof Blob ? d.size : d.byteLength;
 }
 
-export default function Herramienta({ slug }: { slug: string }) {
+/**
+ * `enPortada`: la herramienta se abre dentro de la portada con lo que soltaron ahí, sin cambiar de página.
+ * Las que no piden decidir nada (todas menos separar y ordenar) arrancan solas.
+ */
+export default function Herramienta({ slug, archivos, enPortada }: { slug: string; archivos?: File[]; enPortada?: { onVolver: () => void } }) {
   const h = porSlug(slug)!;
   const deAUno = DE_A_UNO.has(slug);
   // Lo que se soltó en la portada, si llegaron desde ahí.
-  const [inicial] = useState(() => filtrar(verArchivos(), slug));
+  const [inicial] = useState(() => filtrar(archivos ?? verArchivos(), slug));
   const [items, setItems] = useState<Item[]>(inicial.nuevos);
   const [aviso, setAviso] = useState<string | null>(inicial.aviso);
   const [error, setError] = useState<string | null>(null);
@@ -99,12 +103,13 @@ export default function Herramienta({ slug }: { slug: string }) {
   const faltaElegir = slug === "separar-pdf" && modo === "elegir" && elegidas.size === 0;
   const listo = items.length >= minimo && !faltaElegir && !ocupado && (!CON_HOJAS.has(slug) || hojas.length > 0);
 
-  async function hacer() {
+  async function hacer(conNivel: Nivel = nivel) {
     setError(null);
     setResultado(null);
+    setProgreso("Preparando…");
     const avance = (verbo: string) => (hechas: number, total: number) => setProgreso(total > 1 ? `${verbo} ${Math.min(hechas + 1, total)} de ${total}…` : `${verbo}…`);
     try {
-      const r = await procesar(slug, items, { nivel, modo, elegidas, hojas, avance, setProgreso });
+      const r = await procesar(slug, items, { nivel: conNivel, modo, elegidas, hojas, avance, setProgreso });
       setResultado(r);
       descargar(r.datos, r.nombre, r.tipo);
     } catch (e) {
@@ -115,14 +120,25 @@ export default function Herramienta({ slug }: { slug: string }) {
     }
   }
 
+  // En la portada, las herramientas sin opciones arrancan apenas se eligen (una sola vez).
+  const arranco = useRef(false);
+  useEffect(() => {
+    if (!enPortada || arranco.current || CON_HOJAS.has(slug) || items.length < minimo) return;
+    arranco.current = true;
+    void Promise.resolve().then(() => hacer());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function reiniciar() {
+    if (enPortada) return enPortada.onVolver();
     setItems([]);
     setResultado(null);
     setError(null);
     setAviso(null);
   }
 
-  const mover = (i: number, d: -1 | 1) =>
+  const mover = (i: number, d: -1 | 1) => {
+    setResultado(null);
     setItems((l) => {
       const j = i + d;
       if (j < 0 || j >= l.length) return l;
@@ -130,11 +146,21 @@ export default function Herramienta({ slug }: { slug: string }) {
       [c[i], c[j]] = [c[j], c[i]];
       return c;
     });
+  };
 
   const sustantivo = h.acepta[0] === "imagen" ? "fotos" : h.acepta[0] === "word" ? "el documento" : h.acepta[0] === "planilla" ? "la planilla" : deAUno ? "el PDF" : "los PDF";
 
   return (
-    <div {...arrastre.props} className="pr-4 pb-16 pl-20 sm:pr-12">
+    <div {...(enPortada ? {} : arrastre.props)} className={enPortada ? "w-full text-left" : "pr-4 pb-16 pl-20 sm:pr-12"}>
+      {enPortada && (
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">{h.nombre}</h2>
+          <button type="button" onClick={enPortada.onVolver} disabled={ocupado} className="inline-flex items-center gap-1.5 rounded text-sm text-lapiz underline-offset-4 hover:text-tapa hover:underline focus-visible:outline-2 focus-visible:outline-tapa disabled:opacity-50">
+            <ArrowLeft className="size-4" aria-hidden />
+            Elegir otra herramienta
+          </button>
+        </div>
+      )}
       {items.length === 0 ? (
         <div className="relative z-[2] flex min-h-72 max-w-4xl flex-col items-start justify-center rounded-[20px] border-2 border-dashed border-tapa bg-papel px-6 py-10 sm:px-10">
           <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase sm:text-4xl">Soltá {sustantivo} acá</h2>
@@ -167,7 +193,10 @@ export default function Herramienta({ slug }: { slug: string }) {
                     </BotonIcono>
                   </>
                 )}
-                <BotonIcono etiqueta={`Quitar ${it.archivo.name}`} onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} deshabilitado={ocupado}>
+                <BotonIcono etiqueta={`Quitar ${it.archivo.name}`} onClick={() => {
+                    setResultado(null);
+                    setItems((l) => l.filter((x) => x.id !== it.id));
+                  }} deshabilitado={ocupado}>
                   <X className="size-4" />
                 </BotonIcono>
               </li>
@@ -180,19 +209,48 @@ export default function Herramienta({ slug }: { slug: string }) {
             </div>
           )}
 
-          {slug === "comprimir-pdf" && <OpcionesComprimir nivel={nivel} setNivel={setNivel} />}
-          {slug === "separar-pdf" && <OpcionesSeparar modo={modo} setModo={setModo} hojas={hojas.length} />}
+          {slug === "comprimir-pdf" && (
+            <OpcionesComprimir
+              nivel={nivel}
+              setNivel={(n) => {
+                setNivel(n);
+                setResultado(null);
+              }}
+            />
+          )}
+          {slug === "separar-pdf" && (
+            <OpcionesSeparar
+              modo={modo}
+              setModo={(m) => {
+                setModo(m);
+                setResultado(null);
+              }}
+              hojas={hojas.length}
+            />
+          )}
           {CON_HOJAS.has(slug) && (slug === "ordenar-pdf" || modo === "elegir") && (
-            <Hojas hojas={hojas} setHojas={setHojas} ordenar={slug === "ordenar-pdf"} elegidas={elegidas} setElegidas={setElegidas} />
+            <Hojas
+              hojas={hojas}
+              setHojas={(f) => {
+                setResultado(null);
+                setHojas(f);
+              }}
+              ordenar={slug === "ordenar-pdf"}
+              elegidas={elegidas}
+              setElegidas={(f) => {
+                setResultado(null);
+                setElegidas(f);
+              }}
+            />
           )}
         </div>
       )}
 
       {aviso && <p className="mt-4 max-w-4xl text-sm text-aviso">{aviso}</p>}
 
-      {items.length > 0 && (
+      {items.length > 0 && !resultado && (
         <div className="mt-6 flex max-w-4xl flex-wrap items-center gap-4">
-          <button type="button" onClick={hacer} disabled={!listo} className={claseBoton("principal", "h-14 rounded-2xl px-7 text-base")}>
+          <button type="button" onClick={() => hacer()} disabled={!listo} className={claseBoton("principal", "h-14 rounded-2xl px-7 text-base")}>
             <Download className="size-5" aria-hidden />
             {h.accion}
           </button>
@@ -213,9 +271,18 @@ export default function Herramienta({ slug }: { slug: string }) {
         </p>
       )}
 
-      {resultado && <Listo resultado={resultado} onOtra={reiniciar} />}
+      {resultado && (
+        <Listo
+          resultado={resultado}
+          onOtra={reiniciar}
+          textoOtra={enPortada ? "Hacer otra cosa con los archivos" : "Empezar con otros archivos"}
+          conLinkOtras={!enPortada}
+          // Si "Liviano" quedó feo, rehacerlo con más calidad sin volver a elegir el archivo.
+          onMejor={slug === "comprimir-pdf" && nivel === "liviano" ? () => { setNivel("medio"); void hacer("medio"); } : undefined}
+        />
+      )}
 
-      {arrastre.encima && <CapaSoltar texto={`Soltá ${sustantivo}`} detalle="Se procesan en tu compu, no se suben" />}
+      {!enPortada && arrastre.encima && <CapaSoltar texto={`Soltá ${sustantivo}`} detalle="Se procesan en tu compu, no se suben" />}
     </div>
   );
 }
@@ -294,7 +361,7 @@ async function procesar(
         const achica = achicado.byteLength < it.archivo.size;
         if (!achica) sinAchicar++;
         const datos = achica ? achicado : it.archivo;
-        partes.push({ nombre: `${sinExtension(it.archivo.name)}-liviano.pdf`, datos });
+        partes.push({ nombre: `${sinExtension(it.archivo.name)}-${o.nivel === "liviano" ? "liviano" : "calidad-media"}.pdf`, datos });
       }
       const r = await varios(partes, "pdf-livianos.zip", "application/pdf");
       const nota =
@@ -561,7 +628,7 @@ function Hojas({
   );
 }
 
-function Listo({ resultado: r, onOtra }: { resultado: Resultado; onOtra: () => void }) {
+function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { resultado: Resultado; onOtra: () => void; textoOtra: string; onMejor?: () => void; conLinkOtras: boolean }) {
   return (
     <div role="status" className="mt-8 max-w-4xl rounded-2xl border-[1.5px] border-tapa bg-papel p-6">
       <p className="font-cond text-sm font-bold tracking-[0.05em] text-ok uppercase">Listo, ya se descargó</p>
@@ -582,12 +649,19 @@ function Listo({ resultado: r, onOtra }: { resultado: Resultado; onOtra: () => v
           <Download className="size-4" aria-hidden />
           Descargar de nuevo
         </button>
+        {onMejor && (
+          <button type="button" onClick={onMejor} className={claseBoton("secundario")}>
+            Rehacer con calidad media
+          </button>
+        )}
         <button type="button" onClick={onOtra} className={claseBoton("secundario")}>
-          Empezar con otros archivos
+          {textoOtra}
         </button>
-        <Link href="/herramientas#herramientas" className="inline-flex h-10 items-center rounded px-2 text-sm font-medium text-tapa underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-tapa">
-          Ver las otras herramientas
-        </Link>
+        {conLinkOtras && (
+          <Link href="/#herramientas" className="inline-flex h-10 items-center rounded px-2 text-sm font-medium text-tapa underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-tapa">
+            Ver las otras herramientas
+          </Link>
+        )}
       </div>
     </div>
   );

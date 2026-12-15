@@ -1,17 +1,17 @@
 ---
 version: 1
-slug: "app-herramientas-page-tsx"
-primary_target: "app/herramientas/page.tsx"
-related_targets: ["app/[herramienta]/page.tsx"]
+slug: "app-page-tsx"
+primary_target: "app/page.tsx"
+related_targets: ["app/ui/ZonaPortada.tsx","app/ui/Tapa.tsx","app/ui/herramienta/PaginaHerramienta.tsx"]
 ---
 
 # Portada pública y herramientas PDF gratis
 
-Modo: Persuade (portada `/`, servida desde /herramientas a quien no inició sesión) y Operate (las 8 páginas de herramienta).
+Modo: Persuade (portada `/`, la misma con y sin sesión) y Operate (las 8 páginas de herramienta). La tapa es una sola para toda la web (app/ui/Tapa.tsx): Herramientas, Leer facturas, Papelito Pro y «Más».
 Público: quien llega desde Google buscando "unir pdf", "comprimir pdf", "word a pdf"; en segundo plano, comercios y contadores que después leen facturas con Papelito.
 Tarea: usar la herramienta ya, gratis, sin cuenta; todo se procesa en el navegador (los archivos no se suben).
 Prueba: la herramienta funcionando en la primera pantalla; ejemplos reales de resultado (14,2 MB → 2,1 MB).
-Restricciones: no tocar la app de quien inició sesión; la lectura con IA sigue con cuenta; SEO (una URL por herramienta, texto indexable, preguntas frecuentes).
+Restricciones: la lectura con IA (/leer-facturas) pide cuenta y es Pro, con 10 lecturas de regalo; en la portada es el renglón «Leer factura con IA» debajo de las 8 gratis; SEO (una URL por herramienta, texto indexable, preguntas frecuentes).
 
 ## Direction contract
 

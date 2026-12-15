@@ -5,8 +5,9 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { HERRAMIENTAS, porSlug } from "@/lib/herramientas/catalogo";
 import { SITIO } from "@/lib/sitio";
-import { PiePublico, Preguntas, TapaPublica } from "../publico";
+import { PiePublico, Preguntas } from "../publico";
 import Herramienta from "./Herramienta";
+import { Tapa } from "../Tapa";
 
 export function metadataDe(slug: string): Metadata {
   const h = porSlug(slug)!;
@@ -46,11 +47,11 @@ export default function PaginaHerramienta({ slug }: { slug: string }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <TapaPublica activa="herramientas" />
+      <Tapa activa="/" />
       <main className="flex-1">
         <div className="con-margen border-b border-renglon bg-hoja">
           <div className="pt-6 pr-4 pb-8 pl-20 sm:pr-12">
-            <Link href="/herramientas#herramientas" className="inline-flex h-8 items-center gap-1.5 rounded text-sm text-lapiz underline-offset-4 hover:text-tapa hover:underline focus-visible:outline-2 focus-visible:outline-tapa">
+            <Link href="/#herramientas" className="inline-flex h-8 items-center gap-1.5 rounded text-sm text-lapiz underline-offset-4 hover:text-tapa hover:underline focus-visible:outline-2 focus-visible:outline-tapa">
               Herramientas PDF
             </Link>
             <h1 className="mt-1 max-w-4xl font-cond text-4xl leading-[1.1] font-bold tracking-[0.02em] text-balance text-tapa uppercase sm:text-5xl">{h.titulo}</h1>
@@ -104,7 +105,7 @@ export default function PaginaHerramienta({ slug }: { slug: string }) {
             </ul>
             <p className="mt-10 max-w-[60ch] text-[15px] leading-7 text-lapiz">
               ¿Tenés facturas, tickets o remitos? Papelito también{" "}
-              <Link href="/herramientas#facturas" className="rounded font-medium text-tapa underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-tapa">
+              <Link href="/#facturas" className="rounded font-medium text-tapa underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-tapa">
                 lee los datos y arma el Excel
               </Link>
               .

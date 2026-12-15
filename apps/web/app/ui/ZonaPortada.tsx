@@ -1,13 +1,16 @@
 "use client";
 
 // La hoja de la portada: la zona para soltar archivos y, debajo, la planilla de herramientas. Al soltar,
-// los archivos quedan como renglones y la planilla marca las herramientas que sirven para ellos.
-import { useState } from "react";
+// los archivos quedan como renglones y la planilla marca las herramientas que sirven para ellos; al elegir
+// una, la herramienta trabaja ahí mismo, dentro de la zona, sin cambiar de página.
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight, FileText, Upload, X } from "lucide-react";
 import { HERRAMIENTAS, herramientasPara, resultadoCon, tipoDe, type Tipo } from "@/lib/herramientas/catalogo";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
 import { dejarArchivos, textoPeso } from "@/lib/herramientas/descargar";
+import Herramienta from "@/app/ui/herramienta/Herramienta";
 import { claseBoton } from "@/app/ui/libreta";
 import { useArrastre, CapaSoltar } from "@/app/ui/soltar";
 
@@ -15,7 +18,8 @@ const TIPO_TXT: Record<Tipo, string> = { pdf: "PDF", imagen: "Imagen", word: "Wo
 const ACEPTA_TODO = "application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt";
 
 export default function ZonaPortada() {
-  const router = useRouter();
+  const zona = useRef<HTMLElement>(null);
+  const [elegida, setElegida] = useState<string | null>(null);
   const [archivos, setArchivos] = useState<{ archivo: File; tipo: Tipo }[]>([]);
   const [rechazados, setRechazados] = useState<string[]>([]);
 
@@ -29,6 +33,7 @@ export default function ZonaPortada() {
     }
     setArchivos((a) => [...a, ...nuevos]);
     setRechazados(malos);
+    setElegida(null);
   }
 
   const arrastre = useArrastre(sumar);
@@ -36,16 +41,25 @@ export default function ZonaPortada() {
   const soltados = archivos.map((a) => ({ nombre: a.archivo.name, tipo: a.tipo }));
 
   function usar(slug: string) {
-    const h = HERRAMIENTAS.find((x) => x.slug === slug)!;
-    dejarArchivos(archivos.filter((a) => h.acepta.includes(a.tipo)).map((a) => a.archivo));
-    router.push(`/${slug}`);
+    setElegida(slug);
+    zona.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  const herramienta = elegida ? HERRAMIENTAS.find((x) => x.slug === elegida)! : null;
 
   return (
     <div {...arrastre.props}>
-      <section aria-labelledby="titulo-soltar" className="px-4 pt-8 sm:px-12 lg:px-28">
+      <section ref={zona} aria-labelledby="titulo-soltar" className="scroll-mt-4 px-4 pt-8 sm:px-12 lg:px-28">
         <div className="relative z-[2] flex min-h-96 flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-tapa bg-papel px-5 py-10 text-center sm:bg-papel/85 sm:px-6">
-          {archivos.length === 0 ? (
+          {herramienta ? (
+            <div className="w-full max-w-3xl">
+              <Herramienta
+                key={herramienta.slug}
+                slug={herramienta.slug}
+                archivos={archivos.filter((a) => herramienta.acepta.includes(a.tipo)).map((a) => a.archivo)}
+                enPortada={{ onVolver: () => setElegida(null) }}
+              />
+            </div>
+          ) : archivos.length === 0 ? (
             <>
               <ul className="flex flex-wrap justify-center gap-2" aria-label="Archivos que acepta">
                 {["PDF", "Word", "Excel · CSV", "JPG · PNG"].map((t) => (
@@ -118,6 +132,7 @@ export default function ZonaPortada() {
         <ol className="grid border-t border-renglon md:grid-flow-col md:grid-cols-2 md:grid-rows-4">
           {HERRAMIENTAS.map((h, i) => {
             const sirve = sirven?.has(h.slug);
+            const activa = elegida === h.slug;
             const apagada = sirven && !sirve;
             const contenido = (
               <>
@@ -140,7 +155,7 @@ export default function ZonaPortada() {
             return (
               <li key={h.slug} className={i < 4 ? "md:border-r md:border-renglon" : ""}>
                 {sirve ? (
-                  <button type="button" onClick={() => usar(h.slug)} className={`${clase} cursor-pointer`}>
+                  <button type="button" aria-pressed={activa} onClick={() => usar(h.slug)} className={`${clase} cursor-pointer ${activa ? "bg-renglon/60" : ""}`}>
                     {contenido}
                   </button>
                 ) : (
@@ -152,10 +167,59 @@ export default function ZonaPortada() {
             );
           })}
         </ol>
+        <FilaLeerFacturas archivos={archivos} soltados={soltados} />
       </section>
 
       {arrastre.encima && <CapaSoltar texto="Soltá tus archivos" detalle="PDF, Word, Excel, CSV, texto o fotos" />}
     </div>
+  );
+}
+
+/**
+ * "Leer factura con IA": la herramienta Pro (con 10 lecturas de regalo), en su propio renglón debajo de las
+ * gratis. Con PDF o fotos sueltos, se los lleva a la pantalla de lectura; sin sesión, primero a crear la cuenta.
+ */
+function FilaLeerFacturas({ archivos, soltados }: { archivos: { archivo: File; tipo: Tipo }[]; soltados: { nombre: string; tipo: Tipo }[] }) {
+  const router = useRouter();
+  const { isSignedIn } = useAuth();
+  const facturas = archivos.filter((a) => a.tipo === "pdf" || a.tipo === "imagen");
+  const sirve = facturas.length > 0;
+  const apagada = archivos.length > 0 && !sirve;
+  const primera = soltados.find((a) => a.tipo === "pdf" || a.tipo === "imagen")?.nombre;
+
+  function leer() {
+    dejarArchivos(facturas.map((a) => a.archivo));
+    router.push(isSignedIn ? "/leer-facturas" : "/sign-up");
+  }
+
+  const contenido = (
+    <>
+      <span className="w-16 shrink-0 text-center font-cond text-xs font-bold tracking-[0.05em] text-tapa" aria-hidden>
+        PRO
+      </span>
+      <span className="min-w-0 flex-1 pl-4 sm:flex sm:items-baseline sm:gap-4">
+        <span className={`block text-base font-semibold sm:w-44 sm:shrink-0 ${apagada ? "text-lapiz" : "text-tinta"}`}>Leer factura con IA</span>
+        <span className={`block truncate text-sm tabular-nums ${sirve ? "font-medium text-tapa" : "text-lapiz"}`}>
+          {sirve
+            ? `${facturas.length === 1 ? primera : `${facturas.length} archivos`} → CUIT, importes, IVA y CAE en un Excel`
+            : "CUIT, importes, IVA y CAE, verificada en ARCA → Excel"}
+        </span>
+      </span>
+      <span className="mr-3 hidden shrink-0 text-[13px] text-ok lg:inline">{isSignedIn ? "Con tu cuenta" : "10 lecturas de regalo"}</span>
+      <ArrowRight className={`mr-4 size-5 shrink-0 transition-transform duration-200 group-hover:translate-x-1 sm:mr-12 lg:mr-28 ${apagada ? "text-renglon" : "text-tapa"}`} aria-hidden />
+    </>
+  );
+  const clase = `group flex min-h-16 w-full items-center border-b border-renglon text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tapa ${
+    sirve ? "cursor-pointer bg-elegido hover:bg-renglon/60" : "hover:bg-elegido/60"
+  }`;
+  return sirve ? (
+    <button type="button" onClick={leer} className={clase}>
+      {contenido}
+    </button>
+  ) : (
+    <Link href={isSignedIn ? "/leer-facturas" : "/#facturas"} className={clase}>
+      {contenido}
+    </Link>
   );
 }
 

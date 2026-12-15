@@ -22,7 +22,9 @@ import { validarConfigColumnas } from "./EditorColumnas";
 import { useYo } from "./useEsAdmin";
 import { TIPO_TXT, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
 import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./ListaDocumentos";
-import { Rotulo, Tapa, claseBoton, claseBotonTapa, claseCampo } from "./libreta";
+import { Rotulo, claseBoton, claseBotonTapa, claseCampo } from "./libreta";
+import { Tapa } from "./Tapa";
+import { olvidarArchivos, verArchivos } from "@/lib/herramientas/descargar";
 import Visor from "./Visor";
 import PanelDatos from "./PanelDatos";
 
@@ -267,6 +269,15 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     nuevas.forEach((n) => preparar(n.id, n.archivo, n.original));
   };
 
+  // Lo que soltaron en la portada al elegir "Leer factura con IA" (queda en memoria del navegador, no se sube).
+  useEffect(() => {
+    const desdePortada = verArchivos();
+    if (!desdePortada.length) return;
+    olvidarArchivos();
+    queueMicrotask(() => agregar(desdePortada));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /** Extraer (o volver a extraer) un comprobante con el modelo elegido para él. */
   const extraerUno = (fila: Fila) => {
     if (!preparados.current.has(fila.id)) return preparar(fila.id, fila.archivo, fila.original);
@@ -365,8 +376,9 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       }}
     >
       <Tapa
-        activa="/"
+        activa="/leer-facturas"
         admin={esAdmin}
+        sesion
         debajo={
           // En el teléfono, sin comprobantes la fila queda vacía (Plantilla solo se ve en pantallas anchas).
           <div className={`${filas.length === 0 ? "hidden md:flex" : "flex"} flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 sm:px-6`}>

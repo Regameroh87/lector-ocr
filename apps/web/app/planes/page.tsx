@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { Tapa, Esquina } from "../ui/libreta";
+import { Esquina } from "../ui/libreta";
+import { Tapa } from "../ui/Tapa";
 import { accesoDe } from "@/lib/auth/acceso";
 import { resumenCupo } from "@/lib/cupo";
 import { mpConfigurado } from "@/lib/mercadopago";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Papelito Pro · Papelito" };
 export default function PaginaPlanes({ searchParams }: { searchParams: Promise<{ volviste?: string }> }) {
   return (
     <div className="flex min-h-dvh flex-col bg-tapa">
-      <Suspense fallback={<Tapa activa="/planes" />}>
+      <Suspense fallback={<Tapa activa="/planes" sesion />}>
         <TapaConAdmin />
       </Suspense>
       <main className="mx-auto w-full max-w-2xl flex-1 pb-10 sm:px-6 sm:pt-6">
@@ -31,7 +32,7 @@ export default function PaginaPlanes({ searchParams }: { searchParams: Promise<{
 async function TapaConAdmin() {
   await connection();
   const { userId } = await auth();
-  return <Tapa activa="/planes" admin={userId ? (await accesoDe(userId)).admin : false} />;
+  return <Tapa activa="/planes" sesion admin={userId ? (await accesoDe(userId)).admin : false} />;
 }
 
 function Cargando() {

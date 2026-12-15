@@ -65,7 +65,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${roboto.variable} ${robotoCondensed.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        <ClerkProvider localization={localizacionClerk} appearance={apariencia} signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/sign-in">
+        <ClerkProvider localization={localizacionClerk} appearance={apariencia} signInUrl="/sign-in" signUpUrl="/sign-up" signInFallbackRedirectUrl="/leer-facturas" signUpFallbackRedirectUrl="/leer-facturas" afterSignOutUrl="/">
           {children}
         </ClerkProvider>
       </body>
