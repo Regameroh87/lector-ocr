@@ -13,7 +13,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "publicar": "node apps/mobile/scripts/publicar.mjs",
-    "postinstall": "patch-package"
+    "postinstall": "if [ -d node_modules/patch-package ]; then patch-package; fi"
   },
   "engines": {
     "node": ">=22"
