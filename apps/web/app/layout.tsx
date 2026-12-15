@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Roboto, Roboto_Condensed } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { localizacionClerk } from "@/lib/clerk-es";
+import { SITIO } from "@/lib/sitio";
 import "./globals.css";
 
 // Las mismas fuentes que la app: Roboto para lo que se lee y se copia, Roboto Condensed para rótulos.
@@ -18,8 +19,12 @@ const robotoCondensed = Roboto_Condensed({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITIO),
   title: "Papelito",
-  description: "Extracción de datos de facturas con verificación en ARCA",
+  description: "Herramientas PDF gratis y lectura de facturas, tickets y remitos argentinos, con verificación en ARCA.",
+  applicationName: "Papelito",
+  openGraph: { siteName: "Papelito", locale: "es_AR", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 const apariencia = {

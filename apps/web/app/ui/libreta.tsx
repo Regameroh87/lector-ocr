@@ -42,6 +42,7 @@ const SECCIONES = [
   { href: "/cuit", txt: "Consultar CUIT" },
   { href: "/configuracion", txt: "Configuración" },
   { href: "/planes", txt: "Papelito Pro" },
+  { href: "/herramientas", txt: "Herramientas PDF" },
 ] as const;
 
 export type Seccion = (typeof SECCIONES)[number]["href"] | "/admin";

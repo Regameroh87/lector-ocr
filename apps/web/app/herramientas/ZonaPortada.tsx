@@ -1,0 +1,184 @@
+"use client";
+
+// La hoja de la portada: la zona para soltar archivos y, debajo, la planilla de herramientas. Al soltar,
+// los archivos quedan como renglones y la planilla marca las herramientas que sirven para ellos.
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, FileText, Upload, X } from "lucide-react";
+import { HERRAMIENTAS, herramientasPara, resultadoCon, tipoDe, type Tipo } from "@/lib/herramientas/catalogo";
+import { dejarArchivos, textoPeso } from "@/lib/herramientas/descargar";
+import { claseBoton } from "@/app/ui/libreta";
+import { useArrastre, CapaSoltar } from "@/app/ui/soltar";
+
+const TIPO_TXT: Record<Tipo, string> = { pdf: "PDF", imagen: "Imagen", word: "Word", planilla: "Planilla", texto: "Texto" };
+const ACEPTA_TODO = "application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt";
+
+export default function ZonaPortada() {
+  const router = useRouter();
+  const [archivos, setArchivos] = useState<{ archivo: File; tipo: Tipo }[]>([]);
+  const [rechazados, setRechazados] = useState<string[]>([]);
+
+  function sumar(lista: FileList | File[]) {
+    const nuevos: { archivo: File; tipo: Tipo }[] = [];
+    const malos: string[] = [];
+    for (const archivo of Array.from(lista)) {
+      const tipo = tipoDe(archivo);
+      if (tipo) nuevos.push({ archivo, tipo });
+      else malos.push(archivo.name);
+    }
+    setArchivos((a) => [...a, ...nuevos]);
+    setRechazados(malos);
+  }
+
+  const arrastre = useArrastre(sumar);
+  const sirven = archivos.length ? herramientasPara(archivos.map((a) => a.tipo)) : null;
+  const soltados = archivos.map((a) => ({ nombre: a.archivo.name, tipo: a.tipo }));
+
+  function usar(slug: string) {
+    const h = HERRAMIENTAS.find((x) => x.slug === slug)!;
+    dejarArchivos(archivos.filter((a) => h.acepta.includes(a.tipo)).map((a) => a.archivo));
+    router.push(`/${slug}`);
+  }
+
+  return (
+    <div {...arrastre.props}>
+      <section aria-labelledby="titulo-soltar" className="px-4 pt-8 sm:px-12 lg:px-28">
+        <div className="relative z-[2] flex min-h-96 flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-tapa bg-papel px-5 py-10 text-center sm:bg-papel/85 sm:px-6">
+          {archivos.length === 0 ? (
+            <>
+              <ul className="flex flex-wrap justify-center gap-2" aria-label="Archivos que acepta">
+                {["PDF", "Word", "Excel · CSV", "JPG · PNG"].map((t) => (
+                  <li key={t} className="inline-flex h-8 items-center rounded-full border border-renglon bg-papel px-3 text-[13px] text-lapiz">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+              <h1 id="titulo-soltar" className="mt-3 font-cond text-4xl leading-[48px] font-bold tracking-[0.02em] text-balance text-tapa uppercase sm:text-5xl sm:leading-[64px]">
+                Soltá tus archivos acá
+              </h1>
+              <p className="mt-1 max-w-[52ch] text-base leading-7 text-lapiz">Papelito te muestra qué podés hacer con ellos: unir, separar, comprimir o pasarlos a PDF.</p>
+              <BotonElegir onElegir={sumar} />
+              <p className="mt-5 text-sm text-lapiz">
+                <strong className="font-semibold text-ok">Gratis y sin cuenta.</strong> Tus archivos no salen de tu compu.
+              </p>
+            </>
+          ) : (
+            <div className="w-full max-w-2xl text-left">
+              <div className="flex items-end justify-between gap-4 border-b border-renglon pb-3">
+                <h1 id="titulo-soltar" className="font-cond text-[28px] leading-tight font-bold tracking-[0.02em] text-tapa uppercase">
+                  {archivos.length === 1 ? "Tu archivo" : `Tus ${archivos.length} archivos`}
+                </h1>
+                <button type="button" onClick={() => setArchivos([])} className="rounded text-sm text-lapiz underline-offset-4 hover:text-tapa hover:underline focus-visible:outline-2 focus-visible:outline-tapa">
+                  Quitar todos
+                </button>
+              </div>
+              <ul className="max-h-64 overflow-y-auto">
+                {archivos.map((a, i) => (
+                  <li key={`${a.archivo.name}-${i}`} className="flex min-h-14 items-center gap-3 border-b border-renglon">
+                    <FileText className="size-5 shrink-0 text-tapa" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-medium text-tinta">{a.archivo.name}</span>
+                      <span className="text-[13px] text-lapiz tabular-nums">
+                        {TIPO_TXT[a.tipo]} · {textoPeso(a.archivo.size)}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Quitar ${a.archivo.name}`}
+                      onClick={() => setArchivos((l) => l.filter((_, k) => k !== i))}
+                      className="flex size-10 cursor-pointer items-center justify-center rounded-lg text-lapiz hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa"
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-[15px] text-tinta">Elegí abajo qué hacer con {archivos.length === 1 ? "él" : "ellos"}. Las herramientas marcadas sirven para lo que soltaste.</p>
+              <div className="mt-3">
+                <BotonElegir onElegir={sumar} secundario />
+              </div>
+            </div>
+          )}
+          {rechazados.length > 0 && (
+            <p role="alert" className="mt-4 max-w-[60ch] text-sm text-error">
+              {rechazados.length === 1 ? `«${rechazados[0]}» no se puede usar` : `${rechazados.length} archivos no se pueden usar`}: Papelito acepta PDF, Word (.docx), Excel, CSV, texto y fotos JPG o PNG.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section id="herramientas" aria-labelledby="titulo-herramientas" className="mt-8 scroll-mt-4 bg-hoja">
+        <div className="flex min-h-16 items-end justify-between gap-4 pr-4 pb-3 pl-20 sm:pr-12 lg:pr-28">
+          <h2 id="titulo-herramientas" className="font-cond text-sm font-bold tracking-[0.05em] text-tapa uppercase">
+            {sirven ? "Elegí qué hacer" : "O elegí una herramienta"}
+          </h2>
+          <span className="hidden text-[13px] text-lapiz sm:inline">8 herramientas gratis</span>
+        </div>
+        <ol className="grid border-t border-renglon md:grid-flow-col md:grid-cols-2 md:grid-rows-4">
+          {HERRAMIENTAS.map((h, i) => {
+            const sirve = sirven?.has(h.slug);
+            const apagada = sirven && !sirve;
+            const contenido = (
+              <>
+                <span className="w-16 shrink-0 text-center text-xs text-lapiz tabular-nums" aria-hidden>
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1 pl-4 sm:flex sm:items-baseline sm:gap-4">
+                  <span className={`block text-base font-semibold sm:w-44 sm:shrink-0 ${apagada ? "text-lapiz" : "text-tinta"}`}>{h.nombre}</span>
+                  <span className={`block truncate text-sm tabular-nums ${sirve ? "font-medium text-tapa" : "text-lapiz"}`}>{sirve ? resultadoCon(h, soltados) : h.ejemplo}</span>
+                </span>
+                <ArrowRight
+                  className={`mr-4 size-5 shrink-0 transition-transform duration-200 group-hover:translate-x-1 sm:mr-12 ${i < 4 ? "md:mr-8" : "lg:mr-28"} ${apagada ? "text-renglon" : "text-tapa"}`}
+                  aria-hidden
+                />
+              </>
+            );
+            const clase = `group flex min-h-16 w-full items-center border-b border-renglon text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tapa ${
+              sirve ? "bg-elegido hover:bg-renglon/60" : "hover:bg-elegido/60"
+            }`;
+            return (
+              <li key={h.slug} className={i < 4 ? "md:border-r md:border-renglon" : ""}>
+                {sirve ? (
+                  <button type="button" onClick={() => usar(h.slug)} className={`${clase} cursor-pointer`}>
+                    {contenido}
+                  </button>
+                ) : (
+                  <Link href={`/${h.slug}`} className={clase}>
+                    {contenido}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      {arrastre.encima && <CapaSoltar texto="Soltá tus archivos" detalle="PDF, Word, Excel, CSV, texto o fotos" />}
+    </div>
+  );
+}
+
+function BotonElegir({ onElegir, secundario }: { onElegir: (f: FileList) => void; secundario?: boolean }) {
+  return (
+    <label
+      className={claseBoton(
+        secundario ? "secundario" : "principal",
+        `${secundario ? "" : "mt-7 h-14 rounded-2xl px-7 text-base"} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tapa`,
+      )}
+    >
+      <Upload className={secundario ? "size-4" : "size-5"} aria-hidden />
+      {secundario ? "Sumar más archivos" : "Elegir archivos"}
+      <input
+        type="file"
+        multiple
+        accept={ACEPTA_TODO}
+        className="sr-only"
+        onChange={(e) => {
+          if (e.target.files) onElegir(e.target.files);
+          e.target.value = "";
+        }}
+      />
+    </label>
+  );
+}
