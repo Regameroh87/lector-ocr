@@ -41,6 +41,7 @@ function detectarPlantilla(plantillas: PlantillaCliente[], pre: { qr: string | n
   return pre.texto ? plantillaPorCuit(conCuit, cuitsEnTexto(pre.texto)) : null;
 }
 const ACEPTA = /\.(pdf|jpe?g|png|webp|heic)$/i;
+const sePuedeLeer = (f: File) => f.type === "application/pdf" || f.type.startsWith("image/") || ACEPTA.test(f.name);
 
 type Pre = NonNullable<Fila["pre"]>;
 
@@ -261,7 +262,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
 
   const agregar = (files: FileList | File[]) => {
     const nuevas: Fila[] = Array.from(files)
-      .filter((f) => f.type === "application/pdf" || f.type.startsWith("image/") || ACEPTA.test(f.name))
+      .filter(sePuedeLeer)
       .map((f) => ({ id: crypto.randomUUID(), archivo: f, original: URL.createObjectURL(f), estado: "preparando" }));
     if (!nuevas.length) return;
     setFilas((fs) => [...fs, ...nuevas]);
@@ -269,19 +270,24 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     nuevas.forEach((n) => preparar(n.id, n.archivo, n.original));
   };
 
-  // Las facturas entran solo por la portada ("Leer documento con IA"): llegan en memoria del navegador, sin subirse.
-  // Si se llega acá sin archivos (la barra, el link, después de ingresar), se vuelve a ese renglón de la portada.
-  const recibidos = useRef(false);
+  // Los archivos entran solo por la portada ("Leer documento con IA"): llegan en memoria del navegador, sin subirse.
+  // Con cacheComponents, Next no desmonta esta pantalla al salir: la esconde (<Activity>) y al volver corre los
+  // efectos otra vez con el estado intacto. Por eso se revisa cada vez que se muestra: si trae archivos se suman
+  // al lote; si no trae y no hay lote, se vuelve a ese renglón de la portada.
+  const cuantas = useRef(0);
+  const llegaron = useRef(false); // ya entraron archivos en este lote (en desarrollo el efecto corre dos veces)
   useEffect(() => {
-    if (recibidos.current) return; // en desarrollo el efecto corre dos veces
-    recibidos.current = true;
-    const desdePortada = verArchivos();
-    if (!desdePortada.length) {
-      router.replace("/#leer-factura");
-      return;
-    }
+    cuantas.current = filas.length;
+  });
+  useEffect(() => {
+    const desdePortada = verArchivos().filter(sePuedeLeer);
     olvidarArchivos();
-    queueMicrotask(() => agregar(desdePortada));
+    if (desdePortada.length) {
+      llegaron.current = true;
+      queueMicrotask(() => agregar(desdePortada));
+    } else if (!llegaron.current && cuantas.current === 0) {
+      router.replace("/#leer-factura");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -303,6 +309,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     preparados.current.clear();
     setFilas([]);
     setSeleccionada(null);
+    llegaron.current = false;
     router.push("/#leer-factura");
   };
 
