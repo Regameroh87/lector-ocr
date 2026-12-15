@@ -48,7 +48,8 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
             <Link href="/" aria-current={activa === "/" ? "page" : undefined} className={claseSeccion(activa === "/")}>
               Herramientas
             </Link>
-            <Link href={conSesion ? "/leer-facturas" : "/#facturas"} aria-current={activa === "/leer-facturas" ? "page" : undefined} className={claseSeccion(activa === "/leer-facturas")}>
+            {/* Las facturas se cargan solo desde la portada: fuera de un lote, lleva a su renglón. */}
+            <Link href={activa === "/leer-facturas" ? "/leer-facturas" : "/#leer-factura"} aria-current={activa === "/leer-facturas" ? "page" : undefined} className={claseSeccion(activa === "/leer-facturas")}>
               Leer facturas
             </Link>
             {conSesion ? (

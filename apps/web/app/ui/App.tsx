@@ -22,7 +22,7 @@ import { validarConfigColumnas } from "./EditorColumnas";
 import { useYo } from "./useEsAdmin";
 import { TIPO_TXT, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
 import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./ListaDocumentos";
-import { Rotulo, claseBoton, claseBotonTapa, claseCampo } from "./libreta";
+import { Rotulo, claseBotonTapa, claseCampo } from "./libreta";
 import { Tapa } from "./Tapa";
 import { olvidarArchivos, verArchivos } from "@/lib/herramientas/descargar";
 import Visor from "./Visor";
@@ -269,10 +269,17 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     nuevas.forEach((n) => preparar(n.id, n.archivo, n.original));
   };
 
-  // Lo que soltaron en la portada al elegir "Leer factura con IA" (queda en memoria del navegador, no se sube).
+  // Las facturas entran solo por la portada ("Leer documento con IA"): llegan en memoria del navegador, sin subirse.
+  // Si se llega acá sin archivos (la barra, el link, después de ingresar), se vuelve a ese renglón de la portada.
+  const recibidos = useRef(false);
   useEffect(() => {
+    if (recibidos.current) return; // en desarrollo el efecto corre dos veces
+    recibidos.current = true;
     const desdePortada = verArchivos();
-    if (!desdePortada.length) return;
+    if (!desdePortada.length) {
+      router.replace("/#leer-factura");
+      return;
+    }
     olvidarArchivos();
     queueMicrotask(() => agregar(desdePortada));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -296,6 +303,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     preparados.current.clear();
     setFilas([]);
     setSeleccionada(null);
+    router.push("/#leer-factura");
   };
 
   const editar = (id: string, f: Factura) => {
@@ -382,11 +390,11 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         debajo={
           // En el teléfono, sin comprobantes la fila queda vacía (Plantilla solo se ve en pantallas anchas).
           <div className={`${filas.length === 0 ? "hidden md:flex" : "flex"} flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 sm:px-6`}>
-            {/* Sin comprobantes, el botón grande de la hoja vacía es el único para subir. */}
+            {/* Con un lote abierto se pueden sumar más; el lote empieza siempre en la portada. */}
             {filas.length > 0 && (
               <label className={claseBotonTapa("principal", "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white")}>
                 <Upload className="size-4" aria-hidden />
-                Subir archivos
+                Sumar archivos
                 <input
                   type="file"
                   multiple
@@ -460,7 +468,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       )}
 
       {filas.length === 0 ? (
-        <EstadoVacio onAgregar={agregar} arcaActiva={arcaDisponible && verificarArca} extraerAuto={extraerAuto} />
+        // Un instante, mientras llegan los archivos de la portada (o se vuelve a ella).
+        <main className="con-margen flex-1 bg-hoja" aria-busy="true" />
       ) : (
         <main className={`grid min-h-0 flex-1 grid-cols-1 ${actual ? "lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_560px]" : ""}`}>
           <ListaDocumentos
@@ -532,44 +541,4 @@ function tituloCajon(f: Fila): string {
   const fa = f.res?.factura;
   if (!fa) return nombreFila(f);
   return `${TIPO_TXT[fa.tipoDocumento] ?? "Comprobante"}${fa.letra && fa.letra !== "otro" ? ` ${fa.letra}` : ""} ${numeroComprobante(fa.puntoVenta, fa.numero) ?? ""}`.trim();
-}
-
-function EstadoVacio({ onAgregar, arcaActiva, extraerAuto }: {
-  onAgregar: (f: FileList) => void;
-  arcaActiva: boolean;
-  extraerAuto: boolean;
-}) {
-  return (
-    <main className="con-margen flex-1 bg-hoja bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_63px,var(--color-renglon)_63px,var(--color-renglon)_64px)]">
-      <div className="max-w-2xl pt-16 pr-6 pb-16 pl-20 sm:pt-24">
-        <h1 className="font-cond text-4xl font-bold uppercase leading-[64px] tracking-[0.02em] text-tapa">Subí los comprobantes</h1>
-        <p className="text-base leading-8 text-tinta">
-          Facturas, tickets, remitos o recibos en PDF, JPG o PNG. Podés subir muchos a la vez, o un PDF con varias facturas: se separan solas.
-        </p>
-        <div className="flex h-32 items-center gap-4">
-          <label className={claseBoton("principal", "h-14 rounded-2xl px-6 text-base focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tapa")}>
-            <Upload className="size-5" aria-hidden />
-            Elegir archivos
-            <input
-              type="file"
-              multiple
-              accept="application/pdf,image/*"
-              className="sr-only"
-              onChange={(e) => {
-                if (e.target.files) onAgregar(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          <span className="text-sm text-lapiz">o arrastralos a esta hoja</span>
-        </div>
-        <p className="max-w-[60ch] text-sm leading-8 text-lapiz">
-          {extraerAuto
-            ? "Los datos se leen apenas subís cada archivo."
-            : "Primero ves el papel; después leés los datos."} Se usa el QR fiscal si lo tiene y se
-          controlan CUIT e importes{arcaActiva ? ", y se verifica en ARCA" : ""}. Los archivos no se guardan.
-        </p>
-      </div>
-    </main>
-  );
 }

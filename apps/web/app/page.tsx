@@ -9,7 +9,7 @@ import ZonaPortada from "./ui/ZonaPortada";
 import { Tapa } from "./ui/Tapa";
 import { BotonLeerFacturas } from "./ui/BotonLeerFacturas";
 
-// La portada: la misma para todos, con o sin sesión. Arriba las herramientas PDF gratis y "Leer factura con IA"
+// La portada: la misma para todos, con o sin sesión. Arriba las herramientas PDF gratis y "Leer documento con IA"
 // (Pro, con 10 lecturas de regalo); abajo qué es leer facturas, la privacidad y las preguntas.
 
 const TITULO = "Herramientas PDF gratis: unir, separar, comprimir y convertir · Papelito";

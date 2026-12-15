@@ -180,8 +180,9 @@ export default function ZonaPortada() {
 }
 
 /**
- * "Leer factura con IA": la herramienta Pro (con 10 lecturas de regalo), en su propio renglón debajo de las
- * gratis. Con PDF o fotos sueltos, se los lleva a la pantalla de lectura; sin sesión, primero a crear la cuenta.
+ * "Leer documento con IA" (no solo facturas: también un CV, un remito o lo que sea): la herramienta Pro (con 10 lecturas de regalo), en su propio renglón debajo de las
+ * gratis. Es la única entrada a la lectura: con PDF o fotos ya soltados, se los lleva a /leer-facturas; sin
+ * archivos, abre el selector y los lleva apenas los elegís. Sin sesión, primero a crear la cuenta.
  */
 function FilaLeerFacturas({ archivos, soltados }: { archivos: { archivo: File; tipo: Tipo }[]; soltados: { nombre: string; tipo: Tipo }[] }) {
   const router = useRouter();
@@ -191,8 +192,9 @@ function FilaLeerFacturas({ archivos, soltados }: { archivos: { archivo: File; t
   const apagada = archivos.length > 0 && !sirve;
   const primera = soltados.find((a) => a.tipo === "pdf" || a.tipo === "imagen")?.nombre;
 
-  function leer() {
-    dejarArchivos(facturas.map((a) => a.archivo));
+  function leer(lista: File[]) {
+    if (!lista.length) return;
+    dejarArchivos(lista);
     router.push(isSignedIn ? "/leer-facturas" : "/sign-up");
   }
 
@@ -202,28 +204,40 @@ function FilaLeerFacturas({ archivos, soltados }: { archivos: { archivo: File; t
         PRO
       </span>
       <span className="min-w-0 flex-1 pl-4 sm:flex sm:items-baseline sm:gap-4">
-        <span className={`block text-base font-semibold sm:w-44 sm:shrink-0 ${apagada ? "text-lapiz" : "text-tinta"}`}>Leer factura con IA</span>
+        <span className={`block text-base font-semibold sm:w-44 sm:shrink-0 ${apagada ? "text-lapiz" : "text-tinta"}`}>Leer documento con IA</span>
         <span className={`block truncate text-sm tabular-nums ${sirve ? "font-medium text-tapa" : "text-lapiz"}`}>
           {sirve
-            ? `${facturas.length === 1 ? primera : `${facturas.length} archivos`} → CUIT, importes, IVA y CAE en un Excel`
-            : "CUIT, importes, IVA y CAE, verificada en ARCA → Excel"}
+            ? `${facturas.length === 1 ? primera : `${facturas.length} archivos`} → datos en Excel`
+            : "Facturas, remitos, CV → datos en Excel"}
         </span>
       </span>
       <span className="mr-3 hidden shrink-0 text-[13px] text-ok lg:inline">{isSignedIn ? "Con tu cuenta" : "10 lecturas de regalo"}</span>
       <ArrowRight className={`mr-4 size-5 shrink-0 transition-transform duration-200 group-hover:translate-x-1 sm:mr-12 lg:mr-28 ${apagada ? "text-renglon" : "text-tapa"}`} aria-hidden />
     </>
   );
-  const clase = `group flex min-h-16 w-full items-center border-b border-renglon text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tapa ${
-    sirve ? "cursor-pointer bg-elegido hover:bg-renglon/60" : "hover:bg-elegido/60"
+  const clase = `group flex min-h-16 w-full cursor-pointer items-center border-b border-renglon text-left transition-colors duration-150 ${
+    sirve ? "bg-elegido hover:bg-renglon/60" : "hover:bg-elegido/60"
   }`;
+  // "leer-factura" es el ancla a la que lleva «Leer facturas» de la barra.
   return sirve ? (
-    <button type="button" onClick={leer} className={clase}>
+    <button id="leer-factura" type="button" onClick={() => leer(facturas.map((a) => a.archivo))} className={`${clase} scroll-mt-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tapa`}>
       {contenido}
     </button>
   ) : (
-    <Link href={isSignedIn ? "/leer-facturas" : "/#facturas"} className={clase}>
+    <label id="leer-factura" className={`${clase} scroll-mt-4 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-tapa`}>
       {contenido}
-    </Link>
+      <input
+        type="file"
+        multiple
+        accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp,.heic"
+        aria-label="Leer documento con IA: elegí los archivos en PDF o foto"
+        className="sr-only"
+        onChange={(e) => {
+          if (e.target.files) leer(Array.from(e.target.files));
+          e.target.value = "";
+        }}
+      />
+    </label>
   );
 }
 
