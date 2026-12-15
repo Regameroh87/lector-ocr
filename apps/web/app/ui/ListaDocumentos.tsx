@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Search, X } from "lucide-react";
 import { Esquina } from "./libreta";
+import { esOtroDocumento } from "@lector/core/schema";
 import { TIPO_TXT, fmtCuit, fmtNum, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
 
 export type Filtro = "todos" | "revisar" | "sin_leer" | "error";
@@ -24,7 +25,7 @@ export function pasaFiltro(f: Fila, filtro: Filtro, busqueda: string): boolean {
   if (!q) return true;
   const fa = f.res?.factura;
   const soloDigitos = q.replace(/\D/g, "");
-  const texto = [f.archivo.name, fa?.emisor.razonSocial, fa?.receptor.razonSocial].filter(Boolean).join(" ").toLowerCase();
+  const texto = [f.archivo.name, fa?.documento, fa?.emisor.razonSocial, fa?.receptor.razonSocial, ...(fa?.datos ?? []).map((d) => d.valor)].filter(Boolean).join(" ").toLowerCase();
   if (texto.includes(q)) return true;
   if (!soloDigitos) return false;
   const numeros = [fa?.emisor.idFiscal, fa?.receptor.idFiscal, numeroComprobante(fa?.puntoVenta ?? null, fa?.numero ?? null)].filter(Boolean).join(" ").replace(/\D/g, "");
@@ -89,7 +90,8 @@ export default function ListaDocumentos({
             type="search"
             value={busqueda}
             onChange={(e) => onBusqueda(e.target.value)}
-            placeholder="Buscar proveedor, CUIT o número"
+            placeholder="Buscar"
+            title="Buscá por nombre, proveedor, CUIT o número"
             className="h-10 w-full rounded-lg border border-renglon bg-papel pr-3 pl-9 text-sm text-tinta placeholder:text-lapiz focus-visible:border-tapa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tapa/20"
           />
         </label>
@@ -118,7 +120,7 @@ export default function ListaDocumentos({
       <div className="min-h-0 flex-1 overflow-y-auto max-lg:max-h-[70dvh]">
         <div aria-hidden className={`sticky top-0 z-[2] grid h-9 items-center border-b border-renglon bg-hoja pr-4 font-cond text-xs font-bold uppercase tracking-[0.05em] text-tapa ${cols}`}>
           <span className="pl-4">N°</span>
-          <span className="pl-4">Comprobante</span>
+          <span className="pl-4">Documento</span>
           <span className={`text-right ${anchos.fecha}`}>Fecha</span>
           <span className={`text-right ${anchos.extra}`}>Neto</span>
           <span className={`text-right ${anchos.extra}`}>IVA</span>
@@ -165,11 +167,16 @@ function Renglon({ fila, numero, activa, onClick, cols, anchos }: { fila: Fila; 
   useEffect(() => {
     if (activa) ref.current?.scrollIntoView({ block: "nearest" });
   }, [activa]);
-  const f = fila.res?.factura;
+  const leida = fila.res?.factura;
+  // Un CV o un contrato: el renglón muestra qué es y sus primeros datos, sin importes.
+  const otro = leida && esOtroDocumento(leida) ? leida : null;
+  const f = otro ? undefined : leida;
   const { marca, txt, cls } = marcaDe(fila);
   const iva = f?.iva.length ? f.iva.reduce((s, a) => s + a.importe, 0) : null;
-  const titulo = f ? `${TIPO_TXT[f.tipoDocumento] ?? "Comprobante"}${f.letra && f.letra !== "otro" ? ` ${f.letra}` : ""} ${numeroComprobante(f.puntoVenta, f.numero) ?? ""}`.trim() : nombreFila(fila);
-  const detalle = f
+  const titulo = otro ? otro.documento || "Documento" : f ? `${TIPO_TXT[f.tipoDocumento] ?? "Comprobante"}${f.letra && f.letra !== "otro" ? ` ${f.letra}` : ""} ${numeroComprobante(f.puntoVenta, f.numero) ?? ""}`.trim() : nombreFila(fila);
+  const detalle = otro
+    ? (otro.datos ?? []).slice(0, 2).map((d) => d.valor).join(" · ") || fila.archivo.name
+    : f
     ? [f.emisor.razonSocial, fmtCuit(f.emisor.idFiscal)].filter(Boolean).join(" · ") || "Sin proveedor"
     : (fila.progreso ?? (fila.paginas?.length ? `${fila.paginas.length} ${fila.paginas.length === 1 ? "página" : "páginas"}` : fila.archivo.name));
 
@@ -184,7 +191,7 @@ function Renglon({ fila, numero, activa, onClick, cols, anchos }: { fila: Fila; 
     >
       <span className="pl-4 text-xs text-lapiz">{numero}</span>
       <span className="min-w-0 py-2.5 pl-4 pr-3">
-        <span className={`block truncate text-[15px] font-medium ${f ? "text-tinta" : "text-lapiz"}`}>{titulo}</span>
+        <span className={`block truncate text-[15px] font-medium ${leida ? "text-tinta" : "text-lapiz"}`}>{titulo}</span>
         <span className="block truncate text-[13px] text-lapiz">
           {detalle}
           {f && fila.paginasOrigen ? ` · ${paginasTxt(fila.paginasOrigen)}` : ""}

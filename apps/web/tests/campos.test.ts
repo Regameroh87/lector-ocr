@@ -4,9 +4,10 @@ import { z } from "zod";
 import { claveDe, esquemaExtras, normalizarCampos } from "@lector/core/campos";
 import { extraerFactura } from "../lib/extract";
 import { catalogo, columnas, COLUMNAS, toCSV, type ConfigColumnas, type FilaExport } from "../lib/export";
-import { Factura } from "@lector/core/schema";
+import { Lectura } from "@lector/core/schema";
 
-const base: z.infer<typeof Factura> = {
+const base: z.infer<typeof Lectura> = {
+  esComprobante: true, documento: "Factura A", datos: [],
   tipoDocumento: "factura", letra: "A", codigoTipoAfip: 1, puntoVenta: 1, numero: 10, fechaEmision: "2026-11-01",
   pais: "AR", moneda: "ARS", cotizacion: null,
   emisor: { razonSocial: "ACME SA", idFiscal: null, condicionIva: null },

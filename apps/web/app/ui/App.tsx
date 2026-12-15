@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, FileSpreadsheet, FileText, Play, Trash2, Upload, X } from "lucide-react";
 import type { ModeloConfig } from "@/lib/models";
-import type { Factura } from "@lector/core/schema";
+import { esOtroDocumento, type Factura } from "@lector/core/schema";
 import type { RespuestaExtraccion, EstadoServidorArca } from "@lector/core/types";
 import type { EstadoArca } from "@/lib/arca/verificar";
 import { cuitsEnTexto, validarFactura } from "@lector/core/validate";
@@ -315,7 +315,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
 
   const editar = (id: string, f: Factura) => {
     setFilas((fs) =>
-      fs.map((x) => (x.id === id && x.res ? { ...x, res: { ...x.res, factura: f, advertencias: validarFactura(f, x.res.qr, "editado") } } : x)),
+      // Un CV o un contrato no tiene CUIT ni CAE que controlar.
+      fs.map((x) => (x.id === id && x.res ? { ...x, res: { ...x.res, factura: f, advertencias: esOtroDocumento(f) ? [] : validarFactura(f, x.res.qr, "editado") } } : x)),
     );
   };
 
@@ -478,7 +479,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         // Un instante, mientras llegan los archivos de la portada (o se vuelve a ella).
         <main className="con-margen flex-1 bg-hoja" aria-busy="true" />
       ) : (
-        <main className={`grid min-h-0 flex-1 grid-cols-1 ${actual ? "lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_560px]" : ""}`}>
+        // Tres columnas con un documento abierto: la lista angosta, el papel entero al medio y los datos a la derecha.
+        <main className={`grid min-h-0 flex-1 grid-cols-1 ${actual ? "lg:grid-cols-[300px_minmax(0,1fr)_400px] 2xl:grid-cols-[340px_minmax(0,1fr)_460px]" : ""}`}>
           <ListaDocumentos
             filas={visibles}
             numeros={numeros}
@@ -493,21 +495,23 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
             angosta={!!actual}
           />
           {actual && (
-            <aside aria-label="Comprobante elegido" className="flex min-h-0 flex-col border-tapa bg-hoja max-lg:border-t-[3px] lg:border-l-[3px]">
+            <div className="flex min-h-80 flex-col border-renglon max-lg:h-[75dvh] max-lg:border-t lg:border-l">
+              <Visor key={actual.id} fila={actual} />
+            </div>
+          )}
+          {actual && (
+            <aside aria-label="Documento elegido" className="flex min-h-0 flex-col border-tapa bg-hoja max-lg:border-t-[3px] lg:border-l-[3px]">
               <div className="flex h-14 shrink-0 items-center gap-3 border-b border-renglon pr-2 pl-5">
                 <Rotulo className="min-w-0 flex-1 truncate text-base">{tituloCajon(actual)}</Rotulo>
                 <span className={`shrink-0 text-xs font-medium ${marcaDe(actual).cls}`}>{marcaDe(actual).txt}</span>
                 <button
                   onClick={() => setSeleccionada(null)}
-                  aria-label="Cerrar el comprobante"
+                  aria-label="Cerrar el documento"
                   title="Cerrar"
                   className="inline-flex size-10 items-center justify-center rounded-lg text-lapiz hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa"
                 >
                   <X className="size-5" />
                 </button>
-              </div>
-              <div className="flex min-h-64 flex-col border-b border-renglon max-lg:h-[60dvh] lg:flex-[0_0_44%]">
-                <Visor key={actual.id} fila={actual} />
               </div>
               <PanelDatos
                 key={actual.id}
@@ -547,5 +551,6 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
 function tituloCajon(f: Fila): string {
   const fa = f.res?.factura;
   if (!fa) return nombreFila(f);
+  if (esOtroDocumento(fa)) return fa.documento || "Documento";
   return `${TIPO_TXT[fa.tipoDocumento] ?? "Comprobante"}${fa.letra && fa.letra !== "otro" ? ` ${fa.letra}` : ""} ${numeroComprobante(fa.puntoVenta, fa.numero) ?? ""}`.trim();
 }

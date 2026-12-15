@@ -171,7 +171,7 @@ export default function ZonaPortada() {
             );
           })}
         </ol>
-        <FilaLeerFacturas archivos={archivos} soltados={soltados} />
+        <FilaLeerFacturas archivos={archivos} soltados={soltados} onEnviados={() => setArchivos([])} />
       </section>
 
       {arrastre.encima && <CapaSoltar texto="Soltá tus archivos" detalle="PDF, Word, Excel, CSV, texto o fotos" />}
@@ -184,7 +184,7 @@ export default function ZonaPortada() {
  * gratis. Es la única entrada a la lectura: con PDF o fotos ya soltados, se los lleva a /leer-facturas; sin
  * archivos, abre el selector y los lleva apenas los elegís. Sin sesión, primero a crear la cuenta.
  */
-function FilaLeerFacturas({ archivos, soltados }: { archivos: { archivo: File; tipo: Tipo }[]; soltados: { nombre: string; tipo: Tipo }[] }) {
+function FilaLeerFacturas({ archivos, soltados, onEnviados }: { archivos: { archivo: File; tipo: Tipo }[]; soltados: { nombre: string; tipo: Tipo }[]; onEnviados: () => void }) {
   const router = useRouter();
   const { isSignedIn } = useAuth();
   const facturas = archivos.filter((a) => a.tipo === "pdf" || a.tipo === "imagen");
@@ -195,6 +195,8 @@ function FilaLeerFacturas({ archivos, soltados }: { archivos: { archivo: File; t
   function leer(lista: File[]) {
     if (!lista.length) return;
     dejarArchivos(lista);
+    // La portada no se desmonta al salir (cacheComponents): sin esto, al volver los mismos archivos seguían cargados.
+    onEnviados();
     router.push(isSignedIn ? "/leer-facturas" : "/sign-up");
   }
 

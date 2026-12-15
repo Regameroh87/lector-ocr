@@ -1,6 +1,6 @@
 import { generateText, Output, NoObjectGeneratedError, APICallError, type LanguageModel } from "ai";
 import { z } from "zod";
-import { Factura } from "@lector/core/schema";
+import { Lectura, type Factura } from "@lector/core/schema";
 import { esquemaExtras, instruccionesCampos, type CampoExtraido } from "@lector/core/campos";
 import { getModeloConfig, costoEstimado } from "./models";
 import { getModel } from "./providers";
@@ -39,8 +39,10 @@ export function esRechazoDeEsquema(err: unknown): boolean {
   return /schema|anyOf|union|response_format|json_schema|structured output/i.test(texto);
 }
 
-const SYSTEM = `Sos un sistema de extracción de datos de comprobantes fiscales (facturas, notas de crédito/débito, tickets, remitos y facturas del exterior).
-Reglas:
+const SYSTEM = `Sos un sistema de extracción de datos de comprobantes fiscales (facturas, notas de crédito/débito, tickets, remitos y facturas del exterior) y de cualquier otro documento.
+Primero decidí si el papel es un comprobante ("esComprobante") y anotá qué es en "documento".
+Si NO es un comprobante (un CV, un contrato, una carta, un formulario, un presupuesto…): dejá en null o vacíos los campos de comprobante y completá "datos" con la información importante del documento. Elegí vos qué datos sacar, con nombres cortos en español, como los pondría una persona en una planilla; una lista larga (experiencia, cláusulas, materias) va resumida en un solo valor por dato. Solo lo que figura en el papel.
+Si es un comprobante, "datos" va vacío y seguí estas reglas:
 - Devolvé SOLO datos que estén visibles en el comprobante. Si un dato no aparece o no se lee, usá null. Nunca inventes ni completes por deducción.
 - Si un valor se lee parcialmente o con dudas, cargalo igual y agregá el nombre del campo a "camposDudosos".
 - Fechas en formato YYYY-MM-DD. Importes como número decimal con punto (convertí "1.234,56" a 1234.56).
@@ -72,8 +74,8 @@ export async function extraerFactura(
 ): Promise<ResultadoExtraccion> {
   const cfg = getModeloConfig(modeloId);
   const campos = opciones.campos ?? [];
-  const schema = campos.length ? Factura.extend({ extras: esquemaExtras(campos) }) : Factura;
-  const pedido = ["Extraé los datos de este comprobante.", opciones.contexto ?? "", instruccionesCampos(campos), instruccionesTexto(opciones.texto)].filter(Boolean).join("\n\n");
+  const schema = campos.length ? Lectura.extend({ extras: esquemaExtras(campos) }) : Lectura;
+  const pedido = ["Extraé los datos de este documento.", opciones.contexto ?? "", instruccionesCampos(campos), instruccionesTexto(opciones.texto)].filter(Boolean).join("\n\n");
   const model = opciones.model ?? getModel(cfg);
   const t0 = Date.now();
   let modo: "estricto" | "json" = cfg.structuredOutputs && !sinEsquemaEstricto.has(modeloId) ? "estricto" : "json";

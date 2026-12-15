@@ -54,6 +54,33 @@ export const Factura = z.object({
   notas: str.describe("Observaciones breves del modelo"),
 });
 
-/** `extras` solo existe si el usuario pidió campos personalizados. */
-export type Factura = z.infer<typeof Factura> & { extras?: Extras };
+export const Dato = z.object({
+  campo: z.string().describe("Nombre corto del dato, en español (ej. Nombre, Mail, Experiencia, Vigencia)"),
+  valor: z.string(),
+});
+
+/**
+ * Lo que se le pide al modelo: el comprobante y, si el papel no es un comprobante (un CV, un contrato,
+ * una carta), los datos que el propio modelo elige. `esComprobante` va primero para que lo decida antes.
+ */
+export const Lectura = z.object({
+  esComprobante: z
+    .boolean()
+    .describe("true si es un comprobante comercial o fiscal: factura, nota de crédito o débito, ticket, recibo, remito o factura del exterior. false si es cualquier otro documento: CV, contrato, carta, presupuesto, formulario, etc."),
+  documento: str.describe("Qué es el papel, en 1 a 4 palabras: «Factura A», «Ticket», «Currículum», «Contrato de alquiler»"),
+  ...Factura.shape,
+  datos: z
+    .array(Dato)
+    .describe("Solo si esComprobante es false: los datos importantes del documento, elegidos por vos, en el orden en que conviene leerlos. Vacío si es un comprobante."),
+});
+
+/**
+ * `extras` solo existe si el usuario pidió campos personalizados. `esComprobante`, `documento` y `datos`
+ * llegan desde que se leen también otros documentos: las lecturas viejas (y la app) pueden no traerlos.
+ */
+export type Factura = z.infer<typeof Factura> & { extras?: Extras; esComprobante?: boolean; documento?: string | null; datos?: Dato[] };
+export type Dato = z.infer<typeof Dato>;
+
+/** ¿Es un documento que no es comprobante (CV, contrato…)? Sin el dato (lecturas viejas) se toma como comprobante. */
+export const esOtroDocumento = (f: Pick<Factura, "esComprobante">) => f.esComprobante === false;
 export type AlicuotaIva = z.infer<typeof AlicuotaIva>;

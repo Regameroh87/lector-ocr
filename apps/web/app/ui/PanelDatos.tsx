@@ -6,7 +6,7 @@ import { Esquina, Rotulo, claseBoton, claseCampo } from "./libreta";
 import type { PlantillaCliente } from "@/lib/plantillas";
 import type { ModeloConfig } from "@/lib/models";
 import SelectorModelo from "./SelectorModelo";
-import { Factura } from "@lector/core/schema";
+import { Factura, esOtroDocumento } from "@lector/core/schema";
 import type { CampoPersonalizado } from "@lector/core/campos";
 import type { Advertencia } from "@lector/core/validate";
 import { ARCA_TXT, ESTADO_TXT, TIPO_TXT, fmtNum, nombreModelo, type Fila } from "./comun";
@@ -199,16 +199,9 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
   const camposCambiaron = firma(camposPedidos) !== firma(extraidos);
   const ivaTotal = f.iva.reduce((s, a) => s + a.importe, 0);
 
-  const enfocar = (campo: string) => {
-    const el = document.getElementById(`campo-${campo}`);
-    if (el) {
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
-      el.focus({ preventScroll: true });
-    }
-  };
-
-  return (
-    <Contenedor>
+  // Lo que va igual arriba y abajo de los datos, sea comprobante u otro documento.
+  const arriba = (
+    <>
       {ocupado && (
         <p className="sticky top-0 z-10 flex items-center gap-2 bg-tapa px-5 py-2.5 text-[13px] text-white" aria-live="polite">
           <Esquina clara />
@@ -226,6 +219,84 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
         </p>
       )}
       {fila.nota && <div className="border-b border-renglon px-5 py-2.5"><Aviso>{fila.nota}</Aviso></div>}
+    </>
+  );
+  const pie = (
+    <>
+        {f.notas && (
+          <p className="text-[13px] text-lapiz">
+            <span className="font-medium text-tinta">Nota del modelo:</span> {f.notas}
+          </p>
+        )}
+
+        <div className="space-y-2 border-t border-renglon pt-4">
+          <Rotulo>Volver a leer</Rotulo>
+          {camposCambiaron && <Aviso>Los campos a leer cambiaron desde esta lectura (otra plantilla o configuración). Volvé a leer para obtenerlos.</Aviso>}
+          <p className="text-[13px] text-lapiz">{onElegirModelo ? "Probá otro modelo si algún dato quedó mal." : "Si algún dato quedó mal, podés corregirlo a mano o volver a leer."} Se reemplazan los datos y lo que corregiste a mano.</p>
+          {control("Volver a leer", false)}
+        </div>
+
+        {verModelo && (
+        <p className="text-xs text-lapiz">
+          Leído con {nombreModelo(modelos, res.uso.modelo)} · {(res.uso.ms / 1000).toFixed(1)} s
+          {res.uso.inputTokens !== null && <> · {res.uso.inputTokens.toLocaleString("es-AR")} / {res.uso.outputTokens?.toLocaleString("es-AR")} tokens</>}
+          {res.uso.costoUsd !== null && <> · US$ {res.uso.costoUsd.toFixed(5)}</>}
+          {res.uso.intentos > 1 && <> · {res.uso.intentos} intentos</>}
+          {res.uso.modo === "json" && <span title="El proveedor no aceptó el esquema estricto; se pidió JSON por prompt y se validó igual"> · modo JSON</span>}
+        </p>
+        )}
+    </>
+  );
+
+  // Un CV, un contrato o una carta: los datos que eligió el modelo, uno por renglón y corregibles a mano.
+  if (esOtroDocumento(f)) {
+    const datos = f.datos ?? [];
+    return (
+      <Contenedor>
+        {arriba}
+        <div className="space-y-6 px-5 py-4">
+          <p className="text-[13px] text-lapiz">No es un comprobante: el modelo eligió qué datos sacar. Si alguno quedó mal, corregilo acá.</p>
+          <fieldset>
+            <Rotulo como="legend" className="mb-2">Datos</Rotulo>
+            <div className="border-t border-renglon">
+              {datos.map((d, i) => (
+                <DatoLibre
+                  key={`${fila.id}-${i}`}
+                  id={`dato-${i}`}
+                  dato={d}
+                  onCambiar={(valor) => onEditar({ ...f, datos: datos.map((x, k) => (k === i ? { ...x, valor } : x)) })}
+                />
+              ))}
+              {datos.length === 0 && <p className="flex min-h-11 items-center border-b border-renglon text-[13px] text-lapiz">El modelo no encontró datos para sacar.</p>}
+            </div>
+          </fieldset>
+          {defsExtras.length > 0 && (
+            <fieldset>
+              <Rotulo como="legend" className="mb-2">Campos personalizados</Rotulo>
+              <div className="border-t border-renglon">
+                {defsExtras.map((c) => (
+                  <Campo key={`${fila.id}-${c.k}`} def={c} factura={f} advertencias={porCampo(c.k)} onEditar={onEditar} />
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {pie}
+        </div>
+      </Contenedor>
+    );
+  }
+
+  const enfocar = (campo: string) => {
+    const el = document.getElementById(`campo-${campo}`);
+    if (el) {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.focus({ preventScroll: true });
+    }
+  };
+
+  return (
+    <Contenedor>
+      {arriba}
       <div className="space-y-3 border-b border-renglon px-5 py-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
           <EstadoArcaBadge estado={res.arca.estado} />
@@ -343,28 +414,7 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
           </details>
         )}
 
-        {f.notas && (
-          <p className="text-[13px] text-lapiz">
-            <span className="font-medium text-tinta">Nota del modelo:</span> {f.notas}
-          </p>
-        )}
-
-        <div className="space-y-2 border-t border-renglon pt-4">
-          <Rotulo>Volver a leer</Rotulo>
-          {camposCambiaron && <Aviso>Los campos a leer cambiaron desde esta lectura (otra plantilla o configuración). Volvé a leer para obtenerlos.</Aviso>}
-          <p className="text-[13px] text-lapiz">{onElegirModelo ? "Probá otro modelo si algún dato quedó mal." : "Si algún dato quedó mal, podés corregirlo a mano o volver a leer."} Se reemplazan los datos y lo que corregiste a mano.</p>
-          {control("Volver a leer", false)}
-        </div>
-
-        {verModelo && (
-        <p className="text-xs text-lapiz">
-          Leído con {nombreModelo(modelos, res.uso.modelo)} · {(res.uso.ms / 1000).toFixed(1)} s
-          {res.uso.inputTokens !== null && <> · {res.uso.inputTokens.toLocaleString("es-AR")} / {res.uso.outputTokens?.toLocaleString("es-AR")} tokens</>}
-          {res.uso.costoUsd !== null && <> · US$ {res.uso.costoUsd.toFixed(5)}</>}
-          {res.uso.intentos > 1 && <> · {res.uso.intentos} intentos</>}
-          {res.uso.modo === "json" && <span title="El proveedor no aceptó el esquema estricto; se pidió JSON por prompt y se validó igual"> · modo JSON</span>}
-        </p>
-        )}
+        {pie}
       </div>
     </Contenedor>
   );
@@ -444,6 +494,26 @@ function Revisar({ advertencias, onIr }: { advertencias: Advertencia[]; onIr: (c
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Un dato elegido por el modelo: el nombre arriba y el valor abajo (puede ser largo), corregible a mano. */
+function DatoLibre({ id, dato, onCambiar }: { id: string; dato: { campo: string; valor: string }; onCambiar: (valor: string) => void }) {
+  return (
+    <label htmlFor={id} className="block border-b border-renglon py-2.5">
+      <span className="block text-[13px] text-lapiz">{dato.campo}</span>
+      <textarea
+        id={id}
+        key={dato.valor}
+        defaultValue={dato.valor}
+        rows={1}
+        onBlur={(e) => {
+          const v = e.target.value.trim();
+          if (v !== dato.valor) onCambiar(v);
+        }}
+        className="-mx-1 mt-0.5 block w-[calc(100%+0.5rem)] resize-none border-0 bg-transparent px-1 text-[15px] leading-6 text-tinta [field-sizing:content] hover:bg-papel focus-visible:bg-papel focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-tapa"
+      />
+    </label>
   );
 }
 

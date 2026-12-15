@@ -2,6 +2,7 @@ import { accesoDe, exigirAcceso, modeloPara } from "@/lib/auth/acceso";
 import { controlarCupo, registrarLectura } from "@/lib/cupo";
 import { extraerFactura, type Imagen } from "@/lib/extract";
 import { parseQrFiscal, type QrFiscal } from "@lector/core/qr";
+import { esOtroDocumento } from "@lector/core/schema";
 import { aplicarQr, compararConQr, corregirCuitsConTexto, validarFactura } from "@lector/core/validate";
 import { verificarEnArca, ARCA_DESACTIVADA_USUARIO, type EstadoArca } from "@/lib/arca/verificar";
 import { normalizarCampos } from "@lector/core/campos";
@@ -19,6 +20,7 @@ const PlantillaForm = z.object({
 });
 
 const ARCA_NO_FISCAL: EstadoArca = { estado: "desactivado", detalle: ["La plantilla indica que no es un comprobante fiscal"] };
+const ARCA_OTRO_DOCUMENTO: EstadoArca = { estado: "desactivado", detalle: ["No es un comprobante fiscal"] };
 
 const MAX_IMAGENES = 5;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -74,8 +76,6 @@ export async function POST(req: Request) {
         return Response.json({ error: "Plantilla inválida" }, { status: 400 });
       }
     }
-    const fiscal = plantilla?.fiscal ?? true;
-
     const r = await extraerFactura(imagenes, modelo, { campos, texto, contexto: plantilla ? instruccionesPlantilla(plantilla) : null });
     await registrarLectura(cupo.userId, cupo.plan, "extract", r.costoUsd);
     // Correcciones: primero el QR (exacto), después CUITs mal leídos contra el texto del PDF.
@@ -83,9 +83,12 @@ export async function POST(req: Request) {
     const { factura, avisos } = corregirCuitsConTexto(conQr, texto);
     // Validación sobre la factura final (no marcar como error algo que ya se corrigió)
     // + dónde difería el modelo del QR.
-    // Documentos no fiscales (remitos, presupuestos…): sin validación de CUIT/CAE ni consulta a ARCA.
-    const advertencias = fiscal ? [...validarFactura(factura), ...avisos, ...(qr ? compararConQr(r.factura, qr) : [])] : avisos;
-    const arca = !fiscal ? ARCA_NO_FISCAL : form.get("arca") === "0" ? ARCA_DESACTIVADA_USUARIO : await verificarEnArca(factura, qr);
+    // Documentos no fiscales (remitos, presupuestos por plantilla; un CV o un contrato según el modelo):
+    // sin validación de CUIT/CAE ni consulta a ARCA.
+    const otro = esOtroDocumento(r.factura);
+    const fiscal = (plantilla?.fiscal ?? true) && !otro;
+    const advertencias = fiscal ? [...validarFactura(factura), ...avisos, ...(qr ? compararConQr(r.factura, qr) : [])] : otro ? [] : avisos;
+    const arca = otro ? ARCA_OTRO_DOCUMENTO : !fiscal ? ARCA_NO_FISCAL : form.get("arca") === "0" ? ARCA_DESACTIVADA_USUARIO : await verificarEnArca(factura, qr);
 
     const body: RespuestaExtraccion = {
       factura,

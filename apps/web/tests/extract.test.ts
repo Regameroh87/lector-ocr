@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { extraerFactura, esRechazoDeEsquema } from "../lib/extract";
 
 const factura = {
+  esComprobante: true, documento: "Factura A", datos: [],
   tipoDocumento: "factura", letra: "A", codigoTipoAfip: 1, puntoVenta: 3, numero: 1234, fechaEmision: "2026-10-15",
   pais: "AR", moneda: "ARS", cotizacion: null,
   emisor: { razonSocial: "X", idFiscal: "33693450239", condicionIva: null },

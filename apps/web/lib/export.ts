@@ -1,4 +1,4 @@
-import type { Factura } from "@lector/core/schema";
+import { esOtroDocumento, type Factura } from "@lector/core/schema";
 import type { EstadoArca } from "./arca/verificar";
 import type { Advertencia } from "@lector/core/validate";
 import type { CampoExtraido } from "@lector/core/campos";
@@ -126,6 +126,24 @@ export function columnas(filas: FilaExport[], cfg?: ConfigColumnas | null, admin
   return aplicarConfig(catalogo(filas.flatMap((r) => r.campos), admin), cfg);
 }
 
+/**
+ * Otros documentos (CV, contratos…): una columna por cada dato que eligió el modelo, en el orden en que
+ * aparecen por primera vez en el lote. Van en su propia hoja del Excel; en el CSV, a la derecha.
+ */
+function columnasOtros(filas: FilaExport[]): Columna[] {
+  const nombres: string[] = [];
+  for (const r of filas) for (const d of r.factura.datos ?? []) if (!nombres.includes(d.campo)) nombres.push(d.campo);
+  return [
+    col("archivo", "Archivo", "Comprobante", (r) => r.archivo),
+    col("documento", "Documento", "Comprobante", (r) => r.factura.documento ?? null),
+    ...nombres.map((n) => col(`dato:${n}`, n, "Campos personalizados", (r) => r.factura.datos?.find((d) => d.campo === n)?.valor ?? null)),
+  ];
+}
+
+function separar(filas: FilaExport[]) {
+  return { comprobantes: filas.filter((r) => !esOtroDocumento(r.factura)), otros: filas.filter((r) => esOtroDocumento(r.factura)) };
+}
+
 function celdaCsv(v: string | number | null): string {
   if (v === null || v === undefined) return "";
   // CUIT/CAE: forzar texto para que Excel no los pase a notación científica.
@@ -136,7 +154,13 @@ function celdaCsv(v: string | number | null): string {
 }
 
 export function toCSV(filas: FilaExport[], cfg?: ConfigColumnas | null, admin = false): string {
-  const cols = columnas(filas, cfg, admin);
+  const { comprobantes, otros } = separar(filas);
+  // Solo otros documentos: sus columnas. Mezclados: las del comprobante y, a la derecha, las de los otros.
+  const cols = !comprobantes.length
+    ? columnasOtros(otros)
+    : otros.length
+      ? [...columnas(comprobantes, cfg, admin), ...columnasOtros(otros).filter((c) => c.id !== "archivo")]
+      : columnas(filas, cfg, admin);
   const lineas = [cols.map((c) => celdaCsv(c.titulo)).join(";")];
   for (const r of filas) lineas.push(cols.map((c) => celdaCsv(c.valor(r))).join(";"));
   return "﻿" + lineas.join("\r\n");
@@ -145,17 +169,21 @@ export function toCSV(filas: FilaExport[], cfg?: ConfigColumnas | null, admin = 
 export async function toXLSX(filas: FilaExport[], cfg?: ConfigColumnas | null, admin = false): Promise<ArrayBuffer> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("Comprobantes");
-  const cols = columnas(filas, cfg, admin);
-  ws.columns = cols.map((c) => ({ header: c.titulo, key: c.id, width: Math.max(12, c.titulo.length + 2) }));
-  for (const r of filas) ws.addRow(Object.fromEntries(cols.map((c) => [c.id, c.valor(r)])));
-  ws.getRow(1).font = { bold: true };
-  ws.views = [{ state: "frozen", ySplit: 1 }];
+  const { comprobantes, otros } = separar(filas);
+  const hoja = (nombre: string, cols: Columna[], rs: FilaExport[]) => {
+    const ws = wb.addWorksheet(nombre);
+    ws.columns = cols.map((c) => ({ header: c.titulo, key: c.id, width: Math.max(12, c.titulo.length + 2) }));
+    for (const r of rs) ws.addRow(Object.fromEntries(cols.map((c) => [c.id, c.valor(r)])));
+    ws.getRow(1).font = { bold: true };
+    ws.views = [{ state: "frozen", ySplit: 1 }];
+  };
+  if (comprobantes.length || !otros.length) hoja("Comprobantes", columnas(comprobantes, cfg, admin), comprobantes);
+  if (otros.length) hoja("Otros documentos", columnasOtros(otros), otros);
 
-  if (cfg && !cfg.hojaItems) return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
+  if ((cfg && !cfg.hojaItems) || !comprobantes.length) return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
   const items = wb.addWorksheet("Ítems");
   items.columns = ["Archivo", "Páginas", "Número", "Código", "Descripción", "Cantidad", "Precio unitario", "Subtotal"].map((h) => ({ header: h, key: h, width: 16 }));
-  for (const r of filas) {
+  for (const r of comprobantes) {
     for (const it of r.factura.items) {
       items.addRow({ Archivo: r.archivo, Páginas: r.paginas ?? null, Número: r.factura.numero, Código: it.codigo ?? null, Descripción: it.descripcion, Cantidad: it.cantidad, "Precio unitario": it.precioUnitario, Subtotal: it.subtotal });
     }
