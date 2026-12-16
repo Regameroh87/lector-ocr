@@ -41,8 +41,9 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
 
   return (
     <header className="shrink-0 bg-tapa text-white">
-      {/* La fila de la marca no se mueve al pasar de página: es el ancla (globals.css, "Transiciones"). */}
-      <div style={{ viewTransitionName: "tapa" }} className="flex min-h-16 bg-tapa flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 sm:px-6">
+      {/* La fila de la marca no se mueve al pasar de página: es el ancla (globals.css, "Transiciones"). El nombre de
+          transición la vuelve una capa propia: z-30 la deja arriba de la hoja, si no el menú "Más" queda tapado. */}
+      <div style={{ viewTransitionName: "tapa" }} className="relative z-30 flex min-h-16 bg-tapa flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
           <MarcaBarquito />
           <span className="font-cond text-2xl leading-none font-bold">Papelito</span>
