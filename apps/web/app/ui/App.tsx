@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ViewTransition, startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { AlertTriangle, FileSpreadsheet, FileText, Play, Trash2, Upload, X } from "lucide-react";
@@ -86,6 +86,14 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     filasRef.current = filas;
   });
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
+  /** Abrir o cerrar el documento anima el cajón (transición de vista); pasar de uno a otro con el cajón abierto, no. */
+  const elegir = useCallback(
+    (id: string | null) => {
+      if (!!id === !!seleccionada) setSeleccionada(id);
+      else startTransition(() => setSeleccionada(id));
+    },
+    [seleccionada],
+  );
   const [arrastrando, setArrastrando] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [busqueda, setBusqueda] = useState("");
@@ -413,6 +421,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         if (lote) {
           for (const f of lote) if (f.pre) preparados.current.set(f.id, f.pre);
           setFilas(lote);
+          // Al volver, el primero del lote queda abierto: el papel y sus datos, no la planilla sola.
+          setSeleccionada((s) => s ?? lote[0]?.id ?? null);
           lote.filter((f) => f.estado === "preparando").forEach((f) => preparar(f.id, f.archivo, f.original));
           duenio.current = usuario;
           hay = lote.length;
@@ -477,11 +487,11 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
       e.preventDefault();
       const i = lista.findIndex((f) => f.id === seleccionada);
       const sig = lista[Math.min(lista.length - 1, Math.max(0, i === -1 ? 0 : i + delta))];
-      setSeleccionada(sig.id);
+      elegir(sig.id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [filas, seleccionada, filtro, busqueda]);
+  }, [filas, seleccionada, filtro, busqueda, elegir]);
 
   const conDatos = filas.filter((f) => f.res);
   const exportables: FilaExport[] = conDatos.map((f) => ({
@@ -613,7 +623,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
             numeros={numeros}
             total={filas.length}
             seleccionada={seleccionada}
-            onSeleccionar={setSeleccionada}
+            onSeleccionar={elegir}
             filtro={filtro}
             onFiltro={setFiltro}
             busqueda={busqueda}
@@ -622,42 +632,46 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
             angosta={!!actual}
           />
           {actual && (
-            <div className="flex min-h-80 flex-col border-renglon max-lg:h-[75dvh] max-lg:border-t lg:border-l">
-              <Visor key={actual.id} fila={actual} />
-            </div>
+            <ViewTransition enter="papel-entra" exit="papel-sale" default="none">
+              <div className="flex min-h-80 flex-col border-renglon max-lg:h-[75dvh] max-lg:border-t lg:border-l">
+                <Visor key={actual.id} fila={actual} />
+              </div>
+            </ViewTransition>
           )}
           {actual && (
-            <aside aria-label="Documento elegido" className="flex min-h-0 flex-col border-tapa bg-hoja max-lg:border-t-[3px] lg:border-l-[3px]">
-              <div className="flex h-14 shrink-0 items-center gap-3 border-b border-renglon pr-2 pl-5">
-                <Rotulo className="min-w-0 flex-1 truncate text-base">{tituloCajon(actual)}</Rotulo>
-                <span className={`shrink-0 text-xs font-medium ${marcaDe(actual).cls}`}>{marcaDe(actual).txt}</span>
-                <button
-                  onClick={() => setSeleccionada(null)}
-                  aria-label="Cerrar el documento"
-                  title="Cerrar"
-                  className="inline-flex size-10 items-center justify-center rounded-lg text-lapiz hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa"
-                >
-                  <X className="size-5" />
-                </button>
-              </div>
-              <PanelDatos
-                key={actual.id}
-                fila={actual}
-                modelos={modelos}
-                modeloElegido={modeloDe(actual)}
-                onElegirModelo={eligeModelo ? (m) => actualizar(actual.id, { modelo: m }) : undefined}
-                onExtraer={() => extraerUno(actual)}
-                arcaDisponible={arcaDisponible}
-                camposPedidos={plantillaDe(actual)?.campos ?? camposActivos}
-                plantilla={{
-                  plantillas,
-                  elegida: plantillaDe(actual)?.id ?? null,
-                  onElegir: (pid) => actualizar(actual.id, { plantillaId: pid, plantillaAuto: false }),
-                }}
-                onEditar={(f) => editar(actual.id, f)}
-                onReverificar={() => reverificar(actual.id)}
-              />
-            </aside>
+            <ViewTransition enter="cajon-entra" exit="cajon-sale" default="none">
+              <aside aria-label="Documento elegido" className="flex min-h-0 flex-col border-tapa bg-hoja max-lg:border-t-[3px] lg:border-l-[3px]">
+                <div className="flex h-14 shrink-0 items-center gap-3 border-b border-renglon pr-2 pl-5">
+                  <Rotulo className="min-w-0 flex-1 truncate text-base">{tituloCajon(actual)}</Rotulo>
+                  <span className={`shrink-0 text-xs font-medium ${marcaDe(actual).cls}`}>{marcaDe(actual).txt}</span>
+                  <button
+                    onClick={() => elegir(null)}
+                    aria-label="Cerrar el documento"
+                    title="Cerrar"
+                    className="inline-flex size-10 items-center justify-center rounded-lg text-lapiz hover:bg-elegido hover:text-tapa focus-visible:outline-2 focus-visible:outline-tapa"
+                  >
+                    <X className="size-5" />
+                  </button>
+                </div>
+                <PanelDatos
+                  key={actual.id}
+                  fila={actual}
+                  modelos={modelos}
+                  modeloElegido={modeloDe(actual)}
+                  onElegirModelo={eligeModelo ? (m) => actualizar(actual.id, { modelo: m }) : undefined}
+                  onExtraer={() => extraerUno(actual)}
+                  arcaDisponible={arcaDisponible}
+                  camposPedidos={plantillaDe(actual)?.campos ?? camposActivos}
+                  plantilla={{
+                    plantillas,
+                    elegida: plantillaDe(actual)?.id ?? null,
+                    onElegir: (pid) => actualizar(actual.id, { plantillaId: pid, plantillaAuto: false }),
+                  }}
+                  onEditar={(f) => editar(actual.id, f)}
+                  onReverificar={() => reverificar(actual.id)}
+                />
+              </aside>
+            </ViewTransition>
           )}
         </main>
       )}

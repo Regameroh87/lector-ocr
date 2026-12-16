@@ -350,6 +350,9 @@ Renglones de 64 px entre rayas celestes (`divide-y` con raya arriba y abajo), t�
 ### Esquina doblada
 El "cargando" de Papelito (`Esquina`): una hoja de 14 px con la punta que se dobla y se despliega cada 1,4 s (`cubic-bezier(0.16, 1, 0.3, 1)`). Lápiz sobre la hoja, blanca sobre la tapa. Con Reducir movimiento queda quieta a medio doblar.
 
+### Transiciones
+Con las transiciones de vista de React (`<ViewTransition>`), estilos en `app/globals.css`. La fila de la marca de la tapa es el ancla y nunca se mueve. Al pasar de página, solo cambia la hoja: la vieja se va en 90 ms y la nueva aparece en 180 ms. Al abrir un documento en Leer facturas, el papel se apoya (fundido con una escala mínima) y el cajón de datos sale 48 px desde la derecha en 300 ms (`cubic-bezier(0.16, 1, 0.3, 1)`). Al cerrarlo vuelve a entrar en 160 ms. Pasar de un documento a otro con el cajón abierto no anima. Con Reducir movimiento quedan solo los fundidos.
+
 ### Ingreso y registro
 Tapa de punta a punta: barquito de 56 px, "Papelito" en condensada de 36 px y una línea en celeste; encima la tarjeta de Clerk en blanco, esquinas de 16 px, sin sombra, título en condensada azul mayúscula de 20 px, botón azul con esquinas de 12 px, textos en voseo (`lib/clerk-es.ts`).
 

@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import type { Metadata } from "next";
 import { Roboto, Roboto_Condensed } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -66,7 +67,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className={`${roboto.variable} ${robotoCondensed.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <ClerkProvider localization={localizacionClerk} appearance={apariencia} signInUrl="/sign-in" signUpUrl="/sign-up" signInFallbackRedirectUrl="/leer-facturas" signUpFallbackRedirectUrl="/leer-facturas" afterSignOutUrl="/">
-          {children}
+          {/* Al pasar de página, la hoja cambia con un fundido corto bajo la tapa quieta (globals.css, "Transiciones"). */}
+          <ViewTransition update="hoja" default="none">
+            {children}
+          </ViewTransition>
         </ClerkProvider>
       </body>
     </html>

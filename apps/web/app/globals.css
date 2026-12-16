@@ -91,3 +91,77 @@ a {
     transform: scale(0.6);
   }
 }
+
+/* Transiciones: la tapa queda quieta como ancla y lo que cambia es la hoja. Al pasar de página, la hoja vieja se
+   va rápido y la nueva aparece. Al abrir un documento, el papel se apoya y el cajón de datos sale desde la derecha,
+   como un cajón; al cerrarlo vuelve a entrar, más rápido. */
+::view-transition {
+  pointer-events: none;
+}
+/* El fondo de la página no hace fundido propio: solo cambia la hoja. */
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(tapa) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(tapa) {
+  display: none;
+}
+::view-transition-new(tapa) {
+  animation: none;
+}
+
+::view-transition-old(.hoja) {
+  animation: 90ms ease-in both vt-se-va;
+}
+::view-transition-new(.hoja) {
+  animation: 180ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both vt-aparece;
+}
+
+::view-transition-new(.papel-entra) {
+  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both vt-se-apoya;
+}
+::view-transition-old(.papel-sale) {
+  animation: 120ms ease-in both vt-se-va;
+}
+::view-transition-new(.cajon-entra) {
+  animation: 300ms cubic-bezier(0.16, 1, 0.3, 1) both vt-cajon-abre;
+}
+::view-transition-old(.cajon-sale) {
+  animation: 160ms cubic-bezier(0.7, 0, 0.84, 0) both vt-cajon-cierra;
+}
+
+@keyframes vt-se-va {
+  to { opacity: 0; }
+}
+@keyframes vt-aparece {
+  from { opacity: 0; }
+}
+@keyframes vt-se-apoya {
+  from { opacity: 0; transform: scale(0.985); }
+}
+@keyframes vt-cajon-abre {
+  from { opacity: 0; transform: translateX(48px); }
+}
+@keyframes vt-cajon-cierra {
+  to { opacity: 0; transform: translateX(48px); }
+}
+
+/* Reducir movimiento: sin desplazamientos; quedan los fundidos, que explican el cambio sin mover nada. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(.papel-entra),
+  ::view-transition-new(.cajon-entra) {
+    animation: 160ms ease-out both vt-aparece;
+  }
+  ::view-transition-old(.cajon-sale) {
+    animation: 120ms ease-in both vt-se-va;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 0s;
+  }
+}
