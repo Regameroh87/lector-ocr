@@ -1,22 +1,16 @@
 "use client";
 
 // La tapa azul del cuaderno, una sola para toda la web: con y sin sesión. Siempre está Herramientas (la
-// portada, "/"; ahí también se entra a leer documentos); con sesión se suman Consultar CUIT (a mano, se usa seguido),
-// Papelito Pro, "Más" (Plantillas, Configuración y, para admin, Usuarios) y la cuenta. Sin sesión, "La app" y los botones para entrar.
-import { useEffect, useRef, useState } from "react";
+// portada, "/"; ahí también se entra a leer documentos); con sesión se suman Consultar CUIT, Papelito Pro, Configuración
+// (con las plantillas adentro), Usuarios para admin y la cuenta. Todo a un clic, sin menú "Más". Sin sesión, "La app" y los botones para entrar.
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { UserButton, useAuth } from "@clerk/nextjs";
-import { ChevronDown } from "lucide-react";
 import { MarcaBarquito, claseBotonTapa } from "./libreta";
 import MostrarSeccionActiva from "./MostrarSeccionActiva";
 import { olvidarLotes } from "./lote";
 
 export type Seccion = "/" | "/leer-facturas" | "/plantillas" | "/cuit" | "/configuracion" | "/planes" | "/admin";
-
-const MAS = [
-  { href: "/plantillas", txt: "Plantillas" },
-  { href: "/configuracion", txt: "Configuración" },
-] as const;
 
 const claseSeccion = (on: boolean) =>
   `whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${
@@ -32,7 +26,7 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
   const conSesion = sesion || isSignedIn === true;
   // Mientras Clerk carga, las páginas públicas muestran "Ingresar": casi todos los que llegan no tienen sesión.
   const sinSesion = !sesion && !(isLoaded && isSignedIn);
-  const mas = admin ? [...MAS, { href: "/admin" as const, txt: "Usuarios" }] : MAS;
+  const enConfiguracion = activa === "/configuracion" || activa === "/plantillas";
   // Con la página bajada, la tapa (pegada arriba) se aclara: azul translúcido con la hoja borrosa por debajo.
   const bajada = useBajada();
   // Al cerrar sesión se borran del navegador los documentos que quedaron abiertos en Leer facturas.
@@ -55,7 +49,7 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
           <span className="font-cond text-2xl leading-none font-bold">Papelito</span>
         </Link>
 
-        {/* En el teléfono las secciones bajan a su propia fila (con scroll); "Más" queda afuera del scroll para que su menú no se corte. */}
+        {/* En el teléfono las secciones bajan a su propia fila, con scroll de costado. */}
         <div className="order-last -mx-1 flex w-full items-center gap-1 md:order-none md:w-auto">
           <nav aria-label="Secciones" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             <Link href="/" aria-current={activa === "/" ? "page" : undefined} className={claseSeccion(activa === "/")}>
@@ -69,6 +63,15 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
                 <Link href="/planes" aria-current={activa === "/planes" ? "page" : undefined} className={claseSeccion(activa === "/planes")}>
                   Papelito Pro
                 </Link>
+                {/* Las plantillas son parte de Configuración: en sus páginas queda marcada esta pestaña. */}
+                <Link href="/configuracion" aria-current={enConfiguracion ? "page" : undefined} className={claseSeccion(enConfiguracion)}>
+                  Configuración
+                </Link>
+                {admin && (
+                  <Link href="/admin" aria-current={activa === "/admin" ? "page" : undefined} className={claseSeccion(activa === "/admin")}>
+                    Usuarios
+                  </Link>
+                )}
               </>
             ) : (
               <Link href="/#app" className={claseSeccion(false)}>
@@ -77,7 +80,6 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
             )}
             <MostrarSeccionActiva />
           </nav>
-          {conSesion && <MenuMas opciones={mas} activa={activa} />}
         </div>
 
         <div className="ml-auto flex min-h-10 items-center gap-2">
@@ -114,55 +116,4 @@ function useBajada() {
     return () => window.removeEventListener("scroll", mirar);
   }, []);
   return bajada;
-}
-
-function MenuMas({ opciones, activa }: { opciones: readonly { href: string; txt: string }[]; activa?: Seccion }) {
-  const [abierto, setAbierto] = useState(false);
-  const caja = useRef<HTMLDivElement>(null);
-  const actual = opciones.find((o) => o.href === activa);
-
-  // Se cierra al tocar afuera, con Escape y al elegir una opción.
-  useEffect(() => {
-    if (!abierto) return;
-    const afuera = (e: PointerEvent) => {
-      if (!caja.current?.contains(e.target as Node)) setAbierto(false);
-    };
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAbierto(false);
-    };
-    document.addEventListener("pointerdown", afuera);
-    document.addEventListener("keydown", tecla);
-    return () => {
-      document.removeEventListener("pointerdown", afuera);
-      document.removeEventListener("keydown", tecla);
-    };
-  }, [abierto]);
-
-  return (
-    <div ref={caja} className="relative shrink-0">
-      <button type="button" aria-expanded={abierto} aria-haspopup="true" onClick={() => setAbierto((a) => !a)} className={`${claseSeccion(!!actual)} inline-flex cursor-pointer items-center gap-1`}>
-        {actual ? actual.txt : "Más"}
-        <ChevronDown className={`size-4 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} aria-hidden />
-      </button>
-      {abierto && (
-        <ul className="absolute top-full right-0 z-50 mt-2 min-w-52 overflow-hidden rounded-xl border-[1.5px] border-tapa bg-papel py-1 text-tinta md:right-auto md:left-0">
-          {opciones.map((o) => {
-            const on = o.href === activa;
-            return (
-              <li key={o.href}>
-                <Link
-                  href={o.href}
-                  aria-current={on ? "page" : undefined}
-                  onClick={() => setAbierto(false)}
-                  className={`flex min-h-11 items-center px-4 text-sm transition-colors duration-150 hover:bg-elegido focus-visible:bg-elegido focus-visible:outline-none ${on ? "font-semibold text-tapa" : ""}`}
-                >
-                  {o.txt}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
 }

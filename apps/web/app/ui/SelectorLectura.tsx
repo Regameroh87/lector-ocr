@@ -202,7 +202,7 @@ export default function SelectorLectura({ plantillas, elegida, onElegir, sobre =
               <span className="sr-only"> (se abre en otra pestaña)</span>
             </a>
             {propias.length > 0 && (
-              <a role="menuitem" tabIndex={-1} href="/plantillas" target="_blank" rel="noopener" className={`${claseEnlace} text-[13px] text-lapiz underline underline-offset-4 hover:text-tinta`}>
+              <a role="menuitem" tabIndex={-1} href="/configuracion#plantillas" target="_blank" rel="noopener" className={`${claseEnlace} text-[13px] text-lapiz underline underline-offset-4 hover:text-tinta`}>
                 Ver todas
                 <span className="sr-only"> (se abre en otra pestaña)</span>
               </a>

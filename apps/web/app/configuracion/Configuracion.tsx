@@ -18,11 +18,13 @@ const SIN_CAMPOS: CampoPersonalizado[] = [];
 const SECCIONES = [
   { id: "extraccion", titulo: "Extracción" },
   { id: "arca", titulo: "Verificación en ARCA" },
+  { id: "plantillas", titulo: "Plantillas" },
   { id: "campos", titulo: "Campos personalizados" },
   { id: "columnas", titulo: "Columnas del Excel y CSV" },
 ] as const;
 
-export default function Configuracion({ modelos, modeloPorDefecto }: { modelos: ModeloConfig[]; modeloPorDefecto: string }) {
+/** `plantillas`: la lista de plantillas de la cuenta, que se arma en el servidor. */
+export default function Configuracion({ modelos, modeloPorDefecto, plantillas }: { modelos: ModeloConfig[]; modeloPorDefecto: string; plantillas: React.ReactNode }) {
   const [yo, actualizarYo] = useYo();
   const admin = yo.admin;
   // El modelo global se guarda en el servidor (Neon), no en el navegador.
@@ -144,6 +146,14 @@ export default function Configuracion({ modelos, modeloPorDefecto }: { modelos: 
             bloqueado={bloqueada}
             nota={estadoArca}
           />
+        </Seccion>
+
+        <Seccion
+          id="plantillas"
+          titulo="Plantillas"
+          descripcion="Qué datos sacar de un tipo de documento y qué columnas exportar, por ejemplo «Facturas de Proveedor X» con su número de pedido. Se eligen en «Leer como»; si le cargás el CUIT del proveedor, se aplica sola a sus facturas."
+        >
+          {plantillas}
         </Seccion>
 
         <Seccion

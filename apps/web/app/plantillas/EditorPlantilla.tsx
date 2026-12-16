@@ -73,7 +73,7 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
         columnas,
         cuitsEmisor: cuits,
       });
-      if (r.ok) router.push("/plantillas");
+      if (r.ok) router.push("/configuracion#plantillas");
       else setError(r.error);
     });
   };
@@ -82,7 +82,7 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
     if (!inicial || !window.confirm(`¿Borrar la plantilla «${inicial.nombre}»? No se puede deshacer.`)) return;
     iniciarBorrado(async () => {
       const r = await borrarPlantilla(inicial.id);
-      if (r.ok) router.push("/plantillas");
+      if (r.ok) router.push("/configuracion#plantillas");
       else setError(r.error ?? "No se pudo borrar");
     });
   };
@@ -91,7 +91,7 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
     <div className="flex min-h-dvh flex-col bg-hoja">
       <EncabezadoPagina seccion="/plantillas"
         titulo={inicial ? inicial.nombre : "Nueva plantilla"}
-        volverA="/plantillas"
+        volverA="/configuracion#plantillas"
         ancho="max-w-3xl"
         acciones={
           !soloLectura && (
@@ -255,7 +255,7 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
             </button>
             <button
               type="button"
-              onClick={() => router.push("/plantillas")}
+              onClick={() => router.push("/configuracion#plantillas")}
               className="inline-flex h-9 items-center rounded-lg px-3 text-sm text-lapiz hover:bg-elegido focus-visible:outline-2 focus-visible:outline-tapa"
             >
               Cancelar
