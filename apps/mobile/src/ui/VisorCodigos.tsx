@@ -21,6 +21,8 @@ import { Icono, type NombreIcono } from "./libreta";
 export const ALTO_CAMARA = 292;
 /** El recuadro donde apuntar: ancho, porque los códigos de barra son anchos. Deja lugar arriba para la linterna. */
 const VISOR = { lado: 24, arriba: 64, alto: 112 };
+/** Cuánto se le perdona a un código que cae apenas afuera del visor (en puntos de pantalla). */
+const TOLERANCIA = 12;
 const ESQUINA = 28;
 const GROSOR = 4;
 /** Lo que queda afuera del visor se oscurece, así se ve dónde apuntar. */
@@ -47,6 +49,38 @@ function textos(r: ResultadoLectura): Textos {
   const cuenta = linea.esperado !== null ? `${linea.contado} de ${linea.esperado}` : `${linea.contado} contados`;
   if (r.tipo === "sobra") return { arriba: linea.descripcion, cuenta, palabra: "Sobra", icono: "aviso", color: L.error, mal: true };
   return { arriba: linea.descripcion, cuenta, palabra: linea.estado === "ok" ? "Listo" : "Contado", icono: "listo", color: L.ok, mal: false };
+}
+
+interface Punto {
+  x: number;
+  y: number;
+}
+
+/**
+ * Si el código leído cae adentro del visor: la cámara ve todo el cuadro y, sin esto, contaba el producto
+ * de al lado. Vale el centro del código, en puntos de la vista de la cámara (`ancho` es el de esa vista).
+ * Si la cámara no dice dónde está el código (pasa con algunos tipos), se acepta.
+ */
+export function adentroDelVisor(
+  lectura: { cornerPoints?: Punto[]; bounds?: { origin: Punto; size: { width: number; height: number } } },
+  ancho: number,
+): boolean {
+  const puntos = lectura.cornerPoints ?? [];
+  let centro: Punto | null = null;
+  if (puntos.length > 0) {
+    centro = { x: puntos.reduce((s, p) => s + p.x, 0) / puntos.length, y: puntos.reduce((s, p) => s + p.y, 0) / puntos.length };
+  } else if (lectura.bounds && lectura.bounds.size.width > 0 && lectura.bounds.size.height > 0) {
+    const { origin, size } = lectura.bounds;
+    centro = { x: origin.x + size.width / 2, y: origin.y + size.height / 2 };
+  }
+  if (!centro || ancho <= 0) return true;
+  const { lado, arriba, alto } = VISOR;
+  return (
+    centro.x >= lado - TOLERANCIA &&
+    centro.x <= ancho - lado + TOLERANCIA &&
+    centro.y >= arriba - TOLERANCIA &&
+    centro.y <= arriba + alto + TOLERANCIA
+  );
 }
 
 /** Las cuatro esquinas del visor: dos lados de un cuadrado con la punta redondeada. */

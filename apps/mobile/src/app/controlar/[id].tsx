@@ -13,7 +13,7 @@ import { CONTROL_VACIO, cambiosDeEntrega, codigosNumericos, entregaDe, fijarCant
 import { titulo } from "@/lib/formato";
 import { libreta as L } from "@/ui/estilos";
 import { BotonEncabezado, BotonTapa, colorControl, Icono, Renglon, Rotulo, type NombreIcono } from "@/ui/libreta";
-import { ALTO_CAMARA, VisorCodigos } from "@/ui/VisorCodigos";
+import { ALTO_CAMARA, VisorCodigos, adentroDelVisor } from "@/ui/VisorCodigos";
 
 // Códigos de producto y de bulto habituales (sin QR: en los remitos el QR es el fiscal, no un producto).
 // Sin codabar: casi no se usa en productos y la cámara lo "ve" en cualquier raya.
@@ -126,6 +126,8 @@ export default function Controlar() {
   // El código que se está confirmando (cuántas veces seguidas se leyó) y hasta cuándo no se cuenta otro.
   const candidato = useRef<{ codigo: string; veces: number; visto: number } | null>(null);
   const bloqueo = useRef(0);
+  // El ancho de la vista de la cámara, para saber si un código cae adentro del visor.
+  const anchoCamara = useRef(0);
   // La entrega se anota en los remitos con el primer cambio (abrir y salir sin contar nada no la arma).
   const entregaAnotada = useRef(false);
 
@@ -167,9 +169,11 @@ export default function Controlar() {
     );
   }
 
-  function alLeer({ data, type }: BarcodeScanningResult) {
-    const codigo = data.trim();
-    if (!codigo || !lecturaValida(type, codigo)) return;
+  function alLeer(r: BarcodeScanningResult) {
+    const codigo = r.data.trim();
+    if (!codigo || !lecturaValida(r.type, codigo)) return;
+    // Un código fuera del visor (el producto de al lado) no cuenta ni corta la confirmación del que se apunta.
+    if (!adentroDelVisor(r, anchoCamara.current)) return;
     const ahora = ahoraMs();
     // Ya contado y todavía a la vista: no se cuenta de nuevo hasta que salga del cuadro.
     const contado = vistos.current.get(codigo);
@@ -274,7 +278,7 @@ export default function Controlar() {
     <View style={{ backgroundColor: L.tapa, paddingHorizontal: 16, paddingBottom: 16 }}>
       {permiso?.granted ? (
         <VisorCodigos lectura={ultimo} esperaMs={ESPERA_MS} linterna={linterna} onLinterna={() => setLinterna((v) => !v)} onCantidad={editarUltima}>
-          <CameraView style={{ flex: 1 }} facing="back" enableTorch={linterna} barcodeScannerSettings={{ barcodeTypes: [...TIPOS] }} onBarcodeScanned={alLeer} />
+          <CameraView style={{ flex: 1 }} facing="back" enableTorch={linterna} barcodeScannerSettings={{ barcodeTypes: [...TIPOS] }} onBarcodeScanned={alLeer} onLayout={(e) => (anchoCamara.current = e.nativeEvent.layout.width)} />
         </VisorCodigos>
       ) : (
         <View style={{ height: ALTO_CAMARA, borderRadius: 16, overflow: "hidden", backgroundColor: "rgba(0,0,0,0.28)", alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 24 }}>
