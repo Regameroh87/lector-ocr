@@ -18,11 +18,9 @@ import { rangoPaginas } from "@lector/core/segmentar";
 import { acumularItems, MAX_PAGINAS_REMITO, PAGINAS_POR_LECTURA, respuestaDeRemito, sumarUso, type ItemRemito, type RespuestaRemito } from "@lector/core/remito";
 import { tieneTexto } from "@lector/core/texto-pdf";
 import type { Uso } from "@lector/core/types";
-import { toCSV, toXLSX, type ConfigColumnas, type FilaExport } from "@/lib/export";
+import { toCSV, toXLSX, type FilaExport } from "@/lib/export";
 import { usePreferenciaBooleana, usePreferenciaJson } from "@/lib/client/preferencias";
-import type { CampoPersonalizado } from "@lector/core/campos";
-import { validarCampos } from "./EditorCampos";
-import { validarConfigColumnas } from "./EditorColumnas";
+import { pasarConfigAPlantilla } from "@/lib/client/pasar-a-plantilla";
 import { useYo } from "./useEsAdmin";
 import { TIPO_TXT, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
 import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./ListaDocumentos";
@@ -36,7 +34,6 @@ import PanelDatos from "./PanelDatos";
 import SelectorLectura from "./SelectorLectura";
 
 const CONCURRENCIA = 3;
-const SIN_CAMPOS: CampoPersonalizado[] = [];
 const validarId = (x: unknown) => (typeof x === "string" && x ? x : null);
 
 /** Plantilla que corresponde sola a un comprobante, por el CUIT del QR o los CUIT que aparecen en el PDF. */
@@ -99,9 +96,6 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const [busqueda, setBusqueda] = useState("");
   const [verificarArca] = usePreferenciaBooleana("verificarArca", true);
   const [extraerAuto] = usePreferenciaBooleana("extraerAuto", false);
-  const [campos] = usePreferenciaJson<CampoPersonalizado[]>("camposPersonalizados", SIN_CAMPOS, validarCampos);
-  const camposActivos = campos.filter((c) => c.nombre.trim());
-  const [columnas] = usePreferenciaJson<ConfigColumnas | null>("columnasExport", null, validarConfigColumnas);
   // Remito viene de fábrica para todas las cuentas; las de la cuenta llegan después.
   const [plantillas, setPlantillas] = useState<PlantillaCliente[]>([PLANTILLA_REMITO]);
   const [plantillaGlobalId, setPlantillaGlobalId] = usePreferenciaJson<string | null>("plantilla", null, validarId);
@@ -115,9 +109,9 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const cola = useRef<{ id: string; modelo: string; arca: boolean; plantilla: PlantillaCliente | null }[]>([]);
   const preparados = useRef(new Map<string, Pre>());
   // Valores actuales para usar dentro de callbacks asíncronos
-  const actuales = useRef({ modelo, extraerAuto, verificarArca, campos: camposActivos, plantillas, plantillaGlobal });
+  const actuales = useRef({ modelo, extraerAuto, verificarArca, plantillas, plantillaGlobal });
   useEffect(() => {
-    actuales.current = { modelo, extraerAuto, verificarArca, campos: camposActivos, plantillas, plantillaGlobal };
+    actuales.current = { modelo, extraerAuto, verificarArca, plantillas, plantillaGlobal };
   });
 
   useEffect(() => {
@@ -142,7 +136,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         })
         // Si falla al volver a la pestaña, quedan las que ya estaban.
         .catch(() => primera && setPlantillas([PLANTILLA_REMITO]));
-    cargar(true);
+    // Si quedaban campos o columnas de la Configuración vieja, primero pasan a una plantilla ("Mis campos").
+    pasarConfigAPlantilla().finally(() => cargar(true));
     // "Armar una plantilla" abre otra pestaña: al volver, la nueva ya aparece en "Leer como".
     const alVolver = () => {
       if (document.visibilityState === "visible") cargar(false);
@@ -239,7 +234,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
         if (pre.qr) fd.set("qr", pre.qr);
         if (pre.texto) fd.set("texto", pre.texto);
         fd.set("arca", arca ? "1" : "0");
-        const pedidos = plantilla ? plantilla.campos : actuales.current.campos;
+        // Sin plantilla se leen solo los datos fijos; los datos extra se piden armando una plantilla.
+        const pedidos = plantilla ? plantilla.campos : [];
         if (plantilla)
           fd.set("plantilla", JSON.stringify({ nombre: plantilla.nombre, tipoDocumento: plantilla.tipoDocumento, descripcion: plantilla.descripcion, fiscal: plantilla.fiscal }));
         if (pedidos.length) fd.set("campos", JSON.stringify(pedidos.map(({ nombre, descripcion, tipo }) => ({ nombre, descripcion, tipo }))));
@@ -508,7 +504,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   const usadas = new Set(conDatos.map((f) => f.plantillaUsada?.id ?? null));
   const unica = usadas.size === 1 ? [...usadas][0] : undefined;
   const plantillaExport = unica ? (plantillas.find((p) => p.id === unica) ?? null) : null;
-  const columnasExport = plantillaExport ? plantillaExport.columnas : columnas;
+  const columnasExport = plantillaExport ? plantillaExport.columnas : null;
   const prefijo = plantillaExport ? plantillaExport.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "plantilla" : "facturas";
   const costoTotal = filas.reduce((s, f) => s + (f.res?.uso.costoUsd ?? 0) + (f.costoSeparacion ?? 0), 0);
   const enCurso = filas.filter((f) => f.estado === "en_cola" || f.estado === "extrayendo" || f.estado === "preparando").length;
@@ -661,7 +657,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                   onElegirModelo={eligeModelo ? (m) => actualizar(actual.id, { modelo: m }) : undefined}
                   onExtraer={() => extraerUno(actual)}
                   arcaDisponible={arcaDisponible}
-                  camposPedidos={plantillaDe(actual)?.campos ?? camposActivos}
+                  camposPedidos={plantillaDe(actual)?.campos ?? []}
                   plantilla={{
                     plantillas,
                     elegida: plantillaDe(actual)?.id ?? null,

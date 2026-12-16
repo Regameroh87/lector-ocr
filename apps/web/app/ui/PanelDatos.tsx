@@ -232,7 +232,7 @@ export default function PanelDatos({ fila, modelos, modeloElegido, onElegirModel
 
         <div className="space-y-2 border-t border-renglon pt-4">
           <Rotulo>Volver a leer</Rotulo>
-          {camposCambiaron && <Aviso>Los campos a leer cambiaron desde esta lectura (otra plantilla o configuración). Volvé a leer para obtenerlos.</Aviso>}
+          {camposCambiaron && <Aviso>Los campos a leer cambiaron desde esta lectura (otra plantilla). Volvé a leer para obtenerlos.</Aviso>}
           <p className="text-[13px] text-lapiz">{onElegirModelo ? "Probá otro modelo si algún dato quedó mal." : "Si algún dato quedó mal, podés corregirlo a mano o volver a leer."} Se reemplazan los datos y lo que corregiste a mano.</p>
           {control("Volver a leer", false)}
         </div>

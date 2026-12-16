@@ -45,7 +45,7 @@ Esta app es `apps/web` del monorepo (ver el `AGENTS.md` de la raíz). El esquema
 - `lib/arca/`: WSAA + WSCDC (constatación). El ticket de WSAA se comparte entre instancias en Neon (`arca_tickets`, `lib/arca/tickets-db.ts`): ARCA da uno solo vigente por certificado. Ver `docs/arca-certificado.md`.
 - `lib/auth/`: acceso, todo desde la metadata pública de Clerk. Orden: admin (`admin: true`) > bloqueado (`acceso: "bloqueado"`, desde /admin) > entra cualquiera con sesión. Para cerrar la app se usa la lista de permitidos de Clerk, no código. `proxy.ts` filtra todo; `exigirAcceso()`, `exigirAdmin()` y `usuarioConAcceso()` son la segunda barrera.
 - Cobros: Pro se paga en el teléfono (RevenueCat, `app/api/revenuecat` → `publicMetadata.pro`) o en la web con Mercado Pago (`app/planes/`, `lib/mercadopago.ts`, webhook `app/api/mercadopago` → `publicMetadata.proWeb`; tabla `suscripciones_mp` para darlas de baja al borrar la cuenta). `planDe()` en `lib/planes.ts` junta los dos con el regalo de /admin.
-- `app/admin/`: panel de usuarios. `app/configuracion/`: preferencias guardadas en localStorage (`lib/client/preferencias.ts`).
+- `app/admin/`: panel de usuarios. `app/configuracion/`: extracción y ARCA (localStorage, `lib/client/preferencias.ts`) y la lista de plantillas. Los campos personalizados y las columnas solo existen en plantillas; lo que quedaba de la Configuración vieja pasa a la plantilla "Mis campos" (`lib/client/pasar-a-plantilla.ts`).
 
 ## Reglas
 

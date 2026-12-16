@@ -27,7 +27,7 @@ export default async function ListaPlantillas() {
     return (
       <div className="pb-2">
         <Rotulo como="p" className="text-lg">Todavía no hay plantillas</Rotulo>
-        <p className="mt-1 max-w-md text-sm text-lapiz">Mientras no elijas una, se usan los campos y columnas de más abajo.</p>
+        <p className="mt-1 max-w-md text-sm text-lapiz">Mientras no elijas una, se leen los datos fijos y el Excel sale con las columnas de siempre.</p>
         <div className="mt-5">
           <BotonNuevaPlantilla texto="Crear la primera" />
         </div>

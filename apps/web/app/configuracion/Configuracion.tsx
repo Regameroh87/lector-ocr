@@ -1,26 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { claveDe, type CampoPersonalizado } from "@lector/core/campos";
-import type { ConfigColumnas } from "@/lib/export";
 import type { EstadoServidorArca } from "@lector/core/types";
-import { usePreferenciaBooleana, usePreferenciaJson } from "@/lib/client/preferencias";
-import EditorCampos, { validarCampos } from "../ui/EditorCampos";
-import EditorColumnas, { validarConfigColumnas } from "../ui/EditorColumnas";
+import { usePreferenciaBooleana } from "@/lib/client/preferencias";
+import { pasarConfigAPlantilla } from "@/lib/client/pasar-a-plantilla";
 import { Opcion, Seccion } from "../ui/Formulario";
 import SelectorModelo from "../ui/SelectorModelo";
 import { useYo } from "../ui/useEsAdmin";
 import { elegirModeloGlobal } from "./acciones";
 import type { ModeloConfig } from "@/lib/models";
 
-const SIN_CAMPOS: CampoPersonalizado[] = [];
-
 const SECCIONES = [
   { id: "extraccion", titulo: "Extracción" },
   { id: "arca", titulo: "Verificación en ARCA" },
   { id: "plantillas", titulo: "Plantillas" },
-  { id: "campos", titulo: "Campos personalizados" },
-  { id: "columnas", titulo: "Columnas del Excel y CSV" },
 ] as const;
 
 /** `plantillas`: la lista de plantillas de la cuenta, que se arma en el servidor. */
@@ -44,10 +37,13 @@ export default function Configuracion({ modelos, modeloPorDefecto, plantillas }:
   // Mismas claves que usa la pantalla principal: los cambios se ven al volver.
   const [verificarArca, setVerificarArca] = usePreferenciaBooleana("verificarArca", true);
   const [extraerAuto, setExtraerAuto] = usePreferenciaBooleana("extraerAuto", false);
-  const [campos, setCampos] = usePreferenciaJson<CampoPersonalizado[]>("camposPersonalizados", SIN_CAMPOS, validarCampos);
-  const [columnas, setColumnas] = usePreferenciaJson<ConfigColumnas | null>("columnasExport", null, validarConfigColumnas);
   const [servidor, setServidor] = useState<EstadoServidorArca | null>(null);
   const [activa, setActiva] = useState<string>(SECCIONES[0].id);
+
+  // Los campos y columnas para todo de antes pasan a la plantilla "Mis campos" (aparece sola en la lista).
+  useEffect(() => {
+    pasarConfigAPlantilla();
+  }, []);
 
   useEffect(() => {
     fetch("/api/arca")
@@ -151,32 +147,12 @@ export default function Configuracion({ modelos, modeloPorDefecto, plantillas }:
         <Seccion
           id="plantillas"
           titulo="Plantillas"
-          descripcion="Qué datos sacar de un tipo de documento y qué columnas exportar, por ejemplo «Facturas de Proveedor X» con su número de pedido. Se eligen en «Leer como»; si le cargás el CUIT del proveedor, se aplica sola a sus facturas."
+          descripcion="Qué datos extra sacar de un tipo de documento y qué columnas exportar, por ejemplo «Facturas de Proveedor X» con su número de pedido. Se eligen en «Leer como»; si le cargás el CUIT del proveedor, se aplica sola a sus facturas. Sin plantilla se leen los datos fijos (CUIT, importes, IVA, CAE…) y el Excel sale con las columnas de siempre."
         >
           {plantillas}
         </Seccion>
 
-        <Seccion
-          id="campos"
-          titulo="Campos personalizados"
-          descripcion="Datos que querés además de los fijos (CUIT, importes, CAE…). Escribí el nombre como lo dirías vos; la descripción es opcional y sirve para indicar formato o valores posibles."
-        >
-          <EditorCampos campos={campos} onCambiar={setCampos} />
-        </Seccion>
-
-        <Seccion
-          id="columnas"
-          titulo="Columnas del Excel y CSV"
-          descripcion="Qué columnas salen al exportar y en qué orden. Los campos personalizados nuevos se suman al final."
-        >
-          <EditorColumnas
-            config={columnas}
-            onCambiar={setColumnas}
-            extras={campos.filter((c) => c.nombre.trim()).map((c) => ({ clave: claveDe(c.nombre), nombre: c.nombre.trim() }))}
-          />
-        </Seccion>
-
-        <p className="text-xs text-lapiz">Los cambios se guardan solos en este navegador y se aplican a lo que proceses a partir de ahora.</p>
+        <p className="text-xs text-lapiz">Extracción y verificación se guardan solas en este navegador; las plantillas quedan en tu cuenta.</p>
       </div>
     </div>
   );

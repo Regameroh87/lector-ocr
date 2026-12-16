@@ -27,7 +27,7 @@ Entiende el comprobante argentino: lee los datos fiscales ya separados (CUIT, im
 
 - Comprobantes argentinos: facturas A/B/C/M/E, notas de crédito y débito, tickets, remitos, recibos; con QR fiscal cuando lo tienen.
 - Flujo principal (`/`): subir PDF o imágenes → separar PDF con varios comprobantes → leer cada uno con IA → revisar en el panel de datos con el documento al lado → exportar Excel o CSV con las columnas elegidas.
-- Otras pantallas: plantillas (campos personalizados para remitos, recibos, etc.), consultar cheque, configuración, panel de administración (solo admins), páginas legales, ingreso y registro.
+- Otras pantallas: consultar CUIT, configuración (con las plantillas: campos extra y columnas para remitos, recibos, etc.), panel de administración (solo admins), páginas legales, ingreso y registro.
 - Los archivos no se guardan: se procesan en el navegador y en la request.
 
 ## Capabilities and Constraints
