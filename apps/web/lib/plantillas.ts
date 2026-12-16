@@ -31,8 +31,7 @@ export interface PlantillaCliente {
   campos: CampoPersonalizado[];
   columnas: ConfigColumnas | null;
   cuitsEmisor: string[];
-  compartida: boolean;
-  /** ¿Puede editarla quien la está viendo? (la creó o es admin) */
+  /** ¿Se puede editar? Las de la cuenta sí (son de quien las ve); las de fábrica no. */
   editable: boolean;
   actualizadaEn: string;
   /** Viene de fábrica para todas las cuentas (no está en la base ni se edita). */
@@ -52,7 +51,6 @@ export const PLANTILLA_REMITO: PlantillaCliente = {
   campos: [],
   columnas: null,
   cuitsEmisor: [],
-  compartida: true,
   editable: false,
   actualizadaEn: "",
   fija: true,
@@ -88,7 +86,6 @@ export const EntradaPlantilla = z.object({
     .max(50)
     .transform((xs) => [...new Set(xs.map(soloDigitos).filter(Boolean))])
     .refine((xs) => xs.every((c) => c.length === 11), "Cada CUIT tiene que tener 11 dígitos"),
-  compartida: z.boolean(),
 });
 export type EntradaPlantilla = z.input<typeof EntradaPlantilla>;
 

@@ -26,7 +26,6 @@ const VACIA: Omit<PlantillaCliente, "id" | "actualizadaEn"> = {
   campos: [],
   columnas: null,
   cuitsEmisor: [],
-  compartida: true,
   editable: true,
 };
 
@@ -43,7 +42,6 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
   const [columnas, setColumnas] = useState<ConfigColumnas | null>(base.columnas);
   const [cuits, setCuits] = useState<string[]>(base.cuitsEmisor);
   const [cuitNuevo, setCuitNuevo] = useState("");
-  const [compartida, setCompartida] = useState(base.compartida);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciarGuardado] = useTransition();
   const [borrando, iniciarBorrado] = useTransition();
@@ -74,7 +72,6 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
         campos: campos.filter((c) => c.nombre.trim()).map(({ nombre, descripcion, tipo }) => ({ nombre, descripcion, tipo })),
         columnas,
         cuitsEmisor: cuits,
-        compartida,
       });
       if (r.ok) router.push("/plantillas");
       else setError(r.error);
@@ -241,17 +238,6 @@ export default function EditorPlantilla({ inicial }: { inicial: PlantillaCliente
               config={columnas}
               onCambiar={setColumnas}
               extras={campos.filter((c) => c.nombre.trim()).map((c) => ({ clave: claveDe(c.nombre), nombre: c.nombre.trim() }))}
-            />
-          </Seccion>
-
-          <Seccion id="visibilidad" titulo="Quién la usa" descripcion="Las plantillas compartidas las ven y usan todos los que tienen acceso a la app.">
-            <Opcion
-              id="plantilla-compartida"
-              titulo="Compartida con todos"
-              descripcion="Apagado: solo la ves vos."
-              activo={compartida}
-              onCambiar={setCompartida}
-              bloqueado={soloLectura}
             />
           </Seccion>
         </fieldset>

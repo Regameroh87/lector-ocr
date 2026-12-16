@@ -1,26 +1,29 @@
 import "server-only";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from ".";
 import { plantillas, type Plantilla } from "./schema";
 import type { PlantillaCliente } from "../plantillas";
 
-/** Plantillas que ve este usuario: las compartidas y las suyas. */
-export async function listarPlantillas(userId: string, admin: boolean): Promise<PlantillaCliente[]> {
+// Las plantillas son personales: cada uno ve, usa y edita solo las que armó (en la web y en el teléfono).
+// La columna `compartida` quedó de cuando la app era de un solo equipo; ya no se lee.
+
+/** Plantillas de este usuario. */
+export async function listarPlantillas(userId: string): Promise<PlantillaCliente[]> {
   const filas = await getDb()
     .select()
     .from(plantillas)
-    .where(or(eq(plantillas.compartida, true), eq(plantillas.creadaPor, userId)))
+    .where(eq(plantillas.creadaPor, userId))
     .orderBy(desc(plantillas.actualizadaEn));
-  return filas.map((p) => aCliente(p, userId, admin));
+  return filas.map(aCliente);
 }
 
-export async function obtenerPlantilla(id: string, userId: string, admin: boolean): Promise<PlantillaCliente | null> {
+export async function obtenerPlantilla(id: string, userId: string): Promise<PlantillaCliente | null> {
   const [p] = await getDb()
     .select()
     .from(plantillas)
-    .where(and(eq(plantillas.id, id), or(eq(plantillas.compartida, true), eq(plantillas.creadaPor, userId))))
+    .where(and(eq(plantillas.id, id), eq(plantillas.creadaPor, userId)))
     .limit(1);
-  return p ? aCliente(p, userId, admin) : null;
+  return p ? aCliente(p) : null;
 }
 
 export async function creadorDe(id: string): Promise<string | null> {
@@ -28,7 +31,7 @@ export async function creadorDe(id: string): Promise<string | null> {
   return p?.creadaPor ?? null;
 }
 
-function aCliente(p: Plantilla, userId: string, admin: boolean): PlantillaCliente {
+function aCliente(p: Plantilla): PlantillaCliente {
   return {
     id: p.id,
     nombre: p.nombre,
@@ -39,8 +42,7 @@ function aCliente(p: Plantilla, userId: string, admin: boolean): PlantillaClient
     campos: p.campos.map((c, i) => ({ id: `${p.id}-${i}`, nombre: c.nombre, descripcion: c.descripcion, tipo: c.tipo })),
     columnas: p.columnas,
     cuitsEmisor: p.reglas.cuitsEmisor ?? [],
-    compartida: p.compartida,
-    editable: admin || p.creadaPor === userId,
+    editable: true,
     actualizadaEn: p.actualizadaEn.toISOString(),
   };
 }

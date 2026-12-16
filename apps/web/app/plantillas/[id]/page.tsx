@@ -19,15 +19,15 @@ export default function PaginaPlantilla({ params }: PageProps<"/plantillas/[id]"
 
 async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { userId, admin } = await usuarioConAcceso();
-  const plantilla = z.uuid().safeParse(id).success ? await obtenerPlantilla(id, userId, admin) : null;
+  const { userId } = await usuarioConAcceso();
+  const plantilla = z.uuid().safeParse(id).success ? await obtenerPlantilla(id, userId) : null;
   if (!plantilla) {
     return (
       <div className="flex min-h-dvh flex-col bg-hoja">
         <EncabezadoPagina seccion="/plantillas" titulo="Plantilla" volverA="/plantillas" ancho="max-w-3xl" />
         <main className="mx-auto w-full max-w-3xl px-4 py-10 text-sm text-lapiz sm:px-6">
           <p className="font-medium text-tinta">No encontramos esa plantilla.</p>
-          <p className="mt-1">Puede que la hayan borrado o que sea privada de otra persona.</p>
+          <p className="mt-1">Puede que la hayas borrado o que sea de otra cuenta.</p>
           <Link href="/plantillas" className="mt-4 inline-block font-medium text-tapa underline underline-offset-4">Ver todas las plantillas</Link>
         </main>
       </div>

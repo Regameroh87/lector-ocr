@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Lock, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import EncabezadoPagina from "../ui/EncabezadoPagina";
 import { Rotulo, claseBoton } from "../ui/libreta";
 import { usuarioConAcceso } from "@/lib/auth/acceso";
@@ -39,8 +39,8 @@ export default function PaginaPlantillas() {
 }
 
 async function Lista() {
-  const { userId, admin } = await usuarioConAcceso();
-  const lista = await listarPlantillas(userId, admin);
+  const { userId } = await usuarioConAcceso();
+  const lista = await listarPlantillas(userId);
 
   if (!lista.length) {
     return (
@@ -66,15 +66,7 @@ async function Lista() {
             className="flex min-h-16 items-center gap-3 px-3 py-2.5 hover:bg-elegido focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tapa"
           >
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 truncate text-[15px] font-medium text-tinta">
-                {p.nombre}
-                {!p.compartida && (
-                  <span className="inline-flex items-center gap-1 text-xs font-normal text-lapiz" title="Solo la ves vos">
-                    <Lock className="size-3" />
-                    Privada
-                  </span>
-                )}
-              </p>
+              <p className="truncate text-[15px] font-medium text-tinta">{p.nombre}</p>
               <p className="mt-0.5 truncate text-[13px] text-lapiz">
                 {nombreTipo(p.tipoDocumento)}
                 {" · "}

@@ -11,9 +11,10 @@ import { EntradaPlantilla } from "@/lib/plantillas";
 
 export type ResultadoGuardar = { ok: true; id: string } | { ok: false; error: string };
 
+// Las plantillas son personales: solo quien la armó la ve, la cambia o la borra.
 export async function guardarPlantilla(entrada: EntradaPlantilla): Promise<ResultadoGuardar> {
   try {
-    const { userId, admin } = await usuarioConAcceso();
+    const { userId } = await usuarioConAcceso();
     const p = EntradaPlantilla.safeParse(entrada);
     if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Datos inválidos" };
     const d = p.data;
@@ -25,7 +26,7 @@ export async function guardarPlantilla(entrada: EntradaPlantilla): Promise<Resul
       campos: d.campos,
       columnas: d.columnas,
       reglas: { cuitsEmisor: d.cuitsEmisor },
-      compartida: d.compartida,
+      compartida: false,
       actualizadaEn: new Date(),
     };
     const db = getDb();
@@ -33,7 +34,7 @@ export async function guardarPlantilla(entrada: EntradaPlantilla): Promise<Resul
     if (d.id) {
       const creador = await creadorDe(d.id);
       if (!creador) return { ok: false, error: "La plantilla ya no existe" };
-      if (creador !== userId && !admin) return { ok: false, error: "Solo quien creó la plantilla (o un admin) puede cambiarla" };
+      if (creador !== userId) return { ok: false, error: "La plantilla ya no existe" };
       await db.update(plantillas).set(valores).where(eq(plantillas.id, d.id));
       refresh();
       return { ok: true, id: d.id };
@@ -50,11 +51,11 @@ export async function guardarPlantilla(entrada: EntradaPlantilla): Promise<Resul
 
 export async function borrarPlantilla(id: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    const { userId, admin } = await usuarioConAcceso();
+    const { userId } = await usuarioConAcceso();
     if (!z.uuid().safeParse(id).success) return { ok: false, error: "Plantilla inválida" };
     const creador = await creadorDe(id);
     if (!creador) return { ok: true };
-    if (creador !== userId && !admin) return { ok: false, error: "Solo quien creó la plantilla (o un admin) puede borrarla" };
+    if (creador !== userId) return { ok: true };
     await getDb().delete(plantillas).where(eq(plantillas.id, id));
     refresh();
     return { ok: true };
