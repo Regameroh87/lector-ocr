@@ -1,8 +1,8 @@
 "use client";
 
 // La tapa azul del cuaderno, una sola para toda la web: con y sin sesión. Siempre está Herramientas (la
-// portada, "/"; ahí también se entra a leer documentos); con sesión se suman Papelito Pro, "Más" (Plantillas, Consultar CUIT,
-// Configuración y, para admin, Usuarios) y la cuenta. Sin sesión, "La app" y los botones para entrar.
+// portada, "/"; ahí también se entra a leer documentos); con sesión se suman Consultar CUIT (a mano, se usa seguido),
+// Papelito Pro, "Más" (Plantillas, Configuración y, para admin, Usuarios) y la cuenta. Sin sesión, "La app" y los botones para entrar.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { UserButton, useAuth } from "@clerk/nextjs";
@@ -15,7 +15,6 @@ export type Seccion = "/" | "/leer-facturas" | "/plantillas" | "/cuit" | "/confi
 
 const MAS = [
   { href: "/plantillas", txt: "Plantillas" },
-  { href: "/cuit", txt: "Consultar CUIT" },
   { href: "/configuracion", txt: "Configuración" },
 ] as const;
 
@@ -63,9 +62,14 @@ export function Tapa({ activa, admin, sesion, children, debajo }: { activa?: Sec
               Herramientas
             </Link>
             {conSesion ? (
-              <Link href="/planes" aria-current={activa === "/planes" ? "page" : undefined} className={claseSeccion(activa === "/planes")}>
-                Papelito Pro
-              </Link>
+              <>
+                <Link href="/cuit" aria-current={activa === "/cuit" ? "page" : undefined} className={claseSeccion(activa === "/cuit")}>
+                  Consultar CUIT
+                </Link>
+                <Link href="/planes" aria-current={activa === "/planes" ? "page" : undefined} className={claseSeccion(activa === "/planes")}>
+                  Papelito Pro
+                </Link>
+              </>
             ) : (
               <Link href="/#app" className={claseSeccion(false)}>
                 La app

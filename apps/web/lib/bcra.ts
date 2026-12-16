@@ -8,12 +8,18 @@ import { normalizarDenuncia, normalizarDeudas, normalizarHistoria, normalizarRec
 const BASE = "https://api.bcra.gob.ar";
 const TIMEOUT_MS = 12_000;
 
-class ErrorBcra extends Error {}
+class ErrorBcra extends Error {
+  /** El BCRA avisa que el servicio está en mantenimiento (503): no es una falla nuestra ni del CUIT. */
+  constructor(mensaje: string, readonly mantenimiento = false) {
+    super(mensaje);
+  }
+}
 
 /** GET con timeout. null si el BCRA no tiene datos (404); lanza si falla (así no se cachea el error). */
 async function pedir<T>(ruta: string): Promise<T | null> {
   const res = await fetch(`${BASE}/${ruta}`, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "application/json" } });
   if (res.status === 404) return null;
+  if (res.status === 503) throw new ErrorBcra("El BCRA está en mantenimiento", true);
   if (!res.ok) throw new ErrorBcra(`El BCRA respondió ${res.status}`);
   const json = (await res.json()) as { results?: T };
   return json.results ?? null;
@@ -62,7 +68,16 @@ export async function informeLibrador(cuit: string, cheque?: { codigoBanco: numb
   const rh = valor(h, "historia");
   const rr = valor(r, "rechazados");
   const rden = cheque ? valor(den, "denuncia") : null;
-  if (faltan.length === (cheque ? 4 : 3)) throw new ErrorBcra("No pudimos consultar al Banco Central. Probá de nuevo en un rato.");
+  // Sin deudas, historia ni rechazos no hay informe que dar (la denuncia del cheque sola no alcanza para el semáforo).
+  if (!rd && !rh && !rr && faltan.includes("deudas") && faltan.includes("historia") && faltan.includes("rechazados")) {
+    const enMantenimiento = [d, h, r].some((x) => x.status === "rejected" && x.reason instanceof ErrorBcra && x.reason.mantenimiento);
+    throw new ErrorBcra(
+      enMantenimiento
+        ? "El Banco Central tiene la Central de Deudores en mantenimiento y no responde. No es un problema del CUIT: probá de nuevo más tarde."
+        : "No pudimos consultar al Banco Central. Probá de nuevo en un rato.",
+      enMantenimiento,
+    );
+  }
 
   const { deudas: lista, periodo } = normalizarDeudas(rd);
   return {
