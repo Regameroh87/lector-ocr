@@ -26,13 +26,14 @@ import { validarConfigColumnas } from "./EditorColumnas";
 import { useYo } from "./useEsAdmin";
 import { TIPO_TXT, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila } from "./comun";
 import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./ListaDocumentos";
-import { Rotulo, claseBotonTapa, claseCampo } from "./libreta";
+import { Rotulo, claseBotonTapa } from "./libreta";
 import { Tapa } from "./Tapa";
 import { olvidarArchivos, verArchivos } from "@/lib/herramientas/descargar";
 import { tomarGuardados } from "@/lib/client/guardados";
 import { guardarLote, traerLote } from "./lote";
 import Visor from "./Visor";
-import PanelDatos, { OpcionesLectura } from "./PanelDatos";
+import PanelDatos from "./PanelDatos";
+import SelectorLectura from "./SelectorLectura";
 
 const CONCURRENCIA = 3;
 const SIN_CAMPOS: CampoPersonalizado[] = [];
@@ -112,22 +113,34 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
   });
 
   useEffect(() => {
-    fetch("/api/plantillas")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((xs: PlantillaCliente[]) => {
-        const lista = Array.isArray(xs) ? xs : [];
-        setPlantillas([PLANTILLA_REMITO, ...lista]);
-        // Si las plantillas llegan después de leer los archivos, elegir igual la que corresponda por CUIT.
-        if (lista.length)
-          setFilas((fs) =>
-            fs.map((f) => {
-              if (f.plantillaId !== undefined || f.estado !== "esperando" || !f.pre) return f;
-              const p = detectarPlantilla(lista, f.pre);
-              return p ? { ...f, plantillaId: p.id, plantillaAuto: true } : f;
-            }),
-          );
-      })
-      .catch(() => setPlantillas([PLANTILLA_REMITO]));
+    const cargar = (primera: boolean) =>
+      fetch("/api/plantillas")
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
+        .then((xs: PlantillaCliente[]) => {
+          const lista = Array.isArray(xs) ? xs : [];
+          setPlantillas([PLANTILLA_REMITO, ...lista]);
+          // Si las plantillas llegan después de leer los archivos, elegir igual la que corresponda por CUIT.
+          if (lista.length)
+            setFilas((fs) =>
+              fs.map((f) => {
+                if (f.plantillaId !== undefined || f.estado !== "esperando" || !f.pre) return f;
+                const p = detectarPlantilla(lista, f.pre);
+                return p ? { ...f, plantillaId: p.id, plantillaAuto: true } : f;
+              }),
+            );
+        })
+        // Si falla al volver a la pestaña, quedan las que ya estaban.
+        .catch(() => primera && setPlantillas([PLANTILLA_REMITO]));
+    cargar(true);
+    // "Armar una plantilla" abre otra pestaña: al volver, la nueva ya aparece en "Leer como".
+    const alVolver = () => {
+      if (document.visibilityState === "visible") cargar(false);
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
   }, []);
 
   useEffect(() => {
@@ -542,17 +555,15 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 Leer {pendientes.length === 1 ? "el pendiente" : `los ${pendientes.length} pendientes`}
               </button>
             )}
-            <label className="hidden items-center gap-2 text-[13px] text-tapa-clara md:flex">
-              Leer como
-              <select
-                value={plantillaGlobal?.id ?? ""}
-                onChange={(e) => setPlantillaGlobalId(e.target.value || null)}
-                title="Para todo el lote, salvo los comprobantes que tengan otra elegida (a mano o por el CUIT del proveedor). Remito lee todas las páginas, solo artículos y cantidades."
-                className={`${claseCampo} max-w-52 border-transparent`}
-              >
-                <OpcionesLectura plantillas={plantillas} />
-              </select>
-            </label>
+            <div className="hidden md:block">
+              <SelectorLectura
+                sobre="tapa"
+                plantillas={plantillas}
+                elegida={plantillaGlobal?.id ?? null}
+                onElegir={setPlantillaGlobalId}
+                nota="Para todo el lote, salvo los comprobantes que tengan otra elegida (a mano o por el CUIT del proveedor)."
+              />
+            </div>
             {filas.length > 0 && (
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <p className="mr-1 hidden text-[13px] tabular-nums text-tapa-clara sm:block" aria-live="polite">

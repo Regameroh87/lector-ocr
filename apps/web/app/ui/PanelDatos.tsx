@@ -6,6 +6,7 @@ import { Esquina, Rotulo, claseBoton, claseCampo } from "./libreta";
 import type { PlantillaCliente } from "@/lib/plantillas";
 import type { ModeloConfig } from "@/lib/models";
 import SelectorModelo from "./SelectorModelo";
+import SelectorLectura from "./SelectorLectura";
 import { Factura, esOtroDocumento } from "@lector/core/schema";
 import type { CampoPersonalizado } from "@lector/core/campos";
 import type { Advertencia } from "@lector/core/validate";
@@ -83,31 +84,6 @@ function parsear(raw: string, tipo: TipoCampo): { ok: true; v: string | number |
   const norm = /,\d{1,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
   const n = Number(norm);
   return Number.isFinite(n) ? { ok: true, v: n } : { ok: false };
-}
-
-/**
- * Las opciones de "Leer como": Factura (la lectura común, sin plantilla), las de fábrica (Remito)
- * y debajo las plantillas de la cuenta. La misma lista arriba (para todo el lote) y en el cajón.
- */
-export function OpcionesLectura({ plantillas }: { plantillas: PlantillaCliente[] }) {
-  const propias = plantillas.filter((p) => !p.fija);
-  return (
-    <>
-      <option value="">Factura</option>
-      {plantillas
-        .filter((p) => p.fija)
-        .map((p) => (
-          <option key={p.id} value={p.id}>{p.nombre}</option>
-        ))}
-      {propias.length > 0 && (
-        <optgroup label="Tus plantillas">
-          {propias.map((p) => (
-            <option key={p.id} value={p.id}>{p.nombre}</option>
-          ))}
-        </optgroup>
-      )}
-    </>
-  );
 }
 
 /** Selector de plantilla por comprobante. */
@@ -610,19 +586,13 @@ function ControlExtraccion({ modelos, valor, onChange, onExtraer, plantilla, pla
   return (
     <div className="flex flex-col gap-2">
       {plantilla.plantillas.length > 0 && (
-        <label className="block">
-          <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-lapiz">
+        <div>
+          <p className="mb-1 flex items-baseline justify-between text-xs font-medium text-lapiz">
             Leer como
             {plantillaAuto && <span className="font-normal text-tapa">elegida por el CUIT</span>}
-          </span>
-          <select
-            value={plantilla.elegida ?? ""}
-            onChange={(e) => plantilla.onElegir(e.target.value || null)}
-            className={claseCampo}
-          >
-            <OpcionesLectura plantillas={plantilla.plantillas} />
-          </select>
-        </label>
+          </p>
+          <SelectorLectura plantillas={plantilla.plantillas} elegida={plantilla.elegida} onElegir={plantilla.onElegir} />
+        </div>
       )}
       {onChange && (
         <label className="block">

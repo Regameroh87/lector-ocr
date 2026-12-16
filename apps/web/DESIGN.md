@@ -323,6 +323,9 @@ Arriba de la planilla, junto al buscador: 32 px, redondos, fondo papel, 13 px co
 - **Buscador:** el mismo campo con la lupa en lápiz a 12 px del borde.
 - **Interruptor** (`Opcion`): 44 por 24 px, azul encendido, raya celeste apagado, botón papel; 200 ms.
 
+### Selector "Leer como" (`SelectorLectura`)
+No es un `<select>`: es un botón con menú, porque cada opción tiene que decir qué hace. Sobre la tapa, botón de 40 px con contorno blanco de 1,5 px: "Leer como" en azul claro y el valor en blanco 600. En el cajón, botón papel de 48 px con raya celeste, ícono, nombre y detalle. El menú es papel con contorno azul de 1,5 px y esquinas de 12 px, sin sombra: cada renglón con ícono, nombre (15 px) y detalle en lápiz (13 px); la elegida en azul 600 con tilde. Debajo, rótulo "Tus plantillas" y al pie "Armar una plantilla". En el cajón abre para arriba si abajo no entra.
+
 ### Planilla (signature)
 - **Encabezado de columnas:** 36 px, fijo arriba, fondo hoja, rótulo de columna en azul, raya celeste debajo.
 - **Renglón:** 64 px mínimo, botón completo; N° de orden en lápiz 12 px en la columna del margen; título (tipo, letra y número) en 15 px 500 tinta y debajo proveedor · CUIT en 13 px lápiz; fecha, neto e IVA en 14 px; total en importe; estado en label con el color de `marcaDe`.
