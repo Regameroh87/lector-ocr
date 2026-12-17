@@ -4,7 +4,7 @@
 // El recorte y los textos se guardan en coordenadas de la hoja sin el giro extra (ver lib/herramientas/edicion.ts).
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ChevronLeft, ChevronRight, Crop, Minus, Move, Plus, RotateCcw, RotateCw, Trash2, Type, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Crop, Minus, Move, Plus, RotateCcw, RotateCw, Trash2, Type, X } from "lucide-react";
 import { abrirParaDibujar, imagenHoja, type PdfAbierto } from "@/lib/herramientas/pdf";
 import { aBase, aVista, acotarRecorte, medidasVista, rectABase, rectAVista, recorteUtil, type Punto, type Rect, type Texto } from "@/lib/herramientas/edicion";
 import { Esquina, Rotulo, claseBoton } from "../libreta";
@@ -76,6 +76,7 @@ export default function EditorHoja({
   girar,
   sacar,
   onCerrar,
+  salida,
 }: {
   archivo: File;
   hojas: Hoja[];
@@ -85,9 +86,13 @@ export default function EditorHoja({
   girar: (i: number, d: number) => void;
   sacar: (i: number) => void;
   onCerrar: () => void;
+  /** Compartir y Descargar, con el PDF ya armado. */
+  salida?: React.ReactNode;
 }) {
   const hoja = hojas[abierta];
   const [herramienta, setHerramienta] = useState<Herramienta>(null);
+  // El recorte que había al entrar a recortar, para "Cancelar".
+  const [recorteAntes, setRecorteAntes] = useState<Rect | undefined>(undefined);
   const [elegido, setElegido] = useState<number | null>(null);
   const [grandes, setGrandes] = useState<Record<number, string>>({});
   const vistaRef = useRef<HTMLDivElement>(null);
@@ -160,6 +165,22 @@ export default function EditorHoja({
   const recorteVista = recorteUtil(hoja.recorte) ? rectAVista(hoja.recorte, hoja.giro) : ENTERA;
   const textoElegido = hoja.textos.find((t) => t.id === elegido);
   const n = hojas.length;
+  const recortando = herramienta === "recortar";
+
+  const empezarRecorte = () => {
+    setRecorteAntes(hoja.recorte);
+    setHerramienta("recortar");
+  };
+  const aplicarRecorte = () => setHerramienta(null);
+  const cancelarRecorte = () => {
+    cambiar(abierta, (h) => ({ ...h, recorte: recorteAntes }));
+    setHerramienta(null);
+  };
+  // Pasar a otra hoja con el marco abierto deja el recorte como está (aplicado).
+  const ir = (i: number) => {
+    if (recortando) setHerramienta(null);
+    setAbierta(i);
+  };
 
   const puntoEn = (e: { clientX: number; clientY: number }): Punto => {
     const r = vistaRef.current!.getBoundingClientRect();
@@ -241,10 +262,10 @@ export default function EditorHoja({
 
   const ayuda =
     herramienta === "recortar"
-      ? "Arrastrá las esquinas o los bordes del marco. Con el teclado: flechas para moverlo, Mayús + flechas para achicarlo."
+      ? "Arrastrá las esquinas o los bordes del marco y tocá «Aplicar recorte» (o Enter). Escape cancela."
       : herramienta === "escribir"
         ? "Tocá la hoja donde querés escribir. Para mover un texto, arrastralo de la manija."
-        : "Elegí qué hacer con esta hoja. Los cambios se guardan al descargar.";
+        : "Elegí qué hacer con esta hoja. Cuando termines, compartilo o descargalo desde arriba a la derecha.";
 
   const textoControles = textoElegido && (
     <div className="flex items-center gap-1" aria-label="Texto elegido">
@@ -263,12 +284,28 @@ export default function EditorHoja({
   );
 
   // La hoja entra entera en el escenario: por lo ancho o por lo alto, lo que toque primero.
-  const proporcion = v.ancho / v.alto;
+  const visible = recortando ? ENTERA : recorteVista;
+  const proporcion = (visible.w * v.ancho) / (visible.h * v.alto);
   const anchoHoja = escenario ? Math.max(120, Math.min(escenario.w, escenario.h * proporcion)) : 0;
 
   // Va directo al <body>: dentro de la portada quedaría debajo de la tapa.
   return createPortal(
-    <div ref={raiz} role="dialog" aria-modal="true" aria-label={`Hoja ${abierta + 1} de ${n}`} className="fixed inset-0 z-[100] flex flex-col bg-hoja text-left">
+    <div
+      ref={raiz}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Hoja ${abierta + 1} de ${n}`}
+      className="fixed inset-0 z-[100] flex flex-col bg-hoja text-left"
+      onKeyDown={(e) => {
+        if (!recortando || e.target instanceof HTMLInputElement) return;
+        if (e.key === "Escape" || (e.key === "Enter" && !(e.target instanceof HTMLButtonElement))) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === "Escape") cancelarRecorte();
+          else aplicarRecorte();
+        }
+      }}
+    >
       <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-renglon bg-papel px-4 py-3 sm:px-6">
         <button type="button" onClick={onCerrar} autoFocus className={claseBoton("secundario")}>
           <ArrowLeft className="size-4" aria-hidden />
@@ -276,11 +313,11 @@ export default function EditorHoja({
         </button>
         <span className="mx-1 hidden h-6 w-px bg-renglon sm:block" aria-hidden />
         <div role="toolbar" aria-label="Editar la hoja" className="flex flex-wrap items-center gap-2">
-          <Alternar activo={herramienta === "recortar"} onClick={() => setHerramienta((h) => (h === "recortar" ? null : "recortar"))}>
+          <Alternar activo={recortando} onClick={() => (recortando ? aplicarRecorte() : empezarRecorte())}>
             <Crop className="size-4" aria-hidden />
             Recortar
           </Alternar>
-          <Alternar activo={herramienta === "escribir"} onClick={() => setHerramienta((h) => (h === "escribir" ? null : "escribir"))}>
+          <Alternar activo={herramienta === "escribir"} onClick={() => setHerramienta((h) => (h === "escribir" ? null : "escribir"))} deshabilitado={recortando}>
             <Type className="size-4" aria-hidden />
             Escribir
           </Alternar>
@@ -293,25 +330,43 @@ export default function EditorHoja({
           <BotonHerr etiqueta="Sacar esta hoja" onClick={() => sacar(abierta)} deshabilitado={n === 1}>
             <Trash2 className="size-4" />
           </BotonHerr>
-          {herramienta === "recortar" && recorteUtil(hoja.recorte) && (
-            <button type="button" onClick={() => cambiar(abierta, (h) => ({ ...h, recorte: undefined }))} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-tapa underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-tapa">
-              <X className="size-4" aria-hidden />
-              Quitar el recorte
-            </button>
+          {recortando && (
+            <>
+              <span className="mx-1 h-6 w-px bg-renglon" aria-hidden />
+              <button type="button" onClick={aplicarRecorte} className={claseBoton("principal")}>
+                <Check className="size-4" aria-hidden />
+                Aplicar recorte
+              </button>
+              <button type="button" onClick={cancelarRecorte} className={claseBoton("secundario")}>
+                Cancelar
+              </button>
+              {recorteUtil(hoja.recorte) && (
+                <button type="button" onClick={() => cambiar(abierta, (h) => ({ ...h, recorte: undefined }))} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-tapa underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-tapa">
+                  <X className="size-4" aria-hidden />
+                  Hoja entera
+                </button>
+              )}
+            </>
           )}
           {textoControles}
         </div>
         <div className="ml-auto flex items-center gap-1">
-          <BotonHerr etiqueta="Hoja anterior" onClick={() => setAbierta(abierta - 1)} deshabilitado={abierta === 0}>
+          <BotonHerr etiqueta="Hoja anterior" onClick={() => ir(abierta - 1)} deshabilitado={abierta === 0}>
             <ChevronLeft className="size-4" />
           </BotonHerr>
           <Rotulo como="p" className="min-w-28 text-center tabular-nums">
             Hoja {abierta + 1} de {n}
           </Rotulo>
-          <BotonHerr etiqueta="Hoja siguiente" onClick={() => setAbierta(abierta + 1)} deshabilitado={abierta === n - 1}>
+          <BotonHerr etiqueta="Hoja siguiente" onClick={() => ir(abierta + 1)} deshabilitado={abierta === n - 1}>
             <ChevronRight className="size-4" />
           </BotonHerr>
         </div>
+        {salida && (
+          <>
+            <span className="mx-1 hidden h-6 w-px bg-renglon sm:block" aria-hidden />
+            {salida}
+          </>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -323,7 +378,7 @@ export default function EditorHoja({
                   <button
                     type="button"
                     ref={i === abierta ? miniActual : undefined}
-                    onClick={() => setAbierta(i)}
+                    onClick={() => ir(i)}
                     aria-current={i === abierta ? "page" : undefined}
                     aria-label={`Hoja ${i + 1}`}
                     className={`relative block w-full cursor-pointer rounded-sm ring-offset-2 ring-offset-papel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tapa ${i === abierta ? "ring-2 ring-tapa" : "opacity-70 hover:opacity-100"}`}
@@ -341,7 +396,7 @@ export default function EditorHoja({
           <div ref={escenarioRef} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-6">
             <div className="relative" style={{ width: anchoHoja || undefined }}>
               <div className="border border-renglon">
-                <Lamina hoja={hoja} src={grandes[hoja.indice]} refVista={vistaRef}>
+                <Lamina hoja={hoja} src={grandes[hoja.indice]} recortada={!recortando} refVista={vistaRef}>
                   {/* Capa para tocar la hoja (escribir) y la sombra de lo que queda afuera del recorte. */}
                   <div
                     className={`absolute inset-0 ${herramienta === "escribir" ? "cursor-text" : ""}`}
@@ -350,14 +405,14 @@ export default function EditorHoja({
                       else if (e.target === e.currentTarget) setElegido(null);
                     }}
                   />
-                  <Afuera r={recorteVista} fuerte={herramienta === "recortar"} />
+                  {recortando && <Afuera r={recorteVista} />}
                   {hoja.textos.map((t) => (
                     <TextoEditable
                       key={t.id}
                       t={t}
                       estilo={posTexto(t, hoja, v.ancho)}
                       elegido={elegido === t.id}
-                      bloqueado={herramienta === "recortar"}
+                      bloqueado={recortando}
                       onElegir={() => setElegido(t.id)}
                       onCambiar={(texto) => cambiarTexto(t.id, (x) => ({ ...x, texto }))}
                       onSoltar={() => {
@@ -366,7 +421,7 @@ export default function EditorHoja({
                       onArrastrar={(e) => arrastrarTexto(t, e)}
                     />
                   ))}
-                  {herramienta === "recortar" && <Marco r={recorteVista} onAsa={arrastrarAsa} onTecla={teclaRecorte} />}
+                  {recortando && <Marco r={recorteVista} onAsa={arrastrarAsa} onTecla={teclaRecorte} />}
                 </Lamina>
               </div>
               {!grandes[hoja.indice] && (
@@ -387,10 +442,10 @@ export default function EditorHoja({
   );
 }
 
-/** Lo que queda afuera del recorte, tapado: fuerte mientras se recorta, suave para ver cómo queda. */
-function Afuera({ r, fuerte }: { r: Rect; fuerte: boolean }) {
+/** Lo que queda afuera del recorte, oscurecido mientras se recorta. */
+function Afuera({ r }: { r: Rect }) {
   if (!recorteUtil(r)) return null;
-  const c = `pointer-events-none absolute ${fuerte ? "bg-tinta/45" : "bg-hoja/85"}`;
+  const c = "pointer-events-none absolute bg-tinta/45";
   return (
     <>
       <div className={c} style={{ left: 0, right: 0, top: 0, height: `${r.y * 100}%` }} />
@@ -493,13 +548,14 @@ function TextoEditable({
   );
 }
 
-function Alternar({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
+function Alternar({ activo, onClick, deshabilitado, children }: { activo: boolean; onClick: () => void; deshabilitado?: boolean; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={activo}
       onClick={onClick}
-      className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border-[1.5px] px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tapa ${
+      disabled={deshabilitado}
+      className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border-[1.5px] px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tapa disabled:cursor-not-allowed disabled:opacity-40 ${
         activo ? "border-tapa bg-tapa text-white" : "border-tapa text-tapa hover:bg-elegido"
       }`}
     >

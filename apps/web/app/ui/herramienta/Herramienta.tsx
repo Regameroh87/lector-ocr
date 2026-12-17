@@ -110,6 +110,27 @@ export default function Herramienta({
     };
   }, [pdfConHojas]);
 
+  // Ordenar y girar: el PDF se va armando solo (medio segundo después del último cambio), así en el editor
+  // «Compartir» lo tiene listo al tocarlo. `para` dice con qué hojas se armó.
+  const [previa, setPrevia] = useState<{ para: Hoja[]; r: Resultado } | null>(null);
+  useEffect(() => {
+    if (slug !== "ordenar-pdf" || !items[0] || !hojas.length) return;
+    let vivo = true;
+    const archivo = items[0].archivo;
+    const t = setTimeout(() => {
+      reordenar(archivo, hojas.map((x) => ({ indice: x.indice, giro: x.giro, recorte: x.recorte, textos: x.textos })))
+        .then((datos) => {
+          if (vivo) setPrevia({ para: hojas, r: { nombre: `${sinExtension(archivo.name)}-ordenado.pdf`, datos, tipo: "application/pdf", peso: datos.byteLength } });
+        })
+        .catch(() => {});
+    }, 500);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [slug, items, hojas]);
+  const salidaEditor = <SalidaEditor resultado={previa?.para === hojas ? previa.r : null} />;
+
   const arrastre = useArrastre(sumar);
   const ocupado = progreso !== null;
   const minimo = slug === "unir-pdf" ? 2 : 1;
@@ -245,6 +266,7 @@ export default function Herramienta({
           {CON_HOJAS.has(slug) && (slug === "ordenar-pdf" || modo === "elegir") && (
             <Hojas
               archivo={items[0].archivo}
+              salida={salidaEditor}
               hojas={hojas}
               setHojas={(f) => {
                 setResultado(null);
@@ -511,6 +533,7 @@ function OpcionesSeparar({ modo, setModo, hojas }: { modo: "cada" | "elegir"; se
 
 function Hojas({
   archivo,
+  salida,
   hojas,
   setHojas,
   ordenar,
@@ -518,6 +541,7 @@ function Hojas({
   setElegidas,
 }: {
   archivo: File;
+  salida: React.ReactNode;
   hojas: Hoja[];
   setHojas: React.Dispatch<React.SetStateAction<Hoja[]>>;
   ordenar: boolean;
@@ -550,7 +574,7 @@ function Hojas({
   const cambiar = (i: number, f: (h: Hoja) => Hoja) => setHojas((l) => l.map((x, k) => (k === i ? f(x) : x)));
 
   if (ordenar && abierta !== null)
-    return <EditorHoja archivo={archivo} hojas={hojas} abierta={Math.min(abierta, hojas.length - 1)} setAbierta={setAbierta} cambiar={cambiar} girar={girar} sacar={sacar} onCerrar={() => setAbierta(null)} />;
+    return <EditorHoja archivo={archivo} hojas={hojas} abierta={Math.min(abierta, hojas.length - 1)} setAbierta={setAbierta} cambiar={cambiar} girar={girar} sacar={sacar} onCerrar={() => setAbierta(null)} salida={salida} />;
 
   return (
     <div className="mt-6">
@@ -663,20 +687,19 @@ function archivosParaCompartir(r: Resultado): File[] {
   return (r.partes ?? [r]).map((p) => new File([p.datos as BlobPart], p.nombre, { type: p.tipo }));
 }
 
-function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { resultado: Resultado; onOtra: () => void; textoOtra: string; onMejor?: () => void; conLinkOtras: boolean }) {
-  const archivos = useMemo(() => archivosParaCompartir(r), [r]);
-  const tarjeta = useRef<HTMLDivElement>(null);
-  // Que se vea apenas está listo: con muchas hojas queda abajo de la pantalla.
-  useEffect(() => {
-    tarjeta.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [r]);
+/**
+ * Compartir abre el menú del sistema (Mail, WhatsApp, AirDrop…) con el archivo adjunto. Firefox de escritorio no lo
+ * tiene; Brave y algunos Chrome de escritorio dicen que sí y después lo rechazan: ahí se descarga y se avisa.
+ * Hay que llamarlo apenas se toca el botón: si antes se arma el PDF, Safari ya no deja compartir.
+ */
+function useCompartir(r: Resultado | null) {
+  const archivos = useMemo(() => (r ? archivosParaCompartir(r) : []), [r]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [fallo, setFallo] = useState(false);
-  // Compartir abre el menú del sistema (Mail, WhatsApp, AirDrop…) con el archivo adjunto. Firefox de escritorio no lo
-  // tiene; Brave y algunos Chrome de escritorio dicen que sí y después lo rechazan: ahí se descarga y se avisa.
-  const puedeCompartir = !fallo && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: archivos });
+  const puedeCompartir = !fallo && typeof navigator !== "undefined" && !!navigator.canShare && (!r || navigator.canShare({ files: archivos }));
 
   async function compartir() {
+    if (!r) return;
     setAviso(null);
     try {
       await navigator.share({ files: archivos });
@@ -693,6 +716,40 @@ function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { res
       );
     }
   }
+  return { puedeCompartir, compartir, aviso };
+}
+
+/** Compartir y Descargar en la barra del editor de hojas: usan el PDF que se va armando solo mientras se edita. */
+function SalidaEditor({ resultado: r }: { resultado: Resultado | null }) {
+  const { puedeCompartir, compartir, aviso } = useCompartir(r);
+  return (
+    <div className="relative flex items-center gap-2">
+      {puedeCompartir && (
+        <button type="button" onClick={() => void compartir()} disabled={!r} className={claseBoton("principal")}>
+          <Share2 className="size-4" aria-hidden />
+          Compartir
+        </button>
+      )}
+      <button type="button" onClick={() => r && descargar(r.datos, r.nombre, r.tipo)} disabled={!r} className={claseBoton(puedeCompartir ? "secundario" : "principal")}>
+        {r ? <Download className="size-4" aria-hidden /> : <Esquina />}
+        Descargar
+      </button>
+      {aviso && (
+        <p role="alert" className="absolute top-full right-0 z-10 mt-2 w-80 rounded-xl border border-renglon bg-papel p-3 text-sm text-aviso">
+          {aviso}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { resultado: Resultado; onOtra: () => void; textoOtra: string; onMejor?: () => void; conLinkOtras: boolean }) {
+  const tarjeta = useRef<HTMLDivElement>(null);
+  // Que se vea apenas está listo: con muchas hojas queda abajo de la pantalla.
+  useEffect(() => {
+    tarjeta.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [r]);
+  const { puedeCompartir, compartir, aviso } = useCompartir(r);
 
   return (
     <div ref={tarjeta} role="status" className="mt-8 max-w-4xl scroll-mb-6 rounded-2xl border-[1.5px] border-tapa bg-papel p-6">

@@ -232,7 +232,10 @@ export async function reordenar(archivo: File, hojas: ({ indice: number; giro: n
     if (recorteUtil(recorte)) {
       const a = aPdf({ x: recorte.x, y: recorte.y }, caja, rotacion);
       const b = aPdf({ x: recorte.x + recorte.w, y: recorte.y + recorte.h }, caja, rotacion);
-      hoja.setCropBox(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+      const nueva = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y)] as const;
+      // La hoja queda del tamaño del recorte: en pantalla (CropBox) y al imprimir (MediaBox).
+      hoja.setMediaBox(...nueva);
+      hoja.setCropBox(...nueva);
     }
     if (giro % 360) hoja.setRotation(degrees((rotacion + giro) % 360));
     destino.addPage(hoja);
