@@ -56,6 +56,7 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
       <Stack.Screen name="controlar/[id]" options={{ title: "Controlar mercadería" }} />
       <Stack.Screen name="escanear" options={{ title: "Escanear", headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
+      <Stack.Screen name="enviar" options={{ title: "Enviar a la compu", statusBarStyle: "light" }} />
       <Stack.Screen name="ingresar" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="cuit" options={{ headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="planes" options={{ headerShown: false, statusBarStyle: "light" }} />

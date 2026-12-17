@@ -2,7 +2,7 @@
 
 export const RESPONSABLE = "Rodrigo Gamero";
 export const CONTACTO_EMAIL = "papelito@rodrigogamero.com";
-export const ACTUALIZADA = "11 de diciembre de 2026";
+export const ACTUALIZADA = "17 de diciembre de 2026";
 
 const ASUNTO_BORRADO = "Eliminar mi cuenta de Papelito";
 const CUERPO_BORRADO =

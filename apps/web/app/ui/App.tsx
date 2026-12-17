@@ -26,6 +26,7 @@ import { TIPO_TXT, marcaDe, nombreFila, numeroComprobante, paginasTxt, type Fila
 import ListaDocumentos, { contarFiltros, pasaFiltro, type Filtro } from "./ListaDocumentos";
 import { Rotulo, claseBotonTapa } from "./libreta";
 import { Tapa } from "./Tapa";
+import { BotonTelefono, PanelTelefono } from "./Telefono";
 import { olvidarArchivos, verArchivos } from "@/lib/herramientas/descargar";
 import { tomarGuardados } from "@/lib/client/guardados";
 import { guardarLote, traerLote } from "./lote";
@@ -363,6 +364,8 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
     [actualizar, encolarExtraccion],
   );
 
+  const [telefono, setTelefono] = useState(false);
+
   const agregar = (files: FileList | File[]) => {
     const nuevas: Fila[] = Array.from(files)
       .filter(sePuedeLeer)
@@ -555,6 +558,7 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
                 />
               </label>
             )}
+            {filas.length > 0 && !telefono && <BotonTelefono sobre="tapa" onClick={() => setTelefono(true)} />}
             {pendientes.length > 0 && (
               <button onClick={extraerPendientes} className={claseBotonTapa("secundario")}>
                 <Play className="size-4" aria-hidden />
@@ -606,6 +610,14 @@ export default function App({ modelos, modeloInicial }: { modelos: ModeloConfig[
           <AlertTriangle className="size-4 shrink-0" aria-hidden />
           Modelo gratis: tiene límites de uso y el proveedor puede guardar lo que se le manda. No lo uses con facturas de terceros.
         </p>
+      )}
+
+      {telefono && (
+        <section aria-label="Pasar archivos desde el teléfono" className="con-margen max-h-[70dvh] shrink-0 overflow-y-auto border-b-[3px] border-tapa bg-hoja">
+          <div className="max-w-3xl py-6 pr-4 pl-20 sm:pr-12">
+            <PanelTelefono onArchivo={(f) => agregar([f])} onCerrar={() => setTelefono(false)} queAcepta="el PDF o la foto del comprobante" />
+          </div>
+        </section>
       )}
 
       {filas.length === 0 ? (

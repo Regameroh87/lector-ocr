@@ -15,6 +15,7 @@ import { useCantidadGuardada } from "@/app/ui/lote";
 import Herramienta from "@/app/ui/herramienta/Herramienta";
 import { claseBoton } from "@/app/ui/libreta";
 import { useArrastre, CapaSoltar } from "@/app/ui/soltar";
+import { BotonTelefono, PanelTelefono } from "@/app/ui/Telefono";
 
 const TIPO_TXT: Record<Tipo, string> = { pdf: "PDF", imagen: "Imagen", word: "Word", planilla: "Planilla", texto: "Texto" };
 const ACEPTA_TODO = "application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt";
@@ -24,6 +25,7 @@ export default function ZonaPortada() {
   const [elegida, setElegida] = useState<string | null>(null);
   const [archivos, setArchivos] = useState<{ archivo: File; tipo: Tipo }[]>([]);
   const [rechazados, setRechazados] = useState<string[]>([]);
+  const [telefono, setTelefono] = useState(false);
 
   function sumar(lista: FileList | File[]) {
     const nuevos: { archivo: File; tipo: Tipo }[] = [];
@@ -43,6 +45,7 @@ export default function ZonaPortada() {
   const soltados = archivos.map((a) => ({ nombre: a.archivo.name, tipo: a.tipo }));
 
   function usar(slug: string) {
+    setTelefono(false);
     setElegida(slug);
     zona.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -73,6 +76,10 @@ export default function ZonaPortada() {
                 }}
               />
             </div>
+          ) : telefono ? (
+            <div className="w-full max-w-3xl">
+              <PanelTelefono onArchivo={(f) => sumar([f])} onCerrar={() => setTelefono(false)} />
+            </div>
           ) : archivos.length === 0 ? (
             <>
               <ul className="flex flex-wrap justify-center gap-2" aria-label="Archivos que acepta">
@@ -86,7 +93,10 @@ export default function ZonaPortada() {
                 Unir, separar y comprimir PDF
               </h1>
               <p className="mt-1 max-w-[52ch] text-base leading-7 text-balance text-lapiz">Arrastrá tus archivos acá o elegilos. También pasa Word, Excel y fotos a PDF.</p>
-              <BotonElegir onElegir={sumar} />
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <BotonElegir onElegir={sumar} />
+                <BotonTelefono grande onClick={() => setTelefono(true)} />
+              </div>
               <p className="mt-5 text-sm text-lapiz">
                 <strong className="font-semibold text-ok">Gratis y sin cuenta.</strong> Tus archivos no salen de tu compu.
               </p>
@@ -123,8 +133,9 @@ export default function ZonaPortada() {
                 ))}
               </ul>
               <p className="mt-4 text-[15px] text-tinta">Elegí abajo qué hacer con {archivos.length === 1 ? "él" : "ellos"}. Las herramientas marcadas sirven para lo que soltaste.</p>
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap items-center gap-3">
                 <BotonElegir onElegir={sumar} secundario />
+                <BotonTelefono onClick={() => setTelefono(true)} />
               </div>
             </div>
           )}
@@ -277,7 +288,7 @@ function BotonElegir({ onElegir, secundario }: { onElegir: (f: FileList) => void
     <label
       className={claseBoton(
         secundario ? "secundario" : "principal",
-        `${secundario ? "" : "mt-7 h-14 rounded-2xl px-7 text-base"} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tapa`,
+        `${secundario ? "" : "h-14 rounded-2xl px-7 text-base"} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tapa`,
       )}
     >
       <Upload className={secundario ? "size-4" : "size-5"} aria-hidden />

@@ -18,6 +18,9 @@ const esPublica = createRouteMatcher([
   "/api/mercadopago",
   "/api/clerk",
   "/legal(.*)",
+  // "Usar el teléfono": la página que abre el teléfono y su API (sin cuenta, como las herramientas).
+  "/pasar(.*)",
+  "/api/pasar(.*)",
   "/",
   ...HERRAMIENTAS,
   "/robots.txt",

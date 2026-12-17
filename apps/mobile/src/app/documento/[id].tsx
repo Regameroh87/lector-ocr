@@ -112,6 +112,7 @@ export default function DocumentoPantalla() {
   async function menu() {
     const que = await elegir(titulo(doc!), [
       { texto: "Renombrar", valor: "renombrar" as const },
+      { texto: "Enviar a la compu", detalle: "Escaneás el código de Papelito en la compu", valor: "compu" as const },
       { texto: "Mover a carpeta", detalle: carpetaActual ?? "Ninguna", valor: "mover" as const },
       { texto: "Cambiar tipo", detalle: doc!.tipo.nombre, valor: "tipo" as const },
       ...(doc!.paginas.length > 1 ? [{ texto: "Elegir hojas", detalle: "Para mover, sacar o separar", valor: "elegir" as const }] : []),
@@ -121,7 +122,8 @@ export default function DocumentoPantalla() {
     ]);
     if (que === "renombrar") {
       await renombrar();
-    } else if (que === "mover") await moverACarpeta([doc!.id]);
+    } else if (que === "compu") router.push({ pathname: "/enviar", params: { ids: doc!.id } });
+    else if (que === "mover") await moverACarpeta([doc!.id]);
     else if (que === "tipo") await cambiarTipo();
     else if (que === "elegir") setElegidas(new Set());
     else if (que === "separar") await separar();

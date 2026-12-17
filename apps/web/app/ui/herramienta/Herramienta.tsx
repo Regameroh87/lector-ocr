@@ -10,6 +10,7 @@ import { descargar, olvidarArchivos, sinExtension, textoPeso, verArchivos, zip }
 import { ErrorHerramienta, NIVELES, abrirParaDibujar, aJpg, comprimir, contarHojas, imagenHoja, reordenar, separar, unir, type Nivel } from "@/lib/herramientas/pdf";
 import { Esquina, claseBoton } from "../libreta";
 import { CapaSoltar, useArrastre } from "../soltar";
+import { BotonTelefono, PanelTelefono } from "../Telefono";
 import EditorHoja, { Lamina, type Hoja } from "./EditorHoja";
 
 type Item = { id: number; archivo: File; tipo: Tipo; hojas?: number };
@@ -53,6 +54,7 @@ export default function Herramienta({
   const [modo, setModo] = useState<"cada" | "elegir">("cada");
   const [hojas, setHojas] = useState<Hoja[]>([]);
   const [elegidas, setElegidas] = useState<Set<number>>(new Set());
+  const [telefono, setTelefono] = useState(false);
 
   function sumar(lista: FileList | File[]) {
     setError(null);
@@ -183,6 +185,8 @@ export default function Herramienta({
   };
 
   const sustantivo = h.acepta[0] === "imagen" ? "fotos" : h.acepta[0] === "word" ? "el documento" : h.acepta[0] === "planilla" ? "la planilla" : deAUno ? "el PDF" : "los PDF";
+  // Lo que llega del teléfono entra como si lo hubieran elegido acá.
+  const panelTelefono = <PanelTelefono onArchivo={(f) => sumar([f])} onCerrar={() => setTelefono(false)} queAcepta={sustantivo === "fotos" ? "las fotos" : sustantivo} />;
 
   return (
     <div {...(enPortada ? {} : arrastre.props)} className={enPortada ? "w-full text-left" : "pr-4 pb-16 pl-20 sm:pr-12"}>
@@ -195,15 +199,22 @@ export default function Herramienta({
           </button>
         </div>
       )}
+      {/* El panel del teléfono queda siempre en el mismo lugar: si se moviera, se armaría otra conexión. */}
+      {telefono && <div className={`relative z-[2] max-w-4xl rounded-[20px] border-2 border-dashed border-tapa bg-papel px-6 py-8 sm:px-10 ${items.length ? "mb-6" : ""}`}>{panelTelefono}</div>}
       {items.length === 0 ? (
-        <div className="relative z-[2] flex min-h-72 max-w-4xl flex-col items-start justify-center rounded-[20px] border-2 border-dashed border-tapa bg-papel px-6 py-10 sm:px-10">
-          <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa sm:text-4xl">Soltá {sustantivo} acá</h2>
-          <p className="mt-2 max-w-[56ch] text-base leading-7 text-lapiz">Elegilos desde tu compu o arrastralos a cualquier parte de esta página.</p>
-          <Elegir accept={acceptDe(h.acepta)} varios={!deAUno} onElegir={sumar} grande texto={h.acepta[0] === "imagen" ? "Elegir fotos" : h.acepta[0] === "pdf" ? (deAUno ? "Elegir PDF" : "Elegir los PDF") : "Elegir archivo"} />
-          <p className="mt-5 text-sm text-lapiz">
-            <strong className="font-semibold text-ok">Gratis y sin cuenta.</strong> Tus archivos no salen de tu compu.
-          </p>
-        </div>
+        !telefono && (
+          <div className="relative z-[2] flex min-h-72 max-w-4xl flex-col items-start justify-center rounded-[20px] border-2 border-dashed border-tapa bg-papel px-6 py-10 sm:px-10">
+            <h2 className="font-cond text-[28px] leading-tight font-bold tracking-[-0.01em] text-tapa sm:text-4xl">Soltá {sustantivo} acá</h2>
+            <p className="mt-2 max-w-[56ch] text-base leading-7 text-lapiz">Elegilos desde tu compu o arrastralos a cualquier parte de esta página.</p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Elegir accept={acceptDe(h.acepta)} varios={!deAUno} onElegir={sumar} grande texto={h.acepta[0] === "imagen" ? "Elegir fotos" : h.acepta[0] === "pdf" ? (deAUno ? "Elegir PDF" : "Elegir los PDF") : "Elegir archivo"} />
+              <BotonTelefono grande onClick={() => setTelefono(true)} />
+            </div>
+            <p className="mt-5 text-sm text-lapiz">
+              <strong className="font-semibold text-ok">Gratis y sin cuenta.</strong> Tus archivos no salen de tu compu.
+            </p>
+          </div>
+        )
       ) : (
         <div className="max-w-4xl">
           <ul className="border-t border-renglon" aria-label="Archivos elegidos">
@@ -238,9 +249,10 @@ export default function Herramienta({
             ))}
           </ul>
 
-          {!deAUno && (
-            <div className="flex min-h-16 items-center">
+          {!deAUno && !telefono && (
+            <div className="flex min-h-16 flex-wrap items-center gap-3">
               <Elegir accept={acceptDe(h.acepta)} varios onElegir={sumar} texto={slug === "unir-pdf" && items.length < 2 ? "Sumar otro PDF" : "Sumar más archivos"} />
+              <BotonTelefono onClick={() => setTelefono(true)} />
             </div>
           )}
 
@@ -436,7 +448,7 @@ async function procesar(
 function Elegir({ accept, varios, onElegir, texto, grande }: { accept: string; varios: boolean; onElegir: (f: FileList) => void; texto: string; grande?: boolean }) {
   return (
     <label
-      className={claseBoton(grande ? "principal" : "secundario", `${grande ? "mt-6 h-14 rounded-2xl px-7 text-base" : ""} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tapa`)}
+      className={claseBoton(grande ? "principal" : "secundario", `${grande ? "h-14 rounded-2xl px-7 text-base" : ""} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tapa`)}
     >
       <Upload className={grande ? "size-5" : "size-4"} aria-hidden />
       {texto}

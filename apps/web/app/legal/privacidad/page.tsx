@@ -32,6 +32,13 @@ export default function Privacidad() {
           documentos, las fotos y los datos leídos quedan guardados en tu teléfono.
         </li>
         <li>
+          <strong>Archivos que pasás del teléfono a la compu.</strong> Si usás «Usar el teléfono», el teléfono cifra
+          cada archivo con una clave que solo tiene tu compu (va en el código QR y nunca llega a nuestro servidor).
+          El servidor guarda esos pedazos cifrados, que no puede abrir, hasta que tu compu los retira: se borran en
+          ese momento o, como mucho, a los 15 minutos. Para evitar abusos anotamos un resumen irreversible (hash) de
+          la dirección IP que abre cada conexión, no la dirección.
+        </li>
+        <li>
           <strong>Plantillas.</strong> Si creás una plantilla de lectura (qué datos sacar de un tipo de documento),
           se guarda en el servidor junto con tu cuenta.
         </li>

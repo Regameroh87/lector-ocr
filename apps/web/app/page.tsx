@@ -37,6 +37,10 @@ const PREGUNTAS = [
     r: "Sí, desde el navegador del teléfono. Y si escaneás papeles seguido, la app de Papelito para Android y iPhone hace lo mismo con la cámara.",
   },
   {
+    p: "¿Puedo pasar una foto del teléfono a la compu?",
+    r: "Sí. Tocá «Usar el teléfono», escaneá el código con la cámara y sacá la foto o elegí el archivo: aparece en la compu en unos segundos. Viaja cifrado con una clave que solo tiene tu compu, y se borra del servidor apenas llega.",
+  },
+  {
     p: "¿Qué es leer facturas con Papelito?",
     r: "Le pasás una foto o un PDF de una factura, un ticket o un remito argentino y Papelito saca los datos: CUIT, fechas, importes, IVA por alícuota y CAE. Verifica la factura en ARCA y arma el Excel o el CSV. Eso sí pide cuenta; las primeras 10 lecturas son de regalo.",
   },

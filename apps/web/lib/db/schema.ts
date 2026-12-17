@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { TipoCampoPersonalizado } from "@lector/core/campos";
 import type { ConfigColumnas } from "../export";
 
@@ -107,3 +107,46 @@ export const ajustes = pgTable("ajustes", {
   actualizadoPor: text("actualizado_por"),
   actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * "Usar el teléfono": una conexión entre la compu (que muestra el QR) y un teléfono. Dura pocos minutos
+ * y se borra con todo lo que tenga al cerrarla, al vencer o cuando la compu arma otra.
+ */
+export const pasarSesiones = pgTable(
+  "pasar_sesiones",
+  {
+    codigo: text("codigo").primaryKey(),
+    expira: timestamp("expira", { withTimezone: true }).notNull(),
+    /** Cuándo abrió el link el teléfono (para que la compu muestre "Teléfono conectado"). */
+    conectado: timestamp("conectado", { withTimezone: true }),
+    /** Hash de la IP que la creó, para frenar abusos (no se guarda la IP). */
+    ip: text("ip").notNull(),
+    /** Bytes cifrados recibidos en total (tope MAX_BYTES_SESION). */
+    bytes: integer("bytes").notNull().default(0),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pasar_sesiones_ip_idx").on(t.ip, t.creadaEn), index("pasar_sesiones_expira_idx").on(t.expira)],
+);
+
+/**
+ * Los pedazos de archivo que mandó el teléfono, cifrados con una clave que el servidor no conoce. Se borran
+ * apenas la compu los retira.
+ */
+export const pasarPartes = pgTable(
+  "pasar_partes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    codigo: text("codigo")
+      .notNull()
+      .references(() => pasarSesiones.codigo, { onDelete: "cascade" }),
+    archivo: text("archivo").notNull(),
+    parte: integer("parte").notNull(),
+    total: integer("total").notNull(),
+    /** Nombre, tipo y tamaño, cifrados (solo en la parte 0). */
+    meta: text("meta"),
+    /** base64 del pedazo cifrado. */
+    datos: text("datos").notNull(),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pasar_partes_codigo_idx").on(t.codigo, t.creadaEn)],
+);
