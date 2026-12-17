@@ -58,7 +58,19 @@ export default function ZonaPortada() {
                 key={herramienta.slug}
                 slug={herramienta.slug}
                 archivos={archivos.filter((a) => herramienta.acepta.includes(a.tipo)).map((a) => a.archivo)}
-                enPortada={{ onVolver: () => setElegida(null) }}
+                enPortada={{
+                  onVolver: () => setElegida(null),
+                  // Lo que se elige dentro de la herramienta queda cargado para la siguiente.
+                  onSumar: (lista) =>
+                    setArchivos((a) => [
+                      ...a,
+                      ...lista.filter((f) => !a.some((x) => x.archivo === f)).flatMap((archivo) => {
+                        const tipo = tipoDe(archivo);
+                        return tipo ? [{ archivo, tipo }] : [];
+                      }),
+                    ]),
+                  onQuitar: (lista) => setArchivos((a) => a.filter((x) => !lista.includes(x.archivo))),
+                }}
               />
             </div>
           ) : archivos.length === 0 ? (

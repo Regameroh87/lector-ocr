@@ -4,15 +4,15 @@
 // miniaturas), las opciones y el botón. Todo pasa en el navegador; el resultado se descarga solo.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, FileText, RotateCcw, RotateCw, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, FileText, PencilLine, RotateCcw, RotateCw, Trash2, Upload, X } from "lucide-react";
 import { acceptDe, porSlug, tipoDe, type Tipo } from "@/lib/herramientas/catalogo";
 import { descargar, olvidarArchivos, sinExtension, textoPeso, verArchivos, zip } from "@/lib/herramientas/descargar";
-import { ErrorHerramienta, NIVELES, abrirParaDibujar, aJpg, comprimir, contarHojas, miniatura, reordenar, separar, unir, type Nivel } from "@/lib/herramientas/pdf";
+import { ErrorHerramienta, NIVELES, abrirParaDibujar, aJpg, comprimir, contarHojas, imagenHoja, reordenar, separar, unir, type Nivel } from "@/lib/herramientas/pdf";
 import { Esquina, claseBoton } from "../libreta";
 import { CapaSoltar, useArrastre } from "../soltar";
+import EditorHoja, { Lamina, type Hoja } from "./EditorHoja";
 
 type Item = { id: number; archivo: File; tipo: Tipo; hojas?: number };
-type Hoja = { indice: number; giro: number; url?: string };
 type Resultado = { nombre: string; datos: Blob | Uint8Array; tipo: string; peso: number; antes?: number; nota?: string };
 
 let siguienteId = 1;
@@ -28,7 +28,16 @@ function pesoDe(d: Blob | Uint8Array) {
  * `enPortada`: la herramienta se abre dentro de la portada con lo que soltaron ahí, sin cambiar de página.
  * Las que no piden decidir nada (todas menos separar y ordenar) arrancan solas.
  */
-export default function Herramienta({ slug, archivos, enPortada }: { slug: string; archivos?: File[]; enPortada?: { onVolver: () => void } }) {
+export default function Herramienta({
+  slug,
+  archivos,
+  enPortada,
+}: {
+  slug: string;
+  archivos?: File[];
+  /** En la portada, lo que se suma o se saca acá también queda allá, para usarlo con otra herramienta. */
+  enPortada?: { onVolver: () => void; onSumar: (archivos: File[]) => void; onQuitar: (archivos: File[]) => void };
+}) {
   const h = porSlug(slug)!;
   const deAUno = DE_A_UNO.has(slug);
   // Lo que se soltó en la portada, si llegaron desde ahí.
@@ -49,6 +58,8 @@ export default function Herramienta({ slug, archivos, enPortada }: { slug: strin
     const { nuevos, aviso } = filtrar(lista, slug);
     setAviso(aviso);
     if (!nuevos.length) return;
+    if (deAUno) enPortada?.onQuitar(items.map((x) => x.archivo));
+    enPortada?.onSumar(nuevos.map((x) => x.archivo));
     setItems((a) => (deAUno ? nuevos : [...a, ...nuevos]));
   }
 
@@ -80,11 +91,11 @@ export default function Herramienta({ slug, archivos, enPortada }: { slug: strin
       try {
         const { doc, cerrar } = await abrirParaDibujar(pdfConHojas);
         if (!vivo) return void cerrar();
-        setHojas(Array.from({ length: doc.numPages }, (_, i) => ({ indice: i, giro: 0 })));
+        setHojas(Array.from({ length: doc.numPages }, (_, i) => ({ indice: i, giro: 0, textos: [] })));
         for (let n = 1; n <= doc.numPages && vivo; n++) {
-          const url = await miniatura(doc, n);
+          const { url, ancho, alto } = await imagenHoja(doc, n, 320);
           urls.push(url);
-          if (vivo) setHojas((l) => l.map((x) => (x.indice === n - 1 ? { ...x, url } : x)));
+          if (vivo) setHojas((l) => l.map((x) => (x.indice === n - 1 ? { ...x, url, ancho, alto } : x)));
         }
         await cerrar();
       } catch (e) {
@@ -196,6 +207,7 @@ export default function Herramienta({ slug, archivos, enPortada }: { slug: strin
                 <BotonIcono etiqueta={`Quitar ${it.archivo.name}`} onClick={() => {
                     setResultado(null);
                     setItems((l) => l.filter((x) => x.id !== it.id));
+                    enPortada?.onQuitar([it.archivo]);
                   }} deshabilitado={ocupado}>
                   <X className="size-4" />
                 </BotonIcono>
@@ -230,6 +242,7 @@ export default function Herramienta({ slug, archivos, enPortada }: { slug: strin
           )}
           {CON_HOJAS.has(slug) && (slug === "ordenar-pdf" || modo === "elegir") && (
             <Hojas
+              archivo={items[0].archivo}
               hojas={hojas}
               setHojas={(f) => {
                 setResultado(null);
@@ -346,7 +359,7 @@ async function procesar(
     }
     case "ordenar-pdf": {
       o.setProgreso("Guardando…");
-      const datos = await reordenar(items[0].archivo, o.hojas.map((x) => ({ indice: x.indice, giro: x.giro })));
+      const datos = await reordenar(items[0].archivo, o.hojas.map((x) => ({ indice: x.indice, giro: x.giro, recorte: x.recorte, textos: x.textos })));
       return pdf(datos, `${primero}-ordenado.pdf`);
     }
     case "comprimir-pdf": {
@@ -496,12 +509,14 @@ function OpcionesSeparar({ modo, setModo, hojas }: { modo: "cada" | "elegir"; se
 }
 
 function Hojas({
+  archivo,
   hojas,
   setHojas,
   ordenar,
   elegidas,
   setElegidas,
 }: {
+  archivo: File;
   hojas: Hoja[];
   setHojas: React.Dispatch<React.SetStateAction<Hoja[]>>;
   ordenar: boolean;
@@ -509,6 +524,7 @@ function Hojas({
   setElegidas: React.Dispatch<React.SetStateAction<Set<number>>>;
 }) {
   const arrastrada = useRef<number | null>(null);
+  const [abierta, setAbierta] = useState<number | null>(null);
   if (!hojas.length)
     return (
       <p className="mt-6 inline-flex items-center gap-2 text-sm text-lapiz" role="status">
@@ -526,24 +542,32 @@ function Hojas({
       return c;
     });
   const girar = (i: number, d: number) => setHojas((l) => l.map((x, k) => (k === i ? { ...x, giro: (x.giro + d + 360) % 360 } : x)));
-  const sacar = (i: number) => setHojas((l) => (l.length > 1 ? l.filter((_, k) => k !== i) : l));
+  const sacar = (i: number) => {
+    setHojas((l) => (l.length > 1 ? l.filter((_, k) => k !== i) : l));
+    if (abierta !== null && abierta >= hojas.length - 1) setAbierta(Math.max(0, hojas.length - 2));
+  };
+  const cambiar = (i: number, f: (h: Hoja) => Hoja) => setHojas((l) => l.map((x, k) => (k === i ? f(x) : x)));
+
+  if (ordenar && abierta !== null)
+    return <EditorHoja archivo={archivo} hojas={hojas} abierta={Math.min(abierta, hojas.length - 1)} setAbierta={setAbierta} cambiar={cambiar} girar={girar} sacar={sacar} onCerrar={() => setAbierta(null)} />;
 
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-renglon pb-3">
         <p className="font-cond text-sm font-bold tracking-[0.05em] text-tapa uppercase">{ordenar ? "Hojas" : "Tocá las hojas que querés sacar"}</p>
         <p className="text-[13px] text-lapiz tabular-nums">
-          {ordenar ? `${hojas.length} ${hojas.length === 1 ? "hoja" : "hojas"} · arrastralas para cambiar el orden` : `${elegidas.size} de ${hojas.length} elegidas`}
+          {ordenar ? `${hojas.length} ${hojas.length === 1 ? "hoja" : "hojas"} · arrastralas para cambiar el orden; tocá una para recortarla o escribirle` : `${elegidas.size} de ${hojas.length} elegidas`}
         </p>
       </div>
-      <ol className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-x-3 gap-y-6 sm:gap-x-4">
+      <ol className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-3 gap-y-6 sm:gap-x-4">
         {hojas.map((hj, i) => {
           const on = elegidas.has(hj.indice);
           const papel = (
             <span className={`flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md border bg-papel p-1.5 ${on ? "border-tapa ring-2 ring-tapa" : "border-renglon"}`}>
               {hj.url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={hj.url} alt="" className="max-h-full max-w-full object-contain transition-transform duration-200" style={{ transform: `rotate(${hj.giro}deg)${hj.giro % 180 ? " scale(0.75)" : ""}` }} />
+                <span className="block border border-renglon" style={encuadre(hj)}>
+                  <Lamina hoja={hj} recortada />
+                </span>
               ) : (
                 <Esquina />
               )}
@@ -570,7 +594,9 @@ function Hojas({
               className={ordenar ? "cursor-grab active:cursor-grabbing" : ""}
             >
               {ordenar ? (
-                papel
+                <button type="button" onClick={() => setAbierta(i)} aria-label={`Abrir la hoja ${hj.indice + 1} en grande`} className="block w-full cursor-pointer rounded-md hover:[&>span]:border-tapa focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tapa">
+                  {papel}
+                </button>
               ) : (
                 <button
                   type="button"
@@ -611,6 +637,9 @@ function Hojas({
                     </BotonIcono>
                     <BotonIcono etiqueta={`Girar la hoja ${hj.indice + 1} a la derecha`} onClick={() => girar(i, 90)} chico>
                       <RotateCw className="size-4" />
+                    </BotonIcono>
+                    <BotonIcono etiqueta={`Recortar o escribir en la hoja ${hj.indice + 1}`} onClick={() => setAbierta(i)} chico>
+                      <PencilLine className="size-4" />
                     </BotonIcono>
                     <BotonIcono etiqueta={`Sacar la hoja ${hj.indice + 1}`} onClick={() => sacar(i)} deshabilitado={hojas.length === 1} chico>
                       <Trash2 className="size-4" />
@@ -665,4 +694,12 @@ function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { res
       </div>
     </div>
   );
+}
+
+/** La hoja entra entera en la caja 3:4 de la miniatura, por lo ancho o por lo alto. */
+function encuadre(h: Hoja): React.CSSProperties {
+  const recorte = h.recorte && (h.recorte.w < 0.996 || h.recorte.h < 0.996) ? h.recorte : { w: 1, h: 1 };
+  const [a, b] = h.giro % 180 ? [h.alto ?? 842, h.ancho ?? 595] : [h.ancho ?? 595, h.alto ?? 842];
+  const [rw, rh] = h.giro % 180 ? [recorte.h, recorte.w] : [recorte.w, recorte.h];
+  return (a * rw) / (b * rh) >= 3 / 4 ? { width: "100%" } : { height: "100%", aspectRatio: `${a * rw} / ${b * rh}` };
 }

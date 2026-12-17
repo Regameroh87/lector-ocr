@@ -1,7 +1,8 @@
 // Las herramientas PDF, en el navegador: nada se sube. pdf-lib arma y corta los PDF; pdf.js dibuja las hojas
 // cuando hace falta una imagen (miniaturas, comprimir, PDF a JPG). Mismos criterios que la app (apps/mobile/src/lib/pdf.ts).
-import { PDFDocument, degrees } from "@cantoo/pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb } from "@cantoo/pdf-lib";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { aPdf, normalizarGiro, recorteUtil, type Edicion } from "./edicion";
 
 /** Lado largo de la hoja de una foto, en puntos: como un A4 (lo mismo que la app). */
 const LADO_HOJA = 842;
@@ -90,10 +91,15 @@ async function dibujar(doc: PDFDocumentProxy, n: number, maxLado: number, giroEx
 
 /** Miniatura de una hoja como object URL (revocarla al dejar de usarla). */
 export async function miniatura(doc: PDFDocumentProxy, n: number, maxLado = 320): Promise<string> {
-  const { lienzo: c } = await dibujar(doc, n, maxLado);
-  const b = await aBlob(c, "image/jpeg", 0.8);
+  return (await imagenHoja(doc, n, maxLado)).url;
+}
+
+/** Una hoja como object URL, con su tamaño en puntos tal como se ve (con el giro que trae el PDF). */
+export async function imagenHoja(doc: PDFDocumentProxy, n: number, maxLado: number, calidad = 0.8): Promise<{ url: string; ancho: number; alto: number }> {
+  const { lienzo: c, ancho, alto } = await dibujar(doc, n, maxLado);
+  const b = await aBlob(c, "image/jpeg", calidad);
   c.width = c.height = 0;
-  return URL.createObjectURL(b);
+  return { url: URL.createObjectURL(b), ancho, alto };
 }
 
 // ---------- Fotos ----------
@@ -192,14 +198,43 @@ export async function separar(archivo: File, grupos: number[][]): Promise<Uint8A
   return partes;
 }
 
-/** Ordenar y girar: las hojas en el orden dado, cada una con su giro extra (0, 90, 180, 270). Sin recomprimir. */
-export async function reordenar(archivo: File, hojas: { indice: number; giro: number }[]): Promise<Uint8Array> {
+/**
+ * Ordenar y girar: las hojas en el orden dado, cada una con su giro extra (0, 90, 180, 270), su recorte y sus textos.
+ * Sin recomprimir: el recorte cambia la parte visible de la hoja (CropBox) y el texto se escribe encima.
+ */
+export async function reordenar(archivo: File, hojas: ({ indice: number; giro: number } & Partial<Edicion>)[]): Promise<Uint8Array> {
   const origen = await cargar(archivo);
   const destino = await PDFDocument.create();
   const copiadas = await destino.copyPages(origen, hojas.map((h) => h.indice));
+  const hayTexto = hojas.some((h) => h.textos?.some((t) => t.texto.trim()));
+  const fuente = hayTexto ? await destino.embedFont(StandardFonts.Helvetica) : null;
+  const letras = fuente ? new Set(fuente.getCharacterSet()) : null;
   copiadas.forEach((hoja, i) => {
-    const giro = hojas[i].giro % 360;
-    if (giro) hoja.setRotation(degrees((hoja.getRotation().angle + giro) % 360));
+    const { giro, recorte, textos } = hojas[i];
+    const rotacion = normalizarGiro(hoja.getRotation().angle);
+    const caja = hoja.getCropBox();
+    for (const t of textos ?? []) {
+      // Helvetica no tiene todos los caracteres (emojis, flechas): los que no están se cambian por un espacio.
+      const texto = [...t.texto].map((c) => (letras!.has(c.codePointAt(0)!) ? c : " ")).join("").trim();
+      if (!texto) continue;
+      const fi = ((rotacion + normalizarGiro(t.giro)) * Math.PI) / 180;
+      const arriba = aPdf({ x: t.x, y: t.y }, caja, rotacion);
+      const sube = fuente!.heightAtSize(t.tam, { descender: false });
+      hoja.drawText(texto, {
+        x: arriba.x + sube * Math.sin(fi),
+        y: arriba.y - sube * Math.cos(fi),
+        size: t.tam,
+        font: fuente!,
+        color: rgb(0.11, 0.14, 0.2),
+        rotate: degrees(rotacion + normalizarGiro(t.giro)),
+      });
+    }
+    if (recorteUtil(recorte)) {
+      const a = aPdf({ x: recorte.x, y: recorte.y }, caja, rotacion);
+      const b = aPdf({ x: recorte.x + recorte.w, y: recorte.y + recorte.h }, caja, rotacion);
+      hoja.setCropBox(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    }
+    if (giro % 360) hoja.setRotation(degrees((rotacion + giro) % 360));
     destino.addPage(hoja);
   });
   return destino.save();
