@@ -321,9 +321,15 @@ class HojasModule : Module() {
 }
 
 /**
- * Busca el papel: lo más claro de la foto (umbral de Otsu), la mancha clara más grande,
- * y sus 4 puntas. La confianza baja si la mancha no se parece a un cuadrilátero
- * o si ocupa casi toda la foto o muy poco.
+ * Busca el papel. Prueba varios cortes de "lo claro" (Otsu sobre toda la foto y Otsu otra vez dentro
+ * de lo claro), en brillo y en "blanco" (el menor de R, G y B: separa el papel de una mesa de madera o
+ * de color), y se queda con la mancha que más parece una hoja: un cuadrilátero lleno, entero dentro
+ * del cuadro y con borde (más clara adentro que afuera). Con un solo corte, algo oscuro en la foto (los
+ * zapatos, el piso) hacía que una mesa clara contara como papel junto con la hoja.
+ *
+ * `confianza` (0 a 1) baja si la mancha no se parece a un cuadrilátero, si ocupa casi toda la foto o
+ * muy poco, o si no tiene borde. `contraste`: cuánto más clara es la hoja justo adentro de su borde que
+ * justo afuera (0 a 255). `apoyo`: qué parte del borde se despega del fondo (0 a 1).
  */
 internal fun detectarPapel(bmp: Bitmap): Map<String, Any> {
   val w = bmp.width
@@ -331,19 +337,54 @@ internal fun detectarPapel(bmp: Bitmap): Map<String, Any> {
   val px = IntArray(w * h)
   bmp.getPixels(px, 0, w, 0, 0, w, h)
   val gris = IntArray(w * h) { i -> luminancia(px[i]) }
+  val blanco = IntArray(w * h) { i -> val c = px[i]; min(Color.red(c), min(Color.green(c), Color.blue(c))) }
+  val etiqueta = IntArray(w * h)
+  val pila = IntArray(w * h)
 
-  // Umbral de Otsu.
+  var mejor: Mancha? = null
+  for (canal in arrayOf(gris, blanco)) {
+    val primero = otsu(canal, 0) ?: continue
+    // Dentro de lo claro, otro corte: si lo claro era la mesa junto con la hoja, acá se separan.
+    val segundo = otsu(canal, primero.umbral + 1)
+    for (corte in listOfNotNull(primero, segundo)) {
+      for (m in manchas(canal, corte.umbral, w, h, etiqueta, pila, gris, blanco)) {
+        if (mejor == null || m.puntaje > mejor.puntaje) mejor = m
+      }
+    }
+  }
+
+  val todo = listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0)
+  val m = mejor ?: return mapOf("puntos" to todo, "confianza" to 0.0, "contraste" to 0.0, "apoyo" to 0.0)
+  // Si ocupa casi toda la foto, mejor no recortar.
+  val puntos = if (m.cubre > 0.96) todo else m.puntos
+  return mapOf("puntos" to puntos, "confianza" to m.confianza, "contraste" to m.contraste, "apoyo" to m.apoyo)
+}
+
+private class Corte(val umbral: Int)
+
+private class Mancha(
+  val puntos: List<Double>,
+  val confianza: Double,
+  /** Para elegir entre manchas: además de la confianza, que no siga fuera del cuadro y que no sea chica. */
+  val puntaje: Double,
+  val contraste: Double,
+  val apoyo: Double,
+  val cubre: Double
+)
+
+/** Umbral de Otsu entre los valores de `desde` para arriba; null si son muy pocos o no hay corte. */
+private fun otsu(canal: IntArray, desde: Int): Corte? {
   val hist = IntArray(256)
-  gris.forEach { hist[it]++ }
-  val total = gris.size
+  var total = 0
+  for (v in canal) if (v >= desde) { hist[v]++; total++ }
+  if (total < canal.size * 0.04) return null
   var suma = 0.0
-  for (i in 0 until 256) suma += i * hist[i].toDouble()
+  for (i in desde until 256) suma += i * hist[i].toDouble()
   var sumaB = 0.0
   var pesoB = 0
   var mejor = 0.0
-  var umbral = 128
-  var contraste = 0.0
-  for (t in 0 until 256) {
+  var umbral = -1
+  for (t in desde until 256) {
     pesoB += hist[t]
     if (pesoB == 0) continue
     val pesoF = total - pesoB
@@ -355,19 +396,24 @@ internal fun detectarPapel(bmp: Bitmap): Map<String, Any> {
     if (entre > mejor) {
       mejor = entre
       umbral = t
-      contraste = mF - mB
     }
   }
+  return if (umbral < 0) null else Corte(umbral)
+}
 
-  // Mancha clara más grande (vecinos de a 4).
-  val etiqueta = IntArray(w * h)
-  val pila = IntArray(w * h)
-  var mayor = 0
-  var mayorTam = 0
+/**
+ * Las manchas más claras que `umbral` (vecinos de a 4): las 3 más grandes que pasen el 3 % de la foto
+ * (las demás son letras, vetas de la mesa o reflejos), con sus puntas y cuánto parecen una hoja.
+ */
+private fun manchas(canal: IntArray, umbral: Int, w: Int, h: Int, etiqueta: IntArray, pila: IntArray, gris: IntArray, blanco: IntArray): List<Mancha> {
+  val n = w * h
+  etiqueta.fill(0)
+  var tams = IntArray(1024)
   var actual = 0
-  for (inicio in 0 until w * h) {
-    if (gris[inicio] <= umbral || etiqueta[inicio] != 0) continue
+  for (inicio in 0 until n) {
+    if (canal[inicio] <= umbral || etiqueta[inicio] != 0) continue
     actual++
+    if (actual >= tams.size) tams = tams.copyOf(tams.size * 2)
     var tope = 0
     var tam = 0
     pila[tope++] = inicio
@@ -377,53 +423,136 @@ internal fun detectarPapel(bmp: Bitmap): Map<String, Any> {
       tam++
       val x = p % w
       val y = p / w
-      if (x > 0) { val q = p - 1; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
-      if (x < w - 1) { val q = p + 1; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
-      if (y > 0) { val q = p - w; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
-      if (y < h - 1) { val q = p + w; if (etiqueta[q] == 0 && gris[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+      if (x > 0) { val q = p - 1; if (etiqueta[q] == 0 && canal[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+      if (x < w - 1) { val q = p + 1; if (etiqueta[q] == 0 && canal[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+      if (y > 0) { val q = p - w; if (etiqueta[q] == 0 && canal[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
+      if (y < h - 1) { val q = p + w; if (etiqueta[q] == 0 && canal[q] > umbral) { etiqueta[q] = actual; pila[tope++] = q } }
     }
-    if (tam > mayorTam) {
-      mayorTam = tam
-      mayor = actual
-    }
+    tams[actual] = tam
   }
-
-  val todo = listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0)
-  if (mayor == 0) return mapOf("puntos" to todo, "confianza" to 0.0, "contraste" to contraste)
+  val elegidas = (1..actual).filter { tams[it] >= n * 0.03 }.sortedByDescending { tams[it] }.take(3)
+  if (elegidas.isEmpty()) return emptyList()
+  val indice = IntArray(actual + 1) { -1 }
+  elegidas.forEachIndexed { j, l -> indice[l] = j }
 
   // Puntas: arriba-izq (min x+y), arriba-der (max x-y), abajo-der (max x+y), abajo-izq (min x-y).
-  var ai = 0; var ad = 0; var bd = 0; var bi = 0
-  var minS = Int.MAX_VALUE; var maxD = Int.MIN_VALUE; var maxS = Int.MIN_VALUE; var minD = Int.MAX_VALUE
-  for (p in 0 until w * h) {
-    if (etiqueta[p] != mayor) continue
+  val k = elegidas.size
+  val minS = IntArray(k) { Int.MAX_VALUE }
+  val maxD = IntArray(k) { Int.MIN_VALUE }
+  val maxS = IntArray(k) { Int.MIN_VALUE }
+  val minD = IntArray(k) { Int.MAX_VALUE }
+  val puntas = IntArray(k * 4)
+  // De dónde a dónde va la mancha en cada fila: el área con los huecos (letras, el QR) rellenos.
+  val desdeX = IntArray(k * h) { Int.MAX_VALUE }
+  val hastaX = IntArray(k * h) { -1 }
+  for (p in 0 until n) {
+    val l = etiqueta[p]
+    if (l == 0) continue
+    val j = indice[l]
+    if (j < 0) continue
     val x = p % w
     val y = p / w
-    if (x + y < minS) { minS = x + y; ai = p }
-    if (x - y > maxD) { maxD = x - y; ad = p }
-    if (x + y > maxS) { maxS = x + y; bd = p }
-    if (x - y < minD) { minD = x - y; bi = p }
+    if (x + y < minS[j]) { minS[j] = x + y; puntas[j * 4] = p }
+    if (x - y > maxD[j]) { maxD[j] = x - y; puntas[j * 4 + 1] = p }
+    if (x + y > maxS[j]) { maxS[j] = x + y; puntas[j * 4 + 2] = p }
+    if (x - y < minD[j]) { minD[j] = x - y; puntas[j * 4 + 3] = p }
+    if (x < desdeX[j * h + y]) desdeX[j * h + y] = x
+    if (x > hastaX[j * h + y]) hastaX[j * h + y] = x
   }
-  val esquinas = listOf(ai, ad, bd, bi).flatMap { listOf((it % w).toDouble(), (it / w).toDouble()) }
 
-  // Área del cuadrilátero (fórmula del zapato).
-  var area = 0.0
+  return elegidas.indices.map { j ->
+    val q = DoubleArray(8)
+    for (i in 0 until 4) {
+      val p = puntas[j * 4 + i]
+      q[i * 2] = (p % w).toDouble()
+      q[i * 2 + 1] = (p / w).toDouble()
+    }
+    // Área del cuadrilátero (fórmula del zapato).
+    var area = 0.0
+    for (i in 0 until 4) {
+      val s = (i + 1) % 4
+      area += q[i * 2] * q[s * 2 + 1] - q[s * 2] * q[i * 2 + 1]
+    }
+    area = abs(area) / 2
+    var lleno = 0L
+    for (y in 0 until h) {
+      val hasta = hastaX[j * h + y]
+      if (hasta >= 0) lleno += hasta - desdeX[j * h + y] + 1
+    }
+    val relleno = if (area > 0) lleno / area else 0.0 // cuánto de la figura es papel
+    val cubre = area / n // cuánto de la foto ocupa
+    var base = min(1.0, relleno) * 0.7 + 0.3
+    if (cubre < 0.12) base *= 0.4
+    if (cubre > 0.96) base *= 0.6 // la foto ya es casi toda papel: puede que no haya bordes
+    if (relleno < 0.8) base *= 0.6
+
+    val puntos = q.mapIndexed { i, v -> v / (if (i % 2 == 0) w - 1 else h - 1) }
+    // Dos o más puntas pegadas al borde de la foto: la mancha sigue afuera (la mesa, una pared).
+    val toca = puntos.chunked(2).count { (x, y) -> x < 0.015 || x > 0.985 || y < 0.015 || y > 0.985 }
+    val (apoyo, contraste) = borde(q, gris, blanco, w, h)
+    Mancha(
+      puntos = puntos,
+      confianza = base * (0.5 + 0.5 * apoyo),
+      // Una caja impresa dentro de la hoja también es un cuadrilátero claro: por eso pesan el borde y el tamaño.
+      puntaje = base * apoyo * (if (toca >= 2) 1.0 - 0.2 * toca else 1.0) * min(1.0, 0.5 + cubre),
+      contraste = contraste,
+      apoyo = apoyo,
+      cubre = cubre
+    )
+  }
+}
+
+/**
+ * Si la mancha tiene borde de hoja: a lo largo de cada lado, un poco adentro tiene que ser más clara (o
+ * más blanca) que un poco afuera. Devuelve qué parte de las muestras lo cumple y la diferencia promedio.
+ * Lo que cae fuera de la foto no cuenta; si casi nada se ve, no se sabe: 1 y 0.
+ */
+private fun borde(q: DoubleArray, gris: IntArray, blanco: IntArray, w: Int, h: Int): Pair<Double, Double> {
+  val d = max(3.0, max(w, h) * 0.025)
+  val cx = (q[0] + q[2] + q[4] + q[6]) / 4
+  val cy = (q[1] + q[3] + q[5] + q[7]) / 4
+  fun prom(c: IntArray, x: Double, y: Double): Double {
+    val px = x.roundToInt()
+    val py = y.roundToInt()
+    var s = 0
+    for (dy in -1..1) for (dx in -1..1) s += c[(py + dy) * w + px + dx]
+    return s / 9.0
+  }
+  var validas = 0
+  var buenas = 0
+  var suma = 0.0
   for (i in 0 until 4) {
-    val j = (i + 1) % 4
-    area += esquinas[i * 2] * esquinas[j * 2 + 1] - esquinas[j * 2] * esquinas[i * 2 + 1]
+    val s = (i + 1) % 4
+    val ax = q[i * 2]
+    val ay = q[i * 2 + 1]
+    val bx = q[s * 2]
+    val by = q[s * 2 + 1]
+    val largo = hypot(bx - ax, by - ay)
+    if (largo < 1) continue
+    // La normal del lado, hacia afuera de la mancha.
+    var nx = (by - ay) / largo
+    var ny = -(bx - ax) / largo
+    if (((ax + bx) / 2 - cx) * nx + ((ay + by) / 2 - cy) * ny < 0) {
+      nx = -nx
+      ny = -ny
+    }
+    // 12 muestras por lado, sin las puntas.
+    for (m in 1..12) {
+      val t = m / 13.0
+      val x = ax + (bx - ax) * t
+      val y = ay + (by - ay) * t
+      val ox = x + nx * d
+      val oy = y + ny * d
+      val ix = x - nx * d
+      val iy = y - ny * d
+      if (ox < 1 || oy < 1 || ox > w - 2 || oy > h - 2 || ix < 1 || iy < 1 || ix > w - 2 || iy > h - 2) continue
+      validas++
+      val dif = max(prom(gris, ix, iy) - prom(gris, ox, oy), prom(blanco, ix, iy) - prom(blanco, ox, oy))
+      suma += dif
+      if (dif >= 20) buenas++
+    }
   }
-  area = abs(area) / 2
-  val relleno = if (area > 0) mayorTam / area else 0.0 // cuánto de la figura es papel
-  val cubre = area / total // cuánto de la foto ocupa
-
-  var confianza = min(1.0, relleno) * 0.7 + 0.3
-  if (cubre < 0.12) confianza *= 0.4
-  if (cubre > 0.96) confianza *= 0.6 // la foto ya es casi toda papel: puede que no haya bordes
-  if (relleno < 0.8) confianza *= 0.6
-
-  // Si ocupa casi toda la foto, mejor no recortar.
-  val puntos = if (cubre > 0.96) todo else esquinas.mapIndexed { i, v -> v / (if (i % 2 == 0) w - 1 else h - 1) }
-  // contraste: cuánto más clara es la parte clara que la oscura (0 a 255). En una foto sin papel es bajo.
-  return mapOf("puntos" to puntos, "confianza" to confianza, "contraste" to contraste)
+  return if (validas < 6) Pair(1.0, 0.0) else Pair(buenas.toDouble() / validas, suma / validas)
 }
 
 internal fun luminancia(c: Int): Int = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000

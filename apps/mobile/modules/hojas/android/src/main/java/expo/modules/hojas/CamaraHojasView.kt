@@ -173,10 +173,12 @@ class CamaraHojasView(context: Context, appContext: AppContext) : ExpoView(conte
       @Suppress("UNCHECKED_CAST")
       val puntos = d["puntos"] as List<Double>
       val contraste = d["contraste"] as Double
-      // En vivo se pide más que en una foto suelta: una hoja de verdad se despega del fondo, y si la
-      // mancha toca dos o más bordes del cuadro es la mesa o una pared, no una hoja entera a la vista.
+      val apoyo = d["apoyo"] as Double
+      // En vivo se pide más que en una foto suelta: el borde de una hoja de verdad se despega de lo que
+      // la rodea (en casi todo su contorno), y si la mancha toca dos o más bordes del cuadro es la mesa
+      // o una pared, no una hoja entera a la vista.
       val tocaBorde = puntos.chunked(2).count { (x, y) -> x < 0.015 || x > 0.985 || y < 0.015 || y > 0.985 }
-      val confianza = if (contraste < 45 || tocaBorde >= 2) 0.0 else d["confianza"] as Double
+      val confianza = if (contraste < 25 || apoyo < 0.5 || tocaBorde >= 2) 0.0 else d["confianza"] as Double
       post { if (!liberada) onBordes(BordesEvento(puntos, confianza)) }
     } catch (e: Exception) {
       // Un cuadro que no se pudo leer no importa: viene otro enseguida.

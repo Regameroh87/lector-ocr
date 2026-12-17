@@ -45,7 +45,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.lectorocr.mobile",
-      "versionCode": 8,
+      "versionCode": 9,
       "intentFilters": [
         {
           "action": "VIEW",
