@@ -2,9 +2,9 @@
 
 // La parte que se usa de cada herramienta PDF: soltar o elegir, los archivos como renglones (o las hojas como
 // miniaturas), las opciones y el botón. Todo pasa en el navegador; el resultado se descarga solo.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, FileText, PencilLine, RotateCcw, RotateCw, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, FileText, PencilLine, RotateCcw, RotateCw, Share2, Trash2, Upload, X } from "lucide-react";
 import { acceptDe, porSlug, tipoDe, type Tipo } from "@/lib/herramientas/catalogo";
 import { descargar, olvidarArchivos, sinExtension, textoPeso, verArchivos, zip } from "@/lib/herramientas/descargar";
 import { ErrorHerramienta, NIVELES, abrirParaDibujar, aJpg, comprimir, contarHojas, imagenHoja, reordenar, separar, unir, type Nivel } from "@/lib/herramientas/pdf";
@@ -13,7 +13,9 @@ import { CapaSoltar, useArrastre } from "../soltar";
 import EditorHoja, { Lamina, type Hoja } from "./EditorHoja";
 
 type Item = { id: number; archivo: File; tipo: Tipo; hojas?: number };
-type Resultado = { nombre: string; datos: Blob | Uint8Array; tipo: string; peso: number; antes?: number; nota?: string };
+type Parte = { nombre: string; datos: Blob | Uint8Array; tipo: string };
+/** `partes`: si el resultado es un .zip, los archivos sueltos (para compartir: los navegadores no comparten .zip). */
+type Resultado = Parte & { peso: number; antes?: number; nota?: string; partes?: Parte[] };
 
 let siguienteId = 1;
 
@@ -121,8 +123,8 @@ export default function Herramienta({
     const avance = (verbo: string) => (hechas: number, total: number) => setProgreso(total > 1 ? `${verbo} ${Math.min(hechas + 1, total)} de ${total}…` : `${verbo}…`);
     try {
       const r = await procesar(slug, items, { nivel: conNivel, modo, elegidas, hojas, avance, setProgreso });
+      // No se descarga solo: en «Listo» se elige descargarlo o compartirlo.
       setResultado(r);
-      descargar(r.datos, r.nombre, r.tipo);
     } catch (e) {
       setError(e instanceof ErrorHerramienta ? e.message : "Algo falló al procesar los archivos. Probá de nuevo; si sigue pasando, escribinos.");
       console.error(e);
@@ -264,7 +266,6 @@ export default function Herramienta({
       {items.length > 0 && !resultado && (
         <div className="mt-6 flex max-w-4xl flex-wrap items-center gap-4">
           <button type="button" onClick={() => hacer()} disabled={!listo} className={claseBoton("principal", "h-14 rounded-2xl px-7 text-base")}>
-            <Download className="size-5" aria-hidden />
             {h.accion}
           </button>
           {progreso && (
@@ -335,7 +336,7 @@ async function procesar(
   const varios = async (partes: { nombre: string; datos: Blob | Uint8Array }[], nombreZip: string, tipoUno: string): Promise<Resultado> => {
     if (partes.length === 1) return { nombre: partes[0].nombre, datos: partes[0].datos, tipo: tipoUno, peso: pesoDe(partes[0].datos) };
     const z = await zip(partes);
-    return { nombre: nombreZip, datos: z, tipo: "application/zip", peso: z.size, nota: `${partes.length} archivos en un .zip` };
+    return { nombre: nombreZip, datos: z, tipo: "application/zip", peso: z.size, nota: `${partes.length} archivos en un .zip`, partes: partes.map((x) => ({ ...x, tipo: tipoUno })) };
   };
 
   switch (slug) {
@@ -657,10 +658,45 @@ function Hojas({
   );
 }
 
+/** Los archivos del resultado como `File`, listos para el menú de compartir del sistema. */
+function archivosParaCompartir(r: Resultado): File[] {
+  return (r.partes ?? [r]).map((p) => new File([p.datos as BlobPart], p.nombre, { type: p.tipo }));
+}
+
 function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { resultado: Resultado; onOtra: () => void; textoOtra: string; onMejor?: () => void; conLinkOtras: boolean }) {
+  const archivos = useMemo(() => archivosParaCompartir(r), [r]);
+  const tarjeta = useRef<HTMLDivElement>(null);
+  // Que se vea apenas está listo: con muchas hojas queda abajo de la pantalla.
+  useEffect(() => {
+    tarjeta.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [r]);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [fallo, setFallo] = useState(false);
+  // Compartir abre el menú del sistema (Mail, WhatsApp, AirDrop…) con el archivo adjunto. Firefox de escritorio no lo
+  // tiene; Brave y algunos Chrome de escritorio dicen que sí y después lo rechazan: ahí se descarga y se avisa.
+  const puedeCompartir = !fallo && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: archivos });
+
+  async function compartir() {
+    setAviso(null);
+    try {
+      await navigator.share({ files: archivos });
+    } catch (e) {
+      const nombre = (e as { name?: string })?.name;
+      if (nombre === "AbortError") return; // cerró el menú sin elegir
+      console.warn("Compartir falló:", e);
+      setFallo(true);
+      descargar(r.datos, r.nombre, r.tipo);
+      setAviso(
+        nombre === "NotAllowedError"
+          ? "Este navegador no deja compartir archivos (Brave, por ejemplo, lo bloquea). Te lo descargamos: adjuntalo en el mail o en WhatsApp, o probá desde Safari o Chrome."
+          : "No se pudo abrir el menú para compartir. Te lo descargamos: adjuntalo en el mail o en WhatsApp.",
+      );
+    }
+  }
+
   return (
-    <div role="status" className="mt-8 max-w-4xl rounded-2xl border-[1.5px] border-tapa bg-papel p-6">
-      <p className="font-cond text-sm font-bold tracking-[0.05em] text-ok uppercase">Listo, ya se descargó</p>
+    <div ref={tarjeta} role="status" className="mt-8 max-w-4xl scroll-mb-6 rounded-2xl border-[1.5px] border-tapa bg-papel p-6">
+      <p className="font-cond text-sm font-bold tracking-[0.05em] text-ok uppercase">Listo</p>
       <p className="mt-2 truncate text-lg font-semibold text-tinta">{r.nombre}</p>
       <p className="mt-1 text-[15px] text-lapiz tabular-nums">
         {r.antes ? (
@@ -674,9 +710,15 @@ function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { res
         {r.nota && ` · ${r.nota}`}
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" onClick={() => descargar(r.datos, r.nombre, r.tipo)} className={claseBoton("secundario")}>
+        {puedeCompartir && (
+          <button type="button" onClick={() => void compartir()} className={claseBoton("principal")}>
+            <Share2 className="size-4" aria-hidden />
+            Compartir
+          </button>
+        )}
+        <button type="button" onClick={() => descargar(r.datos, r.nombre, r.tipo)} className={claseBoton(puedeCompartir ? "secundario" : "principal")}>
           <Download className="size-4" aria-hidden />
-          Descargar de nuevo
+          Descargar
         </button>
         {onMejor && (
           <button type="button" onClick={onMejor} className={claseBoton("secundario")}>
@@ -692,6 +734,12 @@ function Listo({ resultado: r, onOtra, textoOtra, onMejor, conLinkOtras }: { res
           </Link>
         )}
       </div>
+      {aviso && (
+        <p role="alert" className="mt-3 max-w-[64ch] text-sm text-aviso">
+          {aviso}
+        </p>
+      )}
+      {!puedeCompartir && !aviso && <p className="mt-3 text-[13px] text-lapiz">Este navegador no deja compartir archivos: descargalo y adjuntalo en el mail o en WhatsApp.</p>}
     </div>
   );
 }

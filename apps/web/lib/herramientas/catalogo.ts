@@ -38,8 +38,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: "Juntá varios PDF en uno solo, en el orden que quieras. Gratis, sin cuenta y sin subir tus archivos.",
     acepta: ["pdf", "imagen"],
     varios: true,
-    accion: "Unir y descargar",
-    pasos: ["Elegí o soltá los PDF que querés juntar.", "Ordenalos con las flechas.", "Tocá «Unir y descargar»."],
+    accion: "Unir",
+    pasos: ["Elegí o soltá los PDF que querés juntar.", "Ordenalos con las flechas.", "Tocá «Unir» y después descargalo o compartilo."],
     preguntas: [
       PRIVACIDAD,
       { p: "¿Puedo sumar fotos además de PDF?", r: "Sí. Las fotos JPG o PNG entran como una hoja más, en el lugar que les des." },
@@ -54,8 +54,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: "Dividí un PDF en una hoja por archivo o sacá solo las páginas que necesitás. Gratis y sin subir nada.",
     acepta: ["pdf"],
     varios: false,
-    accion: "Separar y descargar",
-    pasos: ["Elegí o soltá el PDF.", "Elegí «Una por hoja» o marcá las hojas que querés sacar.", "Descargá el resultado."],
+    accion: "Separar",
+    pasos: ["Elegí o soltá el PDF.", "Elegí «Una por hoja» o marcá las hojas que querés sacar.", "Tocá «Separar» y después descargalo o compartilo."],
     preguntas: [
       PRIVACIDAD,
       { p: "¿Cómo descargo muchas hojas juntas?", r: "Si el resultado son varios archivos, se descargan juntos en un .zip." },
@@ -70,8 +70,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: "Achicá el peso de un PDF escaneado o con fotos para mandarlo por WhatsApp o mail. Gratis y sin subir el archivo.",
     acepta: ["pdf"],
     varios: false,
-    accion: "Comprimir y descargar",
-    pasos: ["Elegí o soltá el PDF.", "Elegí cuánto achicarlo.", "Mirá cuánto pesa y descargalo."],
+    accion: "Comprimir",
+    pasos: ["Elegí o soltá el PDF.", "Elegí cuánto achicarlo.", "Mirá cuánto pesa y descargalo o compartilo."],
     preguntas: [
       PRIVACIDAD,
       {
@@ -90,8 +90,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: "Cambiá el orden de las hojas de un PDF, girá las que están torcidas y sacá las que sobran. Gratis y sin subir nada.",
     acepta: ["pdf"],
     varios: false,
-    accion: "Guardar y descargar",
-    pasos: ["Elegí o soltá el PDF.", "Mové, girá o sacá las hojas.", "Tocá «Guardar y descargar»."],
+    accion: "Guardar los cambios",
+    pasos: ["Elegí o soltá el PDF.", "Mové, girá o sacá las hojas; tocá una para recortarla o escribirle.", "Tocá «Guardar los cambios» y después descargalo o compartilo."],
     preguntas: [PRIVACIDAD, { p: "¿Pierde calidad al girar?", r: "No. Las hojas se giran sin volver a comprimirlas: el PDF queda igual de nítido." }, GRATIS],
   },
   {
@@ -103,7 +103,7 @@ export const HERRAMIENTAS: Herramienta[] = [
     acepta: ["imagen"],
     varios: true,
     accion: "Armar el PDF",
-    pasos: ["Elegí o soltá las fotos.", "Ordenalas con las flechas.", "Tocá «Armar el PDF»."],
+    pasos: ["Elegí o soltá las fotos.", "Ordenalas con las flechas.", "Tocá «Armar el PDF» y después descargalo o compartilo."],
     preguntas: [PRIVACIDAD, { p: "¿Las fotos pierden calidad?", r: "No. Cada foto entra tal cual, del tamaño de un A4 por el lado largo." }, GRATIS],
   },
   {
@@ -114,8 +114,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: "Pasá un documento de Word (.docx) a PDF con su texto, tablas e imágenes. Gratis y sin subir el archivo.",
     acepta: ["word", "texto"],
     varios: false,
-    accion: "Convertir y descargar",
-    pasos: ["Elegí o soltá el archivo .docx.", "Tocá «Convertir y descargar»."],
+    accion: "Convertir",
+    pasos: ["Elegí o soltá el archivo .docx.", "Tocá «Convertir» y después descargalo o compartilo."],
     preguntas: [
       PRIVACIDAD,
       {
@@ -134,8 +134,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: "Pasá una planilla de Excel, LibreOffice o un CSV a PDF, cada hoja como una tabla. Gratis y sin subir el archivo.",
     acepta: ["planilla"],
     varios: false,
-    accion: "Convertir y descargar",
-    pasos: ["Elegí o soltá la planilla (.xlsx, .xls, .ods o .csv).", "Tocá «Convertir y descargar»."],
+    accion: "Convertir",
+    pasos: ["Elegí o soltá la planilla (.xlsx, .xls, .ods o .csv).", "Tocá «Convertir» y después descargalo o compartilo."],
     preguntas: [
       PRIVACIDAD,
       { p: "¿Qué pasa con una planilla de varias hojas?", r: "Cada hoja de la planilla sale como una tabla, una después de la otra, en A4 apaisado." },
@@ -150,8 +150,8 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: "Pasá cada hoja de un PDF a una imagen JPG para compartirla o subirla donde no aceptan PDF. Gratis y sin subir nada.",
     acepta: ["pdf"],
     varios: false,
-    accion: "Convertir y descargar",
-    pasos: ["Elegí o soltá el PDF.", "Tocá «Convertir y descargar».", "Si son varias hojas, bajan juntas en un .zip."],
+    accion: "Convertir",
+    pasos: ["Elegí o soltá el PDF.", "Tocá «Convertir».", "Descargalo (si son varias hojas, bajan juntas en un .zip) o compartilo."],
     preguntas: [PRIVACIDAD, { p: "¿Qué calidad tienen las imágenes?", r: "Cada hoja sale a buena resolución (unos 2000 píxeles por el lado largo), lista para imprimir o compartir." }, GRATIS],
   },
 ];
