@@ -7,6 +7,7 @@ import * as Haptics from "expo-haptics";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cifrarArchivo, leerLinkPasar } from "@lector/core/pasar";
 import { useDocumentos, type Documento } from "@/lib/almacen";
 import { API_URL } from "@/lib/config";
@@ -53,6 +54,16 @@ export default function Enviar() {
   const [elegidos, setElegidos] = useState<string[]>([]);
   const [envios, setEnvios] = useState<Record<string, EstadoEnvio>>({});
   const colchon = useColchonPie(2);
+  const insets = useSafeAreaInsets();
+
+  // Se entra para escanear un código: el permiso se pide solo (si ya lo negó, queda el botón a Ajustes).
+  const pidio = useRef(false);
+  useEffect(() => {
+    if (permiso && !permiso.granted && permiso.canAskAgain && !pidio.current) {
+      pidio.current = true;
+      void pedirPermiso();
+    }
+  }, [permiso, pedirPermiso]);
 
   // ---- Leer el QR ----
   const leyendo = useRef(false);
@@ -148,7 +159,7 @@ export default function Enviar() {
     return (
       <View style={{ flex: 1, backgroundColor: L.tapa }}>
         <Stack.Screen options={{ ...encabezadoTapa, title: "Enviar a la compu", contentStyle: { backgroundColor: L.tapa } }} />
-        <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: 24, gap: 16 }}>
+        <View style={{ flex: 1, paddingHorizontal: 16, paddingBottom: insets.bottom + 16, gap: 16 }}>
           <Text style={{ color: L.sobreTapa, fontSize: 16, lineHeight: 23 }}>
             En la compu, entrá a Papelito y tocá <Text style={{ fontWeight: "700" }}>Usar el teléfono</Text>. Después apuntá la cámara al código que aparece.
           </Text>

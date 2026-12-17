@@ -486,9 +486,10 @@ export default function Inicio() {
             </Pressable>
           </View>
         ) : (
-        <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 20, paddingRight: 8 }}>
+        <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 16, paddingRight: 4 }}>
           <MarcaBarquito />
-          <Text style={{ flex: 1, color: L.sobreTapa, fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header">
+          {/* Con PRO y los dos íconos, en teléfonos angostos no entra: se achica un poco en vez de partirse. */}
+          <Text style={{ flex: 1, color: L.sobreTapa, fontSize: 24, fontFamily: L.condensada }} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             Papelito
           </Text>
           {isSignedIn && <RotuloPro />}
