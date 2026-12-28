@@ -511,13 +511,15 @@ export default function Inicio() {
           )}
         </View>
         )}
-        {docs.length > 0 && (
-          <View style={{ marginHorizontal: 16, height: 48, backgroundColor: L.sobreTapa, borderRadius: 8, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 }}>
+        {/* Con todo borrado también está: es cuando más falta hace la papelera. */}
+        {(docs.length > 0 || borrados > 0) && (
+          <View style={{ marginHorizontal: 16, flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1, height: 48, backgroundColor: L.sobreTapa, borderRadius: 8, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 }}>
             <Icono nombre="buscar" color={L.lapiz} tam={20} />
             <TextInput
               value={buscar}
               onChangeText={setBuscar}
-              placeholder="Buscar por nombre, proveedor, CUIT o número"
+              placeholder="Buscar nombre, CUIT o número"
               placeholderTextColor={L.lapiz}
               returnKeyType="search"
               accessibilityLabel="Buscar"
@@ -528,6 +530,18 @@ export default function Inicio() {
                 <Icono nombre="cerrar" color={L.lapiz} tam={20} />
               </Pressable>
             ) : null}
+          </View>
+          {/* Eligiendo se va: abajo ya hay un tacho, el de Borrar. */}
+          {!seleccion && (
+            <Pressable
+              onPress={() => router.push("/papelera")}
+              accessibilityRole="button"
+              accessibilityLabel={borrados ? `Papelera: ${borrados} ${borrados === 1 ? "documento borrado" : "documentos borrados"}` : "Papelera"}
+              style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 8, borderWidth: 1.5, borderColor: L.tapaBorde, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? "rgba(255,255,255,0.12)" : "transparent" })}
+            >
+              <Icono nombre="borrar" color={L.sobreTapa} />
+            </Pressable>
+          )}
           </View>
         )}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, gap: 8 }}>
@@ -546,7 +560,6 @@ export default function Inicio() {
               if (c) setFiltro({ tipo: "carpeta", id: c.id });
             }}
           />
-          {!seleccion && <Chip texto="Papelera" activo={false} etiqueta="Papelera: los documentos borrados" onPress={() => router.push("/papelera")} />}
         </ScrollView>
         {!seleccion && <EtiquetaSeccion filtro={filtro} docs={visibles} todos={docs} carpeta={carpetas.find((c) => c.id === carpetaActual)?.nombre} ocupado={!!ocupado} onExcel={armarExcel} />}
       </View>
@@ -635,12 +648,6 @@ export default function Inicio() {
           <>
           {seleccion && visibles.length > 1 && (
             <Text style={{ marginTop: 16, marginLeft: L.margenX + 14, marginRight: 20, fontSize: 13, lineHeight: 19, color: L.lapiz }}>Arrastrá el dedo por los círculos para elegir varios seguidos.</Text>
-          )}
-          {/* El chip Papelera puede quedar fuera de la pantalla (con carpetas, seguro): también está al final de la lista. */}
-          {!seleccion && borrados > 0 && (
-            <View style={{ marginTop: L.renglonAlto, borderTopWidth: 1, borderColor: L.renglon }}>
-              <AccionHoja icono="borrar" texto="Papelera" detalle={borrados === 1 ? "1 documento para recuperar" : `${borrados} documentos para recuperar`} onPress={() => router.push("/papelera")} />
-            </View>
           )}
           <Pressable onPress={mostrarDiagnostico} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ver detalles de la versión" style={{ alignSelf: "center", marginTop: 16, padding: 8 }}>
             <Text style={{ color: L.lapiz, fontSize: 12 }}>{textoVersion()}</Text>
