@@ -9,7 +9,7 @@ import { titulo } from "@/lib/formato";
 import { avisar } from "@/ui/avisos";
 import { confirmar } from "@/ui/dialogos";
 import { libreta as L } from "@/ui/estilos";
-import { BotonEncabezado, BotonTapa, encabezadoTapa, Marca, Pie, Renglon, useColchonPie } from "@/ui/libreta";
+import { BotonEncabezado, BotonTapa, derechaEncabezado, encabezadoTapa, Marca, Pie, Renglon, useColchonPie } from "@/ui/libreta";
 
 /** Con esto o menos, los días que quedan se marcan en ámbar. */
 const POCOS_DIAS = 3;
@@ -55,9 +55,9 @@ export default function PapeleraPantalla() {
         options={{
           ...encabezadoTapa,
           title: n ? `${n} ${n === 1 ? "elegido" : "elegidos"}` : "Papelera",
-          headerRight: docs.length
-            ? () => <BotonEncabezado icono={todos ? "ninguno" : "todos"} etiqueta={todos ? "No elegir ninguno" : "Elegir todos"} onPress={() => setSeleccion(todos ? [] : docs.map((d) => d.id))} />
-            : undefined,
+          ...derechaEncabezado(
+            docs.length ? <BotonEncabezado icono={todos ? "ninguno" : "todos"} etiqueta={todos ? "No elegir ninguno" : "Elegir todos"} onPress={() => setSeleccion(todos ? [] : docs.map((d) => d.id))} /> : null,
+          ),
         }}
       />
       <FlatList

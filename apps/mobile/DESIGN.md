@@ -250,7 +250,7 @@ En modo exportar, la hora se reemplaza por un círculo de 22 dp: vacío con cont
 Renglones con la marca de elección en el margen, el nombre, los días que quedan (en ámbar con 3 o menos) y la primera hoja en miniatura a la derecha (40 × 52 dp, raya celeste, sin sombra). En el pie, "Vaciar papelera"; con renglones elegidos, "Borrar" y "Recuperar" (principal). Se entra por el tacho a la derecha del buscador (48 dp, esquinas de 8 dp como el campo, contorno blanco al 55 %). Eligiendo documentos no está: abajo ya hay un tacho, el de Borrar.
 
 ### Barra de tapa
-Fondo azul tapa, la marca (el barquito quieto, `MarcaBarquito` de 28 dp, 10 dp de aire) y "Papelito" en condensada blanca a la izquierda, "Salir" en celeste a la derecha, y debajo el buscador y los chips cuando hay documentos. En las demás pantallas, el encabezado (`encabezadoTapa`) es la misma tapa con el título en condensada blanca de 20 dp. La barra de estado va en claro.
+Fondo azul tapa, la marca (el barquito quieto, `MarcaBarquito` de 28 dp, 10 dp de aire) y "Papelito" en condensada blanca a la izquierda, "Salir" en celeste a la derecha, y debajo el buscador y los chips cuando hay documentos. En las demás pantallas, el encabezado (`encabezadoTapa`) es la misma tapa con el título en condensada blanca de 20 dp. Los botones de la derecha van con `derechaEncabezado`, que en iPhone saca la cápsula clara del sistema (el ícono blanco no se leía). La barra de estado va en claro.
 
 ## Do's and Don'ts
 

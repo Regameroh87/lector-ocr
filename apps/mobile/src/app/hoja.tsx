@@ -12,7 +12,7 @@ import { confirmar } from "@/ui/dialogos";
 import { EditorEsquinas } from "@/ui/EditorEsquinas";
 import { SelectorFiltro } from "@/ui/SelectorFiltro";
 import { libreta as L } from "@/ui/estilos";
-import { BotonEncabezado, BotonTapa, Pie } from "@/ui/libreta";
+import { BotonEncabezado, derechaEncabezado, BotonTapa, Pie } from "@/ui/libreta";
 
 /** Gira las esquinas junto con la imagen (90° a la derecha): (x, y) → (1 − y, x), y la de abajo-izq pasa a ser arriba-izq. */
 function girarEsquinas(q: Esquinas): Esquinas {
@@ -123,11 +123,11 @@ export default function HojaPantalla() {
       <Stack.Screen
         options={{
           title: "Acomodar hoja",
-          headerRight: () => (
+          ...derechaEncabezado(
             <View style={{ flexDirection: "row" }}>
               <BotonEncabezado icono="girar" etiqueta="Girar la hoja" onPress={() => !ocupado && rotar()} />
               <BotonEncabezado icono="borrar" etiqueta="Sacar esta hoja" onPress={() => !ocupado && sacar()} />
-            </View>
+            </View>,
           ),
         }}
       />

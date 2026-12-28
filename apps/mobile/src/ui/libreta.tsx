@@ -1,8 +1,8 @@
 // Piezas de "La libreta del almacén" (DESIGN.md) para todas las pantallas:
 // tapa azul arriba y abajo, hoja rayada cada 64 dp con el margen rojo, rótulos en condensada.
 // Nada flota sobre la hoja: sin tarjetas ni sombras. El azul solo en la tapa, los rótulos y la marca.
-import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native";
+import type { ReactElement, ReactNode } from "react";
+import { ActivityIndicator, Platform, Pressable, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tonoControl, type ResumenControl } from "@/lib/control";
 import { libreta as L } from "./estilos";
@@ -67,7 +67,8 @@ export const FUENTE_ICONOS = "MaterialSymbols_400Regular";
 
 export function Icono({ nombre, color = L.tinta, tam = 24 }: { nombre: NombreIcono; color?: string; tam?: number }) {
   return (
-    <Text aria-hidden accessible={false} style={{ fontFamily: FUENTE_ICONOS, fontSize: tam, lineHeight: tam, width: tam, height: tam, color, textAlign: "center", includeFontPadding: false }}>
+    // Sin allowFontScaling el dibujo crecía con la letra del teléfono y la caja no: se cortaba.
+    <Text aria-hidden accessible={false} allowFontScaling={false} style={{ fontFamily: FUENTE_ICONOS, fontSize: tam, lineHeight: tam, width: tam, height: tam, color, textAlign: "center", includeFontPadding: false }}>
       {String.fromCodePoint(ICONOS[nombre])}
     </Text>
   );
@@ -246,7 +247,7 @@ export function BotonTapa({
       ) : (
         <>
           {icono && <Icono nombre={icono} color={color} tam={20} />}
-          <Text style={{ fontSize: 16, fontWeight: "600", color }} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "600", color }} numberOfLines={1} adjustsFontSizeToFit>
             {texto}
           </Text>
         </>
@@ -372,6 +373,19 @@ export const encabezadoTapa = {
   contentStyle: { backgroundColor: L.hoja },
   headerBackButtonDisplayMode: "minimal" as const,
 };
+
+/**
+ * Lo que va a la derecha del encabezado (`...derechaEncabezado(<BotonEncabezado … />)` en las opciones).
+ * Desde iOS 26 el sistema le pone abajo una cápsula clara y el ícono blanco casi no se ve: se la saca.
+ */
+export function derechaEncabezado(elemento: ReactElement | null) {
+  return {
+    headerRight: elemento ? () => elemento : undefined,
+    ...(Platform.OS === "ios" && {
+      unstable_headerRightItems: elemento ? () => [{ type: "custom" as const, element: elemento, hidesSharedBackground: true }] : undefined,
+    }),
+  };
+}
 
 /** Botón de ícono para el encabezado (sobre la tapa). */
 export function BotonEncabezado({ icono, etiqueta, onPress }: { icono: NombreIcono; etiqueta: string; onPress: () => void }) {

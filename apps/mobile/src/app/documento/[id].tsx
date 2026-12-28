@@ -20,7 +20,7 @@ import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
 import { avisarBorrados, textoBorrar } from "@/ui/papelera";
 import { ESTADO_ARCA } from "@/ui/estado-arca";
 import { libreta as L } from "@/ui/estilos";
-import { AccionTapa, BotonEncabezado, colorControl, EstadoTapa, Icono, Pie } from "@/ui/libreta";
+import { AccionTapa, BotonEncabezado, derechaEncabezado, colorControl, EstadoTapa, Icono, Pie } from "@/ui/libreta";
 import { preguntarDuda, useEntrada, yaSeAbrio } from "@/ui/usar-entrada";
 import { preguntarSeparacion } from "@/ui/separar";
 import { Esquina } from "@/ui/origami";
@@ -369,7 +369,7 @@ export default function DocumentoPantalla() {
               <Icono nombre="renombrar" color={L.sobreTapaSuave} tam={18} />
             </Pressable>
           ),
-          headerRight: () => <BotonEncabezado icono="menu" etiqueta="Más opciones" onPress={menu} />,
+          ...derechaEncabezado(<BotonEncabezado icono="menu" etiqueta="Más opciones" onPress={menu} />),
         }}
       />
 

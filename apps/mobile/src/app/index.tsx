@@ -582,7 +582,14 @@ export default function Inicio() {
         ListHeaderComponent={seleccion ? undefined : <RenglonCupo />}
         ListEmptyComponent={
           <View style={{ paddingTop: 72, paddingLeft: L.margenX + 16, paddingRight: 24, gap: 8 }}>
-            {docs.length === 0 ? (
+            {docs.length === 0 && borrados > 0 ? (
+              <>
+                <Text style={{ fontFamily: L.condensada, fontSize: 18, color: L.tapa }}>NO QUEDAN DOCUMENTOS</Text>
+                <Text style={{ fontSize: 15, color: L.lapiz, lineHeight: 22 }}>
+                  {borrados === 1 ? "Hay 1 documento en la papelera. Tocá el tacho de arriba para recuperarlo." : `Hay ${borrados} documentos en la papelera. Tocá el tacho de arriba para recuperarlos.`}
+                </Text>
+              </>
+            ) : docs.length === 0 ? (
               <>
                 <Text style={{ fontFamily: L.condensada, fontSize: 18, color: L.tapa }}>TODAVÍA NO HAY NADA</Text>
                 <Text style={{ fontSize: 15, color: L.lapiz, lineHeight: 22 }}>

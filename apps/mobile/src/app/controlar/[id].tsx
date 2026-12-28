@@ -12,7 +12,7 @@ import { actualizarDocumento, useDocumentos } from "@/lib/almacen";
 import { CONTROL_VACIO, cambiosDeEntrega, codigosNumericos, entregaDe, fijarCantidad, lecturaValida, quitarAjeno, registrarLectura, resumir, sumar, textoCorto, type ControlRecepcion, type LineaControl, type ResultadoLectura } from "@/lib/control";
 import { titulo } from "@/lib/formato";
 import { libreta as L } from "@/ui/estilos";
-import { BotonEncabezado, BotonTapa, colorControl, Icono, Renglon, Rotulo, type NombreIcono } from "@/ui/libreta";
+import { BotonEncabezado, derechaEncabezado, BotonTapa, colorControl, Icono, Renglon, Rotulo, type NombreIcono } from "@/ui/libreta";
 import { ALTO_CAMARA, VisorCodigos, adentroDelVisor } from "@/ui/VisorCodigos";
 
 // Códigos de producto y de bulto habituales (sin QR: en los remitos el QR es el fiscal, no un producto).
@@ -402,7 +402,7 @@ export default function Controlar() {
   return (
     // En Android el renglón queda arriba de todo al esconder la cámara: no hace falta correr nada.
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: L.hoja }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Stack.Screen options={{ title: varios ? `Controlar ${docs.length} remitos` : "Controlar mercadería", headerRight: () => <BotonEncabezado icono="listo" etiqueta="Listo" onPress={() => router.back()} /> }} />
+      <Stack.Screen options={{ title: varios ? `Controlar ${docs.length} remitos` : "Controlar mercadería", ...derechaEncabezado(<BotonEncabezado icono="listo" etiqueta="Listo" onPress={() => router.back()} />) }} />
       {!(escribiendo && teclado) && !edicion && camara}
       <FlatList
         ref={lista}

@@ -26,12 +26,16 @@ export interface AccionAviso {
 function Aviso({ tipo, text1, text2, onPress, props }: ToastConfigParams<{ accion?: AccionAviso }> & { tipo: Tipo }) {
   const t = TONOS[tipo];
   const accion = props?.accion;
+  const etiqueta = [text1, text2].filter(Boolean).join(". ");
   return (
     <View style={{ width: "100%", paddingHorizontal: 16 }}>
       <Pressable
         onPress={onPress}
+        // Con un botón adentro, el lector de pantalla del iPhone tomaba todo el aviso como una sola cosa
+        // y no dejaba llegar al botón: ahí se leen por separado el texto y el botón.
+        accessible={!accion}
         accessibilityRole="alert"
-        accessibilityLabel={[text1, text2].filter(Boolean).join(". ")}
+        accessibilityLabel={etiqueta}
         style={{
           minHeight: 56,
           flexDirection: "row",
@@ -46,7 +50,7 @@ function Aviso({ tipo, text1, text2, onPress, props }: ToastConfigParams<{ accio
         }}
       >
         <Icono nombre={t.icono} color={t.color} />
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, gap: 2 }} accessible={!!accion} accessibilityRole={accion ? "alert" : undefined} accessibilityLabel={accion ? etiqueta : undefined}>
           {!!text1 && <Text style={{ fontSize: 15, fontWeight: "600", color: L.tinta }}>{text1}</Text>}
           {!!text2 && <Text style={{ fontSize: 13, color: L.lapiz }}>{text2}</Text>}
         </View>
