@@ -2,7 +2,7 @@ import { useAuth } from "@clerk/expo";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import { actualizarDocumento, borrarDocumento, cambiarPaginas, hojasDudosas, uriFoto, uriPagina, useCarpetas, useDocumento, useDocumentos, useFuentes } from "@/lib/almacen";
+import { actualizarDocumento, cambiarPaginas, hojasDudosas, mandarAPapelera, uriFoto, uriPagina, useCarpetas, useDocumento, useDocumentos, useFuentes } from "@/lib/almacen";
 import { entregaDe, esRemito, resumir, textoCorto } from "@/lib/control";
 import { importe, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
@@ -17,6 +17,7 @@ import { TiraHojas } from "@/ui/TiraHojas";
 import { VisorHojas } from "@/ui/VisorHojas";
 import { moverACarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
+import { avisarBorrados, textoBorrar } from "@/ui/papelera";
 import { ESTADO_ARCA } from "@/ui/estado-arca";
 import { libreta as L } from "@/ui/estilos";
 import { AccionTapa, BotonEncabezado, colorControl, EstadoTapa, Icono, Pie } from "@/ui/libreta";
@@ -264,8 +265,9 @@ export default function DocumentoPantalla() {
   }
 
   async function borrar() {
-    if (!(await confirmar({ titulo: "Borrar documento", texto: "Se borran las fotos y los datos de este teléfono.", boton: "Borrar", peligro: true }))) return;
-    borrarDocumento(doc!.id); // la pantalla vuelve sola al quedarse sin documento
+    if (!(await confirmar({ titulo: "Borrar documento", texto: textoBorrar(1), boton: "Borrar", peligro: true }))) return;
+    mandarAPapelera([doc!.id]); // la pantalla vuelve sola al quedarse sin documento
+    avisarBorrados([doc!.id]);
   }
 
   const r = doc.resultado;

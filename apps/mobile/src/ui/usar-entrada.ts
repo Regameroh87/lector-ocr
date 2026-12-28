@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
-import { actualizarDocumento, borrarDocumento, cambiarPaginas, obtenerDocumentos } from "@/lib/almacen";
+import { actualizarDocumento, cambiarPaginas, mandarAPapelera, obtenerDocumentos } from "@/lib/almacen";
 import {
   elegirArchivos,
   elegirFotos,
@@ -128,8 +128,8 @@ export function useEntrada() {
       const tipo = destino.clase === "factura" ? TIPO_FACTURA : destino.clase === "remito" ? TIPO_REMITO : undefined;
       const { docs: nuevos, sospechas } = await importarHojas(hojas, modo, () => getToken(), setOcupado, destino.carpeta, tipo, fuentes);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      // Si se arrepiente enseguida: se borra lo que se acaba de guardar (el documento abierto se cierra solo).
-      const deshacer = { texto: "Deshacer", onPress: () => nuevos.forEach((d) => borrarDocumento(d.id)) };
+      // Si se arrepiente enseguida: lo que se acaba de guardar va a la papelera (el documento abierto se cierra solo).
+      const deshacer = { texto: "Deshacer", onPress: () => mandarAPapelera(nuevos.map((d) => d.id)) };
       if (nuevos.length === 1) {
         const ir = { pathname: "/documento/[id]" as const, params: { id: nuevos[0].id } };
         if (desdeCamara) router.replace(ir);

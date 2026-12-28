@@ -34,6 +34,8 @@ export interface Documento {
   control?: ControlRecepcion;
   /** El usuario dijo "dejarlo así" cuando Papelito sospechó que el tipo estaba mal (ver `tipoSugerido`). */
   tipoConfirmado?: boolean;
+  /** Cuándo se mandó a la papelera (solo los que están ahí). */
+  borradoEn?: string;
 }
 
 export interface Carpeta {
@@ -105,6 +107,11 @@ export function agregarDocumentos(nuevos: Documento[]) {
 }
 
 export function actualizarDocumento(id: string, cambios: Partial<Documento>) {
+  // Lo borraron mientras se leía: la lectura ya se gastó, así que se anota igual en la papelera.
+  if (papelera.some((d) => d.id === id)) {
+    papelera = papelera.map((d) => (d.id === id ? { ...d, ...cambios } : d));
+    return guardarPapelera();
+  }
   documentos = documentos.map((d) => (d.id === id ? { ...d, ...cambios } : d));
   guardar();
 }
@@ -118,13 +125,98 @@ function borrarArchivo(uri: string) {
   }
 }
 
-export function borrarDocumento(id: string) {
-  const doc = documentos.find((d) => d.id === id);
-  doc?.paginas.forEach((nombre) => borrarArchivo(uriPagina(nombre)));
-  if (doc) borrarFuentes(doc.paginas);
-  if (doc?.original) borrarArchivo(uriOriginal(doc.original));
-  documentos = documentos.filter((d) => d.id !== id);
+// ---- Papelera ----
+// Lo que se borra va a una lista aparte (`papelera.json`) y sus archivos quedan donde estaban: así el
+// resto de la app (buscar, leer, exportar, enviar) no lo ve, y recuperarlo es volver a ponerlo en la lista.
+// Al mover, primero se escribe la lista que recibe: si la app se cierra en el medio, queda en las dos
+// (y al abrir gana la de documentos), nunca en ninguna.
+
+/** Días que un documento queda en la papelera antes de borrarse solo. */
+export const DIAS_PAPELERA = 30;
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+const indicePapelera = new File(Paths.document, "papelera.json");
+let papelera: Documento[] = cargarPapelera();
+
+function cargarPapelera(): Documento[] {
+  try {
+    if (!indicePapelera.exists) return [];
+    const lista = JSON.parse(indicePapelera.textSync()) as Documento[];
+    return lista
+      .filter((d) => !documentos.some((x) => x.id === d.id))
+      // Lo que se estaba leyendo cuando se cerró la app no se retoma solo.
+      .map((d) => (d.estado === "procesando" ? { ...d, estado: "escaneado" as const, progreso: undefined } : d));
+  } catch (e) {
+    console.warn("[almacen] no se pudo leer papelera.json", e);
+    return [];
+  }
+}
+
+function guardarPapelera() {
+  try {
+    if (!indicePapelera.exists) indicePapelera.create();
+    indicePapelera.writeSync(JSON.stringify(papelera));
+  } catch (e) {
+    console.warn("[almacen] no se pudo guardar la papelera", e);
+  }
+  oyentes.forEach((f) => f());
+}
+
+/** Borrar, para el usuario: salen de la lista y quedan `DIAS_PAPELERA` días en la papelera. */
+export function mandarAPapelera(ids: string[]) {
+  const borradoEn = new Date().toISOString();
+  const salen = documentos
+    .filter((d) => ids.includes(d.id))
+    // Los que esperaban su turno para leerse vuelven a "sin leer": recuperarlos no gasta una lectura.
+    .map((d): Documento => ({ ...d, borradoEn, estado: d.estado === "pendiente" ? "escaneado" : d.estado }));
+  if (!salen.length) return;
+  papelera = [...salen, ...papelera];
+  guardarPapelera();
+  documentos = documentos.filter((d) => !ids.includes(d.id));
   guardar();
+}
+
+/** Vuelven a la lista, al día en que se escanearon y a su carpeta (si todavía existe). */
+export function recuperarDocumentos(ids: string[]) {
+  const vuelven = papelera.filter((d) => ids.includes(d.id));
+  if (!vuelven.length) return;
+  const lista = [...documentos];
+  // Del último al primero: los de la misma hora (partes de un documento separado) quedan en su orden.
+  for (const { borradoEn: _, ...d } of [...vuelven].reverse()) {
+    const i = lista.findIndex((x) => x.creadoEn <= d.creadoEn);
+    lista.splice(i < 0 ? lista.length : i, 0, { ...d, carpeta: carpetas.some((c) => c.id === d.carpeta) ? d.carpeta : null });
+  }
+  documentos = lista;
+  papelera = papelera.filter((d) => !ids.includes(d.id));
+  guardar();
+  guardarPapelera();
+}
+
+/** Saca de la papelera para siempre, con sus fotos y su PDF. */
+export function borrarParaSiempre(ids: string[]) {
+  const salen = papelera.filter((d) => ids.includes(d.id));
+  if (!salen.length) return;
+  papelera = papelera.filter((d) => !ids.includes(d.id));
+  guardarPapelera();
+  salen.forEach((d) => {
+    d.paginas.forEach((nombre) => borrarArchivo(uriPagina(nombre)));
+    if (d.original) borrarArchivo(uriOriginal(d.original));
+  });
+  borrarFuentes(salen.flatMap((d) => d.paginas));
+}
+
+/** Cuántos días le quedan en la papelera (0 o menos: ya se cumplieron). */
+export function diasEnPapelera(d: Documento, ahora = Date.now()): number {
+  return Math.ceil((Date.parse(d.borradoEn ?? "") + DIAS_PAPELERA * DIA_MS - ahora) / DIA_MS);
+}
+
+/** Borra los que ya cumplieron sus días. Se llama al abrir la app y al entrar a la papelera. */
+export function limpiarPapelera() {
+  borrarParaSiempre(papelera.filter((d) => diasEnPapelera(d) <= 0).map((d) => d.id));
+}
+
+export function usePapelera(): Documento[] {
+  return useSyncExternalStore(suscribir, () => papelera);
 }
 
 /** Guarda una copia del PDF importado y devuelve su nombre. */

@@ -21,6 +21,7 @@ const ICONOS = {
   bordes: 0xe663,
   entera: 0xe3c2,
   borrar: 0xe872,
+  recuperar: 0xe938,
   compartir: 0xe80d,
   imprimir: 0xe8ad,
   buscar: 0xe8b6,
@@ -124,8 +125,8 @@ export function Renglon({
   deshabilitado?: boolean;
   etiqueta?: string;
   estilo?: StyleProp<ViewStyle>;
-  /** "radio" para elegir una opción entre varias (con `marcado`): TalkBack dice cuál está elegida. */
-  rol?: "radio";
+  /** "radio" para elegir una opción entre varias, "checkbox" para elegir varios (con `marcado`): TalkBack dice cuál está elegida. */
+  rol?: "radio" | "checkbox";
   marcado?: boolean;
 }) {
   return (

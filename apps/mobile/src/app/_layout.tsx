@@ -9,6 +9,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { limpiarPapelera } from "@/lib/almacen";
 import { SesionCobros } from "@/lib/cobros";
 import { Actualizador } from "@/ui/Actualizador";
 import { Avisos } from "@/ui/avisos";
@@ -57,6 +58,7 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
       <Stack.Screen name="escanear" options={{ title: "Escanear", headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
       <Stack.Screen name="enviar" options={{ title: "Enviar a la compu", statusBarStyle: "light" }} />
+      <Stack.Screen name="papelera" options={{ title: "Papelera", statusBarStyle: "light" }} />
       <Stack.Screen name="ingresar" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="cuit" options={{ headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="planes" options={{ headerShown: false, statusBarStyle: "light" }} />
@@ -65,6 +67,8 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
 }
 
 export default function RootLayout() {
+  // Lo que cumplió sus días en la papelera se borra al abrir la app.
+  useEffect(() => limpiarPapelera(), []);
   // Fuentes de la libreta: vienen en el paquete y cargan enseguida. Si alguna falla, se sigue con la del sistema.
   const [cargadas, error] = useFonts({ RobotoCondensed_700Bold, Caveat_600SemiBold, MaterialSymbols_400Regular });
   return (

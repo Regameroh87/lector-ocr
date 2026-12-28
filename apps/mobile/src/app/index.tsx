@@ -8,7 +8,7 @@ import * as Haptics from "expo-haptics";
 import { LayoutAnimation, Pressable, ScrollView, SectionList, Text, TextInput, useWindowDimensions, View, type GestureResponderEvent } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { actualizarDocumento, borrarDocumento, unirDocumentos, useCarpetas, useDocumentos, type Documento } from "@/lib/almacen";
+import { actualizarDocumento, mandarAPapelera, unirDocumentos, useCarpetas, useDocumentos, usePapelera, type Documento } from "@/lib/almacen";
 import { entregaDe, esRemito, resumir, textoCorto, tipoSugerido, tonoControl } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
@@ -21,6 +21,7 @@ import { mostrarDiagnostico, textoVersion } from "@/ui/Actualizador";
 import { avisar } from "@/ui/avisos";
 import { moverACarpeta, nuevaCarpeta, opcionesCarpeta } from "@/ui/carpetas";
 import { confirmar, elegir, pedirTexto } from "@/ui/dialogos";
+import { avisarBorrados, textoBorrar } from "@/ui/papelera";
 import { libreta as L } from "@/ui/estilos";
 import { AccionHoja, BotonEncabezado, BotonTapa as Boton, ChipTapa as Chip, AccionTapa, colorControl, EstadoTapa as Estado, Icono, Margen, Marca } from "@/ui/libreta";
 import { useCupo } from "@/lib/cobros";
@@ -66,6 +67,7 @@ export default function Inicio() {
   const { getToken, isSignedIn } = useAuth();
   const docs = useDocumentos();
   const carpetas = useCarpetas();
+  const borrados = usePapelera().length;
   const insets = useSafeAreaInsets();
   const entrada = useEntrada();
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
@@ -255,7 +257,7 @@ export default function Inicio() {
     if (!n) return avisar("aviso", "No elegiste ningún documento");
     const si = await confirmar({
       titulo: n === 1 ? "Borrar el documento" : `Borrar ${n} documentos`,
-      texto: "Se borran las fotos y los datos de este teléfono. No se puede deshacer.",
+      texto: textoBorrar(n),
       boton: "Borrar",
       peligro: true,
     });
@@ -272,7 +274,7 @@ export default function Inicio() {
       update: { type: LayoutAnimation.Types.easeInEaseOut },
       delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
     });
-    ids.forEach((id) => borrarDocumento(id));
+    mandarAPapelera(ids);
     if (piezas.length) {
       // Cuando cae el primer bollo, el botón se hunde un poco.
       await esperar(BOLLO_MS - 180);
@@ -282,7 +284,7 @@ export default function Inicio() {
       setBollos(null);
     }
     setSeleccion(null);
-    avisar("ok", n === 1 ? "Documento borrado" : `${n} documentos borrados`);
+    avisarBorrados(ids);
   }
 
   /** Dónde está, dentro de la pantalla, el centro de algo ya dibujado. */
@@ -544,6 +546,7 @@ export default function Inicio() {
               if (c) setFiltro({ tipo: "carpeta", id: c.id });
             }}
           />
+          {!seleccion && <Chip texto="Papelera" activo={false} etiqueta="Papelera: los documentos borrados" onPress={() => router.push("/papelera")} />}
         </ScrollView>
         {!seleccion && <EtiquetaSeccion filtro={filtro} docs={visibles} todos={docs} carpeta={carpetas.find((c) => c.id === carpetaActual)?.nombre} ocupado={!!ocupado} onExcel={armarExcel} />}
       </View>
@@ -632,6 +635,12 @@ export default function Inicio() {
           <>
           {seleccion && visibles.length > 1 && (
             <Text style={{ marginTop: 16, marginLeft: L.margenX + 14, marginRight: 20, fontSize: 13, lineHeight: 19, color: L.lapiz }}>Arrastrá el dedo por los círculos para elegir varios seguidos.</Text>
+          )}
+          {/* El chip Papelera puede quedar fuera de la pantalla (con carpetas, seguro): también está al final de la lista. */}
+          {!seleccion && borrados > 0 && (
+            <View style={{ marginTop: L.renglonAlto, borderTopWidth: 1, borderColor: L.renglon }}>
+              <AccionHoja icono="borrar" texto="Papelera" detalle={borrados === 1 ? "1 documento para recuperar" : `${borrados} documentos para recuperar`} onPress={() => router.push("/papelera")} />
+            </View>
           )}
           <Pressable onPress={mostrarDiagnostico} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ver detalles de la versión" style={{ alignSelf: "center", marginTop: 16, padding: 8 }}>
             <Text style={{ color: L.lapiz, fontSize: 12 }}>{textoVersion()}</Text>
