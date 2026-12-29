@@ -66,6 +66,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "test": "node --test scripts/papelera.test.mjs",
     "typecheck": "tsc --noEmit",
     "compilar:aab": "node scripts/compilar-aab.mjs",
     "compilar:ios": "node scripts/compilar-ios.mjs"

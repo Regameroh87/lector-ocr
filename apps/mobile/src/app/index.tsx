@@ -274,7 +274,11 @@ export default function Inicio() {
       update: { type: LayoutAnimation.Types.easeInEaseOut },
       delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
     });
-    mandarAPapelera(ids);
+    if (!mandarAPapelera(ids)) {
+      setBollos(null);
+      avisar("error", "No se pudieron borrar los documentos", "Volvé a intentar.");
+      return;
+    }
     if (piezas.length) {
       // Cuando cae el primer bollo, el botón se hunde un poco.
       await esperar(BOLLO_MS - 180);

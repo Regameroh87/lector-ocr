@@ -266,7 +266,10 @@ export default function DocumentoPantalla() {
 
   async function borrar() {
     if (!(await confirmar({ titulo: "Borrar documento", texto: textoBorrar(1), boton: "Borrar", peligro: true }))) return;
-    mandarAPapelera([doc!.id]); // la pantalla vuelve sola al quedarse sin documento
+    if (!mandarAPapelera([doc!.id])) {
+      avisar("error", "No se pudo borrar el documento", "Volvé a intentar.");
+      return;
+    } // la pantalla vuelve sola al quedarse sin documento
     avisarBorrados([doc!.id]);
   }
 

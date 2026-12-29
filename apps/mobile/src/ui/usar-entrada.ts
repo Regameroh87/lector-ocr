@@ -129,7 +129,9 @@ export function useEntrada() {
       const { docs: nuevos, sospechas } = await importarHojas(hojas, modo, () => getToken(), setOcupado, destino.carpeta, tipo, fuentes);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Si se arrepiente enseguida: lo que se acaba de guardar va a la papelera (el documento abierto se cierra solo).
-      const deshacer = { texto: "Deshacer", onPress: () => mandarAPapelera(nuevos.map((d) => d.id)) };
+      const deshacer = { texto: "Deshacer", onPress: () => {
+        if (!mandarAPapelera(nuevos.map((d) => d.id))) avisar("error", "No se pudo deshacer", "Volvé a intentar.");
+      } };
       if (nuevos.length === 1) {
         const ir = { pathname: "/documento/[id]" as const, params: { id: nuevos[0].id } };
         if (desdeCamara) router.replace(ir);

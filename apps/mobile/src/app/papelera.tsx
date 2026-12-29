@@ -25,7 +25,10 @@ export default function PapeleraPantalla() {
   const todos = n === docs.length && n > 0;
 
   function recuperar() {
-    recuperarDocumentos(elegidos);
+    if (!recuperarDocumentos(elegidos)) {
+      avisar("error", "No se pudo completar la recuperación", "Revisá la lista y volvé a intentar.");
+      return;
+    }
     setSeleccion([]);
     if (n === 1) {
       const id = elegidos[0];
@@ -44,7 +47,10 @@ export default function PapeleraPantalla() {
       peligro: true,
     });
     if (!si) return;
-    borrarParaSiempre(ids);
+    if (!borrarParaSiempre(ids)) {
+      avisar("error", "No se pudieron borrar los documentos", "Volvé a intentar.");
+      return;
+    }
     setSeleccion([]);
     avisar("ok", uno ? "Documento borrado para siempre" : `${ids.length} documentos borrados para siempre`);
   }

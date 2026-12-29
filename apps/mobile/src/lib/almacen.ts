@@ -53,8 +53,7 @@ const oyentes = new Set<() => void>();
 
 function cargar(): Documento[] {
   try {
-    if (!indice.exists) return [];
-    const lista = JSON.parse(indice.textSync()) as Documento[];
+    const lista = leerIndice(indice);
     return lista.map((d) => ({
       ...d,
       // Versiones anteriores guardaban la ruta completa: quedarse con el nombre.
@@ -69,13 +68,60 @@ function cargar(): Documento[] {
   }
 }
 
-function guardar() {
-  try {
-    if (!indice.exists) indice.create();
-    indice.writeSync(JSON.stringify(documentos));
-  } catch (e) {
-    console.warn("[almacen] no se pudo guardar", e);
+/** Si se interrumpió el reemplazo, el respaldo tiene el último índice válido. */
+function leerIndice(archivo: File): Documento[] {
+  const respaldo = new File(archivo.uri + ".anterior");
+  for (const candidato of [archivo, respaldo]) {
+    if (!candidato.exists) continue;
+    try {
+      const lista = JSON.parse(candidato.textSync());
+      if (Array.isArray(lista)) return lista as Documento[];
+    } catch (e) {
+      console.warn("[almacen] no se pudo leer", candidato.uri, e);
+    }
   }
+  return [];
+}
+
+/** Escribe primero una copia temporal; nunca trunca un índice que ya está guardado. */
+function escribirIndice(archivo: File, lista: Documento[]): boolean {
+  const temporal = new File(archivo.uri + ".nuevo");
+  const respaldo = new File(archivo.uri + ".anterior");
+  const contenido = JSON.stringify(lista);
+  try {
+    temporal.create({ overwrite: true });
+    temporal.writeSync(contenido);
+    if (temporal.textSync() !== contenido) throw new Error("El índice quedó incompleto");
+
+    if (archivo.exists) {
+      // Si el índice principal quedó dañado, conservar el respaldo válido de la vez anterior.
+      let valido = false;
+      try { valido = Array.isArray(JSON.parse(archivo.textSync())); } catch { /* índice incompleto */ }
+      if (valido) {
+        // moveSync cambia la URI del objeto: usar otro File, no el índice compartido.
+        new File(archivo.uri).moveSync(respaldo, { overwrite: true });
+      } else if (respaldo.exists && Array.isArray(JSON.parse(respaldo.textSync()))) {
+        archivo.delete();
+      } else {
+        throw new Error("No hay un índice válido para respaldar");
+      }
+    }
+    temporal.moveSync(archivo);
+  } catch (e) {
+    console.warn("[almacen] no se pudo guardar", archivo.uri, e);
+    // El principal anterior, o su respaldo si llegó a moverse, queda disponible.
+    return false;
+  }
+  // Una vez escrito el principal, el respaldo ya no hace falta. Si no se puede borrar,
+  // al abrir se prefiere siempre el índice principal.
+  try { if (respaldo.exists) respaldo.delete(); } catch (e) {
+    console.warn("[almacen] no se pudo borrar el respaldo", e);
+  }
+  return true;
+}
+
+function guardar() {
+  escribirIndice(indice, documentos);
   oyentes.forEach((f) => f());
 }
 
@@ -140,8 +186,7 @@ let papelera: Documento[] = cargarPapelera();
 
 function cargarPapelera(): Documento[] {
   try {
-    if (!indicePapelera.exists) return [];
-    const lista = JSON.parse(indicePapelera.textSync()) as Documento[];
+    const lista = leerIndice(indicePapelera);
     return lista
       .filter((d) => !documentos.some((x) => x.id === d.id))
       // Lo que se estaba leyendo cuando se cerró la app no se retoma solo.
@@ -153,56 +198,76 @@ function cargarPapelera(): Documento[] {
 }
 
 function guardarPapelera() {
-  try {
-    if (!indicePapelera.exists) indicePapelera.create();
-    indicePapelera.writeSync(JSON.stringify(papelera));
-  } catch (e) {
-    console.warn("[almacen] no se pudo guardar la papelera", e);
-  }
+  escribirIndice(indicePapelera, papelera);
   oyentes.forEach((f) => f());
 }
 
 /** Borrar, para el usuario: salen de la lista y quedan `DIAS_PAPELERA` días en la papelera. */
-export function mandarAPapelera(ids: string[]) {
+export function mandarAPapelera(ids: string[]): boolean {
   const borradoEn = new Date().toISOString();
   const salen = documentos
     .filter((d) => ids.includes(d.id))
     // Los que esperaban su turno para leerse vuelven a "sin leer": recuperarlos no gasta una lectura.
     .map((d): Documento => ({ ...d, borradoEn, estado: d.estado === "pendiente" ? "escaneado" : d.estado }));
-  if (!salen.length) return;
-  papelera = [...salen, ...papelera];
-  guardarPapelera();
-  documentos = documentos.filter((d) => !ids.includes(d.id));
-  guardar();
+  if (!salen.length) return true;
+  const nuevaPapelera = [...salen, ...papelera];
+  const nuevosDocumentos = documentos.filter((d) => !ids.includes(d.id));
+  // Si no se guardó el destino, no tocar la lista de origen ni avisar que se borraron.
+  if (!escribirIndice(indicePapelera, nuevaPapelera)) return false;
+  if (!escribirIndice(indice, nuevosDocumentos)) {
+    // Se mantiene la lista activa. Si tampoco se puede deshacer la copia, al abrir gana documentos.
+    escribirIndice(indicePapelera, papelera);
+    return false;
+  }
+  documentos = nuevosDocumentos;
+  papelera = nuevaPapelera;
+  oyentes.forEach((f) => f());
+  return true;
 }
 
 /** Vuelven a la lista, al día en que se escanearon y a su carpeta (si todavía existe). */
-export function recuperarDocumentos(ids: string[]) {
+export function recuperarDocumentos(ids: string[]): boolean {
   const vuelven = papelera.filter((d) => ids.includes(d.id));
-  if (!vuelven.length) return;
+  if (!vuelven.length) return true;
   const lista = [...documentos];
   // Del último al primero: los de la misma hora (partes de un documento separado) quedan en su orden.
   for (const { borradoEn: _, ...d } of [...vuelven].reverse()) {
     const i = lista.findIndex((x) => x.creadoEn <= d.creadoEn);
     lista.splice(i < 0 ? lista.length : i, 0, { ...d, carpeta: carpetas.some((c) => c.id === d.carpeta) ? d.carpeta : null });
   }
+  const nuevaPapelera = papelera.filter((d) => !ids.includes(d.id));
+  if (!escribirIndice(indice, lista)) return false;
+  if (!escribirIndice(indicePapelera, nuevaPapelera)) {
+    // Si falla el segundo guardado, volver al estado anterior si es posible.
+    if (escribirIndice(indice, documentos)) return false;
+    // Si también falla la vuelta, la lista activa ya se guardó y gana al reiniciar.
+    // Mostrar ese mismo estado sin afirmar que se completaron ambos guardados.
+    documentos = lista;
+    papelera = nuevaPapelera;
+    oyentes.forEach((f) => f());
+    return false;
+  }
   documentos = lista;
-  papelera = papelera.filter((d) => !ids.includes(d.id));
-  guardar();
-  guardarPapelera();
+  papelera = nuevaPapelera;
+  oyentes.forEach((f) => f());
+  return true;
 }
 
 /** Saca de la papelera para siempre, con sus fotos y su PDF. */
-export function borrarParaSiempre(ids: string[]) {
+export function borrarParaSiempre(ids: string[]): boolean {
   const salen = papelera.filter((d) => ids.includes(d.id));
-  if (!salen.length) return;
-  papelera = papelera.filter((d) => !ids.includes(d.id));
-  guardarPapelera();
+  if (!salen.length) return true;
+  const nuevaPapelera = papelera.filter((d) => !ids.includes(d.id));
+  // No eliminar los archivos hasta que se haya guardado la lista sin esos documentos.
+  if (!escribirIndice(indicePapelera, nuevaPapelera)) return false;
+  papelera = nuevaPapelera;
   salen.forEach((d) => {
     d.paginas.forEach((nombre) => borrarArchivo(uriPagina(nombre)));
     if (d.original) borrarArchivo(uriOriginal(d.original));
   });
   borrarFuentes(salen.flatMap((d) => d.paginas));
+  oyentes.forEach((f) => f());
+  return true;
 }
 
 /** Cuántos días le quedan en la papelera (0 o menos: ya se cumplieron). */

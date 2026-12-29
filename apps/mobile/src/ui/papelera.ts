@@ -13,6 +13,8 @@ export function avisarBorrados(ids: string[]) {
   const n = ids.length;
   avisar("ok", n === 1 ? "Documento borrado" : `${n} documentos borrados`, n === 1 ? "Está en la papelera." : "Están en la papelera.", {
     texto: "Deshacer",
-    onPress: () => recuperarDocumentos(ids),
+    onPress: () => {
+      if (!recuperarDocumentos(ids)) avisar("error", "No se pudo deshacer", "Revisá la lista y volvé a intentar.");
+    },
   });
 }
