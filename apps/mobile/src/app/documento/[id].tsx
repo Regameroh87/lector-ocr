@@ -3,15 +3,19 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { actualizarDocumento, cambiarPaginas, hojasDudosas, mandarAPapelera, uriFoto, uriPagina, useCarpetas, useDocumento, useDocumentos, useFuentes } from "@/lib/almacen";
-import { NO_SE_GUARDO } from "@/lib/indice";
 import { entregaDe, esRemito, resumir, textoCorto } from "@/lib/control";
-import { importe, numeroComprobante, titulo } from "@/lib/formato";
+import type { TipoMovimiento } from "@lector/core/movimientos";
+import { anotarDocumento, movimientoDeDocumento } from "@/lib/caja";
+import { NO_SE_GUARDO } from "@/lib/indice";
+import { abrirPlanes, useCupo } from "@/lib/cobros";
+import { importe, numeroComprobante, plata, titulo } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
 import { elegirPeso } from "@/ui/compartir";
 import { dudaDeDocumento, guardarHojas, leer, separarGuardado } from "@/lib/procesar";
 import { procesarHoja, type Filtro } from "../../../modules/hojas";
 import { esFactura, seLee, TIPO_FACTURA, TIPO_REMITO } from "@/lib/tipos-documento";
 import { useTipos } from "@/lib/usar-tipos";
+import { puedeAnotar } from "@/ui/anotar";
 import { avisar } from "@/ui/avisos";
 import { PieEleccion } from "@/ui/PieEleccion";
 import { TiraHojas } from "@/ui/TiraHojas";
@@ -67,6 +71,7 @@ export default function DocumentoPantalla() {
   const doc = useDocumento(id);
   const todos = useDocumentos();
   const { getToken, isSignedIn } = useAuth();
+  const cupo = useCupo();
   const { width } = useWindowDimensions();
   const [ocupado, setOcupado] = useState<"pdf" | "imprimir" | "separar" | "filtro" | null>(null);
   // Modo elegir hojas (sacar varias o mover una): null cuando no se está eligiendo.
@@ -111,10 +116,29 @@ export default function DocumentoPantalla() {
 
   const carpetaActual = carpetas.find((x) => x.id === doc.carpeta)?.nombre;
 
+  /** El total ya leído pasa a Caja, sin gastar otra lectura. */
+  async function anotarEnCaja() {
+    const ya = movimientoDeDocumento(doc!.id);
+    if (ya) return router.push({ pathname: "/movimiento/[id]", params: { id: ya.id } });
+    if (!puedeAnotar(cupo)) return abrirPlanes();
+    const f = doc!.resultado!.factura;
+    const tipo = await elegir<TipoMovimiento>("Anotar en Caja", [
+      { texto: "La pagué", detalle: "Va como gasto", valor: "gasto" },
+      { texto: "La cobré", detalle: "Va como ingreso", valor: "ingreso" },
+    ], importe(f.total, f.moneda));
+    if (!tipo) return;
+    const m = anotarDocumento(doc!, tipo);
+    if (m === false) return avisar("error", "No se pudo anotar", NO_SE_GUARDO);
+    if (!m) return avisar("aviso", "No se pudo anotar", "Caja lleva pesos y dólares, y la factura tiene que tener un total.");
+    avisar("ok", tipo === "gasto" ? "Gasto anotado" : "Ingreso anotado", `${m.detalle} · ${plata(m.monto, m.moneda)}`, { texto: "Ver", onPress: () => router.push({ pathname: "/movimiento/[id]", params: { id: m.id } }) });
+  }
+
   async function menu() {
+    const anotado = !!movimientoDeDocumento(doc!.id);
     const que = await elegir(titulo(doc!), [
       { texto: "Renombrar", valor: "renombrar" as const },
       { texto: "Enviar a la compu", detalle: "Escaneás el código de Papelito en la compu", valor: "compu" as const },
+      ...(esFactura(doc!.tipo) && doc!.resultado?.factura.total ? [{ texto: anotado ? "Ver en Caja" : "Anotar en Caja", detalle: anotado ? "Ya está anotada" : "Como gasto o ingreso, con su total", valor: "caja" as const }] : []),
       { texto: "Mover a carpeta", detalle: carpetaActual ?? "Ninguna", valor: "mover" as const },
       { texto: "Cambiar tipo", detalle: doc!.tipo.nombre, valor: "tipo" as const },
       ...(doc!.paginas.length > 1 ? [{ texto: "Elegir hojas", detalle: "Para mover, sacar o separar", valor: "elegir" as const }] : []),
@@ -125,6 +149,7 @@ export default function DocumentoPantalla() {
     if (que === "renombrar") {
       await renombrar();
     } else if (que === "compu") router.push({ pathname: "/enviar", params: { ids: doc!.id } });
+    else if (que === "caja") await anotarEnCaja();
     else if (que === "mover") await moverACarpeta([doc!.id]);
     else if (que === "tipo") await cambiarTipo();
     else if (que === "elegir") setElegidas(new Set());

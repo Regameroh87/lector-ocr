@@ -1,4 +1,4 @@
-// Guardar y leer los índices del teléfono (documentos, papelera, fotos y carpetas) sin perder nada
+// Guardar y leer los índices del teléfono (documentos, papelera, fotos, carpetas y Caja) sin perder nada
 // si la escritura falla o se corta: primero una copia temporal, después el cambio de lugar.
 import { File } from "expo-file-system";
 

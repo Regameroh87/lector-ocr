@@ -69,7 +69,7 @@ export const lecturas = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     /** userId de Clerk. */
     usuario: text("usuario").notNull(),
-    /** "extract" (un comprobante leído) o "segmentar" (separar páginas). */
+    /** "extract" (un comprobante leído), "segmentar" (separar páginas) o "movimiento" (un audio o texto de Caja). */
     tipo: text("tipo").notNull(),
     /** Plan con el que se hizo: "gratis", "pro" o "admin". */
     plan: text("plan").notNull(),

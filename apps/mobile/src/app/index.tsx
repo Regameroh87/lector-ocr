@@ -28,6 +28,8 @@ import { AccionHoja, BotonEncabezado, BotonTapa as Boton, ChipTapa as Chip, Acci
 import { useCupo } from "@/lib/cobros";
 import { BOLLO_MS, Bollo, Esquina, MarcaBarquito, volarAvion, type PiezaBollo } from "@/ui/origami";
 import { useEntrada, usePorAbrir } from "@/ui/usar-entrada";
+import { apartarAudios, recibirAudios } from "@/ui/anotar";
+import { RenglonCaja } from "@/ui/RenglonCaja";
 
 /** Qué se muestra: todo, un tipo o una carpeta del usuario. */
 type Filtro = { tipo: "todos" } | { tipo: "facturas" } | { tipo: "remitos" } | { tipo: "carpeta"; id: string };
@@ -197,7 +199,10 @@ export default function Inicio() {
     resetShareIntent();
     if (esRepetido(recibidos)) return;
     const archivos = recibidos.map((f) => ({ uri: f.path, nombre: f.fileName, mime: f.mimeType }));
-    void entrada.recibirArchivos(archivos, { tipo: "nuevo", carpeta: null });
+    // Un audio (de WhatsApp, por ejemplo) es para Caja; lo demás, un documento.
+    const { audios, otros } = apartarAudios(archivos);
+    if (otros.length) void entrada.recibirArchivos(otros, { tipo: "nuevo", carpeta: null });
+    if (audios.length) void recibirAudios(audios, !!isSignedIn, () => getToken());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasShareIntent, navegacionLista]);
 
@@ -585,7 +590,14 @@ export default function Inicio() {
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
-        ListHeaderComponent={seleccion ? undefined : <RenglonCupo />}
+        ListHeaderComponent={
+          seleccion ? undefined : (
+            <>
+              {!buscar && <RenglonCaja />}
+              <RenglonCupo />
+            </>
+          )
+        }
         ListEmptyComponent={
           <View style={{ paddingTop: 72, paddingLeft: L.margenX + 16, paddingRight: 24, gap: 8 }}>
             {docs.length === 0 && borrados > 0 ? (

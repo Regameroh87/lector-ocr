@@ -1,8 +1,9 @@
-// Prueba los módulos reales de guardado (documentos y papelera) con archivos simulados, sin cargar React Native.
+// Prueba los módulos reales de guardado (documentos, papelera y Caja) con archivos simulados, sin cargar React Native.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
+import * as zod from "zod";
 
 const compilar = (ruta) => ts.transpileModule(readFileSync(new URL(ruta, import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -11,6 +12,8 @@ const compilar = (ruta) => ts.transpileModule(readFileSync(new URL(ruta, import.
 const REALES = {
   "./almacen": compilar("../src/lib/almacen.ts"),
   "./indice": compilar("../src/lib/indice.ts"),
+  "./caja": compilar("../src/lib/caja.ts"),
+  "@lector/core/movimientos": compilar("../../../packages/core/src/movimientos.ts"),
 };
 const documento = {
   id: "prueba", creadoEn: "2026-12-01T00:00:00.000Z", paginas: ["prueba.jpg"],
@@ -68,9 +71,12 @@ function preparar(enPapelera = false) {
     "./tipos-documento": { TIPO_DOCUMENTO: documento.tipo },
   };
   // Cada llamada es la app recién abierta: los módulos se cargan de nuevo desde los archivos.
-  function abrir(entrada = "./almacen") {
+  function abrir(entrada = "./almacen", leerMovimientos) {
     const cargados = {
       ...mocks,
+      zod,
+      "./api": { ErrorServidor: class extends Error {}, esSinCupo: () => false, leerMovimientos },
+      "./formato": { titulo: () => "Documento" },
     };
     const pedir = (nombre) => {
       if (nombre in cargados) return cargados[nombre];
@@ -288,4 +294,72 @@ test("si falla un cambio chico, se avisa una vez, sigue en pantalla y se guarda 
   app.crearCarpeta("Otra"); // otro archivo: no arrastra el nombre
   app.actualizarDocumento("prueba", { qr: "x" });
   assert.equal(fs.abrir().obtenerDocumentos()[0].nombre, "Dos");
+});
+
+// ---- Caja ----
+
+const mov = { id: "m1", creadoEn: "2026-12-29T10:00:00.000Z", origen: "texto", tipo: "gasto", monto: 100, moneda: "ARS", fecha: "2026-12-29", categoria: "Otros", detalle: "Nafta" };
+const leido = async () => ({ texto: "gasté cien", movimientos: [{ tipo: "gasto", monto: 100, moneda: "ARS", fecha: "2026-12-29", categoria: "Otros", detalle: "Nafta" }] });
+
+test("Caja: si falla al corregir, borrar o recuperar, no cambia nada", () => {
+  const fs = preparar();
+  fs.archivos.set("caja.json", JSON.stringify({ movimientos: [mov], pendientes: [], papelera: [{ ...mov, id: "m2" }] }));
+  const caja = fs.abrir("./caja");
+  for (const f of [
+    () => caja.corregirMovimiento("m1", { monto: 5 }),
+    () => caja.borrarMovimientos(["m1"]),
+    () => caja.recuperarMovimientos(["m2"]),
+    () => caja.borrarCajaParaSiempre(["m2"]),
+  ]) {
+    fs.fallar("caja.json");
+    assert.equal(f(), false);
+    for (const c of [caja, fs.abrir("./caja")]) {
+      assert.deepEqual(c.useMovimientos().map((m) => [m.id, m.monto]), [["m1", 100]]);
+      assert.deepEqual(c.usePapeleraCaja().map((m) => m.id), ["m2"]);
+    }
+  }
+  assert.equal(caja.borrarMovimientos(["m1"]), true);
+  assert.deepEqual(fs.abrir("./caja").useMovimientos(), []);
+});
+
+test("Caja: caja.json dañado se aparta y lo nuevo se guarda", () => {
+  const fs = preparar();
+  fs.archivos.set("caja.json", '{"movimientos":[');
+  fs.abrir("./caja").encolarTexto("cien de nafta");
+  assert.equal(fs.abrir("./caja").usePendientes()[0].texto, "cien de nafta");
+  assert.ok([...fs.archivos.keys()].some((n) => n.startsWith("caja.json.danado-")));
+});
+
+test("Caja: el audio leído se conserva hasta que quede guardado lo que decía", async () => {
+  const fs = preparar();
+  fs.archivos.set("tmp/voz.m4a", "voz");
+  const caja = fs.abrir("./caja", leido);
+  const id = await caja.encolarAudio("tmp/voz.m4a");
+  const audio = `caja-audios/${id}.m4a`;
+  // La primera escritura ("leyendo") sale bien; falla la de los movimientos.
+  const leer = caja.leerPendiente(id, async () => null);
+  fs.fallar("caja.json");
+  assert.equal((await leer).estado, "anotado");
+  assert.equal(caja.cajaGuardada(), false);
+  assert.equal(caja.useMovimientos().length, 1);
+  assert.ok(fs.archivos.has(audio));
+  // Si se cierra acá, al reabrir sigue en la cola con su audio.
+  assert.deepEqual(fs.abrir("./caja").usePendientes().map((p) => [p.id, p.estado]), [[id, "espera"]]);
+  // El próximo cambio guarda todo y recién ahí se borra el audio.
+  assert.equal(caja.corregirMovimiento(caja.useMovimientos()[0].id, { monto: 200 }), true);
+  assert.equal(caja.cajaGuardada(), true);
+  assert.equal(fs.archivos.has(audio), false);
+  const otra = fs.abrir("./caja");
+  assert.equal(otra.useMovimientos()[0].monto, 200);
+  assert.deepEqual(otra.usePendientes(), []);
+});
+
+test("Caja: leer un audio sin fallos lo borra", async () => {
+  const fs = preparar();
+  fs.archivos.set("tmp/voz.m4a", "voz");
+  const caja = fs.abrir("./caja", leido);
+  const id = await caja.encolarAudio("tmp/voz.m4a");
+  await caja.leerPendiente(id, async () => null);
+  assert.equal(fs.archivos.has(`caja-audios/${id}.m4a`), false);
+  assert.equal(fs.abrir("./caja").useMovimientos().length, 1);
 });
