@@ -9,6 +9,7 @@ import { LayoutAnimation, Pressable, ScrollView, SectionList, Text, TextInput, u
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actualizarDocumento, mandarAPapelera, unirDocumentos, useCarpetas, useDocumentos, usePapelera, type Documento } from "@/lib/almacen";
+import { NO_SE_GUARDO } from "@/lib/indice";
 import { entregaDe, esRemito, resumir, textoCorto, tipoSugerido, tonoControl } from "@/lib/control";
 import { compartirExport, type Formato } from "@/lib/exportar";
 import { importe, nombreAutomatico, numeroComprobante, titulo } from "@/lib/formato";
@@ -395,7 +396,8 @@ export default function Inicio() {
     if (!nombre) return;
     const nuevo = unirDocumentos(ids, nombre);
     setSeleccion(null);
-    if (nuevo) router.push({ pathname: "/documento/[id]", params: { id: nuevo.id } });
+    if (!nuevo) return avisar("error", "No se pudieron unir los documentos", NO_SE_GUARDO);
+    router.push({ pathname: "/documento/[id]", params: { id: nuevo.id } });
   }
 
   async function renombrar() {

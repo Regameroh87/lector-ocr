@@ -11,6 +11,7 @@ import { esSinCupo, extraer, remitoDeImagenes, remitoDePdf, segmentar, type Obte
 import { abrirPlanes, refrescarCupo } from "./cobros";
 import { MAX_PAGINAS_EXTRAER, MAX_PAGINAS_SEGMENTAR } from "./config";
 import { actualizarDocumento, agregarDocumentos, guardarOriginal, guardarPagina, nuevoId, obtenerDocumentos, ponerFuente, separarDocumento, suscribir, uriOriginal, uriPagina, type Documento } from "./almacen";
+import { NO_SE_GUARDO } from "./indice";
 import { esRemito } from "./control";
 import { claseDeTexto, type Clase } from "@lector/core/clasificar";
 import { detectarBordes, esPaginaDePdf, leerTexto, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
@@ -262,7 +263,7 @@ export async function importarHojas(
       estado: "escaneado",
     });
   }
-  agregarDocumentos(docs);
+  if (!agregarDocumentos(docs)) throw new Error(NO_SE_GUARDO);
   return { docs, sospechas };
 }
 
@@ -298,11 +299,13 @@ export async function separarGuardado(id: string, modo: "cada" | "auto" | string
       grupos = doc.paginas.map((_, i) => [i]);
     }
   }
-  return separarDocumento(
+  const partes = separarDocumento(
     id,
     grupos.map((g) => ({ paginas: g.map((i) => doc.paginas[i]), qr: g.map((i) => qrs[i]).find(Boolean) ?? null })),
     nombreBase,
   );
+  if (!partes) throw new Error(NO_SE_GUARDO);
+  return partes;
 }
 
 /** Lo que acepta Vercel por pedido, con margen. Un PDF más pesado casi seguro es escaneado: va por imágenes. */

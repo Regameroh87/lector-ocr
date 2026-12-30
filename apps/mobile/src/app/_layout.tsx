@@ -10,9 +10,10 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { limpiarPapelera } from "@/lib/almacen";
+import { alFallarGuardado } from "@/lib/indice";
 import { SesionCobros } from "@/lib/cobros";
 import { Actualizador } from "@/ui/Actualizador";
-import { Avisos } from "@/ui/avisos";
+import { avisar, Avisos } from "@/ui/avisos";
 import { Dialogos } from "@/ui/dialogos";
 import { PantallaPrendida } from "@/ui/PantallaPrendida";
 import { libreta as L } from "@/ui/estilos";
@@ -69,6 +70,8 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
 export default function RootLayout() {
   // Lo que cumplió sus días en la papelera se borra al abrir la app.
   useEffect(() => limpiarPapelera(), []);
+  // Un cambio chico (un nombre, un dato leído) que no se pudo escribir: se ve, pero se perdería al cerrar.
+  useEffect(() => alFallarGuardado(() => avisar("error", "El último cambio no se guardó", "Fijate si queda espacio libre en el teléfono.")), []);
   // Fuentes de la libreta: vienen en el paquete y cargan enseguida. Si alguna falla, se sigue con la del sistema.
   const [cargadas, error] = useFonts({ RobotoCondensed_700Bold, Caveat_600SemiBold, MaterialSymbols_400Regular });
   return (

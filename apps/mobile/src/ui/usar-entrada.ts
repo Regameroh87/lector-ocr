@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from "react-native-document-scanner-plugin";
 import { actualizarDocumento, cambiarPaginas, mandarAPapelera, obtenerDocumentos } from "@/lib/almacen";
+import { NO_SE_GUARDO } from "@/lib/indice";
 import {
   elegirArchivos,
   elegirFotos,
@@ -111,14 +112,14 @@ export function useEntrada() {
         const doc = obtenerDocumentos().find((d) => d.id === destino.documento);
         if (!doc) return false;
         const nuevas = await guardarHojas(hojas, fuentes);
-        cambiarPaginas(doc.id, [...doc.paginas, ...nuevas]);
+        if (!cambiarPaginas(doc.id, [...doc.paginas, ...nuevas])) throw new Error(NO_SE_GUARDO);
         if (desdeCamara) router.back();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         avisar("ok", nuevas.length === 1 ? "Se agregó la hoja" : `Se agregaron ${nuevas.length} hojas`, undefined, {
           texto: "Deshacer",
           onPress: () => {
             const ahora = obtenerDocumentos().find((d) => d.id === doc.id);
-            if (ahora) cambiarPaginas(ahora.id, ahora.paginas.filter((p) => !nuevas.includes(p)));
+            if (ahora && !cambiarPaginas(ahora.id, ahora.paginas.filter((p) => !nuevas.includes(p)))) avisar("error", "No se pudo deshacer", NO_SE_GUARDO);
           },
         });
         return true;

@@ -3,6 +3,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { actualizarDocumento, cambiarPaginas, hojasDudosas, mandarAPapelera, uriFoto, uriPagina, useCarpetas, useDocumento, useDocumentos, useFuentes } from "@/lib/almacen";
+import { NO_SE_GUARDO } from "@/lib/indice";
 import { entregaDe, esRemito, resumir, textoCorto } from "@/lib/control";
 import { importe, numeroComprobante, titulo } from "@/lib/formato";
 import { compartirPdf, imprimir } from "@/lib/pdf";
@@ -182,7 +183,7 @@ export default function DocumentoPantalla() {
         const resultado = await procesarHoja(base, f.esquinas, filtro);
         [paginas[i]] = await guardarHojas([resultado], [{ resultado, base, esquinas: f.esquinas, filtro, confianza: f.confianza }]);
       }
-      cambiarPaginas(doc!.id, paginas);
+      if (!cambiarPaginas(doc!.id, paginas)) throw new Error(NO_SE_GUARDO);
       if (sinFoto) avisar("aviso", sinFoto === 1 ? "Una hoja quedó como estaba" : `${sinFoto} hojas quedaron como estaban`, "Vienen de un PDF o se guardaron antes, sin la foto entera.");
     } catch (err) {
       avisar("error", "No se pudo cambiar el filtro", err instanceof Error ? err.message : String(err));
@@ -228,7 +229,7 @@ export default function DocumentoPantalla() {
     const n = elegidas.size;
     const si = await confirmar({ titulo: n === 1 ? "Sacar la hoja" : `Sacar ${n} hojas`, texto: "Se borran de este documento.", boton: "Sacar", peligro: true });
     if (!si) return;
-    cambiarPaginas(doc!.id, doc!.paginas.filter((p) => !elegidas.has(p)));
+    if (!cambiarPaginas(doc!.id, doc!.paginas.filter((p) => !elegidas.has(p)))) return avisar("error", n === 1 ? "No se pudo sacar la hoja" : "No se pudieron sacar las hojas", NO_SE_GUARDO);
     setElegidas(null);
   }
 
@@ -238,7 +239,7 @@ export default function DocumentoPantalla() {
     if (i < 0 || j < 0 || j >= doc!.paginas.length) return;
     const p = [...doc!.paginas];
     [p[i], p[j]] = [p[j], p[i]];
-    cambiarPaginas(doc!.id, p);
+    if (!cambiarPaginas(doc!.id, p)) avisar("error", "No se pudo mover la hoja", NO_SE_GUARDO);
   }
 
   async function agregarHoja() {

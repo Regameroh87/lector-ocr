@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { Directory, File, Paths } from "expo-file-system";
 import type { Esquinas, Filtro } from "../../modules/hojas";
 import type { ControlRecepcion } from "./control";
+import { avisarFallo, escribirJson, esLista, esObjeto, leerJson } from "./indice";
 import { TIPO_DOCUMENTO } from "./tipos-documento";
 import type { RespuestaExtraccion, TipoElegido } from "./tipos";
 
@@ -53,8 +54,7 @@ const oyentes = new Set<() => void>();
 
 function cargar(): Documento[] {
   try {
-    const lista = leerIndice(indice);
-    return lista.map((d) => ({
+    return (leerJson<Documento[]>(indice, esLista) ?? []).map((d) => ({
       ...d,
       // Versiones anteriores guardaban la ruta completa: quedarse con el nombre.
       paginas: d.paginas.map(nombreDe),
@@ -68,60 +68,11 @@ function cargar(): Documento[] {
   }
 }
 
-/** Si se interrumpió el reemplazo, el respaldo tiene el último índice válido. */
-function leerIndice(archivo: File): Documento[] {
-  const respaldo = new File(archivo.uri + ".anterior");
-  for (const candidato of [archivo, respaldo]) {
-    if (!candidato.exists) continue;
-    try {
-      const lista = JSON.parse(candidato.textSync());
-      if (Array.isArray(lista)) return lista as Documento[];
-    } catch (e) {
-      console.warn("[almacen] no se pudo leer", candidato.uri, e);
-    }
-  }
-  return [];
-}
+const escribirIndice = (archivo: File, lista: Documento[]) => escribirJson(archivo, lista, esLista);
 
-/** Escribe primero una copia temporal; nunca trunca un índice que ya está guardado. */
-function escribirIndice(archivo: File, lista: Documento[]): boolean {
-  const temporal = new File(archivo.uri + ".nuevo");
-  const respaldo = new File(archivo.uri + ".anterior");
-  const contenido = JSON.stringify(lista);
-  try {
-    temporal.create({ overwrite: true });
-    temporal.writeSync(contenido);
-    if (temporal.textSync() !== contenido) throw new Error("El índice quedó incompleto");
-
-    if (archivo.exists) {
-      // Si el índice principal quedó dañado, conservar el respaldo válido de la vez anterior.
-      let valido = false;
-      try { valido = Array.isArray(JSON.parse(archivo.textSync())); } catch { /* índice incompleto */ }
-      if (valido) {
-        // moveSync cambia la URI del objeto: usar otro File, no el índice compartido.
-        new File(archivo.uri).moveSync(respaldo, { overwrite: true });
-      } else if (respaldo.exists && Array.isArray(JSON.parse(respaldo.textSync()))) {
-        archivo.delete();
-      } else {
-        throw new Error("No hay un índice válido para respaldar");
-      }
-    }
-    temporal.moveSync(archivo);
-  } catch (e) {
-    console.warn("[almacen] no se pudo guardar", archivo.uri, e);
-    // El principal anterior, o su respaldo si llegó a moverse, queda disponible.
-    return false;
-  }
-  // Una vez escrito el principal, el respaldo ya no hace falta. Si no se puede borrar,
-  // al abrir se prefiere siempre el índice principal.
-  try { if (respaldo.exists) respaldo.delete(); } catch (e) {
-    console.warn("[almacen] no se pudo borrar el respaldo", e);
-  }
-  return true;
-}
-
+/** Para los cambios chicos (nombre, datos leídos): si no se puede escribir, el cambio sigue en pantalla y se avisa. */
 function guardar() {
-  escribirIndice(indice, documentos);
+  if (!escribirIndice(indice, documentos)) avisarFallo();
   oyentes.forEach((f) => f());
 }
 
@@ -147,9 +98,20 @@ export async function guardarPagina(uri: string, nombre: string): Promise<string
   return nombre;
 }
 
-export function agregarDocumentos(nuevos: Documento[]) {
-  documentos = [...nuevos, ...documentos];
-  guardar();
+/** Pone la lista nueva solo si se pudo escribir. */
+function reemplazarDocumentos(lista: Documento[]): boolean {
+  if (!escribirIndice(indice, lista)) return false;
+  documentos = lista;
+  oyentes.forEach((f) => f());
+  return true;
+}
+
+/** Devuelve false si no se pudo guardar: no se agrega ninguno y se borran sus archivos, que nadie más usa. */
+export function agregarDocumentos(nuevos: Documento[]): boolean {
+  if (reemplazarDocumentos([...nuevos, ...documentos])) return true;
+  borrarHojas(nuevos.flatMap((d) => d.paginas));
+  nuevos.forEach((d) => d.original && borrarArchivo(uriOriginal(d.original)));
+  return false;
 }
 
 export function actualizarDocumento(id: string, cambios: Partial<Documento>) {
@@ -171,6 +133,12 @@ function borrarArchivo(uri: string) {
   }
 }
 
+/** Las hojas y la foto de la que salió cada una. */
+function borrarHojas(nombres: string[]) {
+  nombres.forEach((nombre) => borrarArchivo(uriPagina(nombre)));
+  borrarFuentes(nombres);
+}
+
 // ---- Papelera ----
 // Lo que se borra va a una lista aparte (`papelera.json`) y sus archivos quedan donde estaban: así el
 // resto de la app (buscar, leer, exportar, enviar) no lo ve, y recuperarlo es volver a ponerlo en la lista.
@@ -186,8 +154,7 @@ let papelera: Documento[] = cargarPapelera();
 
 function cargarPapelera(): Documento[] {
   try {
-    const lista = leerIndice(indicePapelera);
-    return lista
+    return (leerJson<Documento[]>(indicePapelera, esLista) ?? [])
       .filter((d) => !documentos.some((x) => x.id === d.id))
       // Lo que se estaba leyendo cuando se cerró la app no se retoma solo.
       .map((d) => (d.estado === "procesando" ? { ...d, estado: "escaneado" as const, progreso: undefined } : d));
@@ -198,7 +165,7 @@ function cargarPapelera(): Documento[] {
 }
 
 function guardarPapelera() {
-  escribirIndice(indicePapelera, papelera);
+  if (!escribirIndice(indicePapelera, papelera)) avisarFallo();
   oyentes.forEach((f) => f());
 }
 
@@ -261,11 +228,8 @@ export function borrarParaSiempre(ids: string[]): boolean {
   // No eliminar los archivos hasta que se haya guardado la lista sin esos documentos.
   if (!escribirIndice(indicePapelera, nuevaPapelera)) return false;
   papelera = nuevaPapelera;
-  salen.forEach((d) => {
-    d.paginas.forEach((nombre) => borrarArchivo(uriPagina(nombre)));
-    if (d.original) borrarArchivo(uriOriginal(d.original));
-  });
-  borrarFuentes(salen.flatMap((d) => d.paginas));
+  salen.forEach((d) => d.original && borrarArchivo(uriOriginal(d.original)));
+  borrarHojas(salen.flatMap((d) => d.paginas));
   oyentes.forEach((f) => f());
   return true;
 }
@@ -300,15 +264,19 @@ export function uriOriginal(nombre: string): string {
 /**
  * Cambia las hojas de un documento (agregar, sacar, ordenar, editar una).
  * Las hojas que ya no se usan se borran. El PDF original deja de valer: ya no son las mismas hojas.
+ * Devuelve false si no se pudo guardar: el documento queda como estaba y se borran las hojas nuevas.
  */
-export function cambiarPaginas(id: string, paginas: string[]) {
+export function cambiarPaginas(id: string, paginas: string[]): boolean {
   const doc = documentos.find((d) => d.id === id);
-  if (!doc) return;
-  const sacadas = doc.paginas.filter((p) => !paginas.includes(p));
-  sacadas.forEach((p) => borrarArchivo(uriPagina(p)));
-  borrarFuentes(sacadas);
+  const antes = doc?.paginas ?? [];
+  // Los archivos se borran recién después de guardar: antes, un fallo dejaba al documento pidiendo hojas que ya no estaban.
+  if (!doc || !reemplazarDocumentos(documentos.map((d) => (d.id === id ? { ...d, paginas, original: undefined } : d)))) {
+    borrarHojas(paginas.filter((p) => !antes.includes(p)));
+    return false;
+  }
+  borrarHojas(antes.filter((p) => !paginas.includes(p)));
   if (doc.original) borrarArchivo(uriOriginal(doc.original));
-  actualizarDocumento(id, { paginas, original: undefined });
+  return true;
 }
 
 /**
@@ -316,12 +284,12 @@ export function cambiarPaginas(id: string, paginas: string[]) {
  * La primera parte queda en el mismo documento; las demás pasan a documentos nuevos del mismo tipo,
  * carpeta y hora. Los datos leídos y el PDF original se descartan (cada parte es otro papel); las
  * hojas se reusan, no se copian. Cada parte lleva el nombre de antes con "(1)", "(2)"…
+ * null si no se pudo guardar: queda como estaba.
  */
-export function separarDocumento(id: string, partes: { paginas: string[]; qr: string | null }[], nombreBase: string): Documento[] {
+export function separarDocumento(id: string, partes: { paginas: string[]; qr: string | null }[], nombreBase: string): Documento[] | null {
   const doc = documentos.find((d) => d.id === id);
   const validas = partes.filter((p) => p.paginas.length);
   if (!doc || validas.length < 2) return [];
-  if (doc.original) borrarArchivo(uriOriginal(doc.original));
   const limpio = { original: undefined, resultado: undefined, error: undefined, control: undefined, tipoConfirmado: undefined, estado: "escaneado" as const };
   const resultado = validas.map((p, k): Documento => ({
     ...doc,
@@ -332,8 +300,8 @@ export function separarDocumento(id: string, partes: { paginas: string[]; qr: st
     qr: p.qr,
   }));
   const i = documentos.findIndex((d) => d.id === id);
-  documentos = [...documentos.slice(0, i), ...resultado, ...documentos.slice(i + 1)];
-  guardar();
+  if (!reemplazarDocumentos([...documentos.slice(0, i), ...resultado, ...documentos.slice(i + 1)])) return null;
+  if (doc.original) borrarArchivo(uriOriginal(doc.original));
   return resultado;
 }
 
@@ -344,6 +312,7 @@ export function separarDocumento(id: string, partes: { paginas: string[]; qr: st
 /**
  * Une varios documentos en uno nuevo, con las hojas en el orden de `ids`; los originales desaparecen.
  * Si son todos del mismo tipo lo conserva; si se mezclan (una factura con un remito), queda Documento.
+ * null si no se pudo guardar: quedan como estaban.
  */
 export function unirDocumentos(ids: string[], nombre?: string): Documento | null {
   const partes = ids.map((id) => documentos.find((d) => d.id === id)).filter((d): d is Documento => !!d);
@@ -360,9 +329,8 @@ export function unirDocumentos(ids: string[], nombre?: string): Documento | null
     tipo: mismoTipo ? primero.tipo : TIPO_DOCUMENTO,
     estado: "escaneado",
   };
+  if (!reemplazarDocumentos([nuevo, ...documentos.filter((d) => !ids.includes(d.id))])) return null;
   partes.forEach((d) => d.original && borrarArchivo(uriOriginal(d.original)));
-  documentos = [nuevo, ...documentos.filter((d) => !ids.includes(d.id))];
-  guardar();
   return nuevo;
 }
 
@@ -388,21 +356,11 @@ const indiceFuentes = new File(Paths.document, "fuentes.json");
 let fuentes: Record<string, Fuente> = cargarFuentes();
 
 function cargarFuentes(): Record<string, Fuente> {
-  try {
-    return indiceFuentes.exists ? (JSON.parse(indiceFuentes.textSync()) as Record<string, Fuente>) : {};
-  } catch (e) {
-    console.warn("[almacen] no se pudo leer fuentes.json", e);
-    return {};
-  }
+  return leerJson<Record<string, Fuente>>(indiceFuentes, esObjeto) ?? {};
 }
 
 function guardarFuentes() {
-  try {
-    if (!indiceFuentes.exists) indiceFuentes.create();
-    indiceFuentes.writeSync(JSON.stringify(fuentes));
-  } catch (e) {
-    console.warn("[almacen] no se pudieron guardar las fotos de las hojas", e);
-  }
+  if (!escribirJson(indiceFuentes, fuentes, esObjeto)) avisarFallo();
   oyentes.forEach((f) => f());
 }
 
@@ -425,12 +383,12 @@ function borrarFuentes(paginas: string[]) {
   const con = paginas.filter((p) => fuentes[p]);
   if (!con.length) return;
   const resto = { ...fuentes };
-  con.forEach((p) => {
-    borrarArchivo(uriFoto(resto[p].foto));
-    delete resto[p];
-  });
+  con.forEach((p) => delete resto[p]);
+  // Si no se puede escribir, quedan la foto y su renglón: sobran, pero no falta nada.
+  if (!escribirJson(indiceFuentes, resto, esObjeto)) return;
+  con.forEach((p) => borrarArchivo(uriFoto(fuentes[p].foto)));
   fuentes = resto;
-  guardarFuentes();
+  oyentes.forEach((f) => f());
 }
 
 export function fuenteDe(pagina: string): Fuente | undefined {
@@ -451,21 +409,11 @@ export function hojasDudosas(paginas: string[], f: Record<string, Fuente>): numb
 let carpetas: Carpeta[] = cargarCarpetas();
 
 function cargarCarpetas(): Carpeta[] {
-  try {
-    return indiceCarpetas.exists ? (JSON.parse(indiceCarpetas.textSync()) as Carpeta[]) : [];
-  } catch (e) {
-    console.warn("[almacen] no se pudo leer carpetas.json", e);
-    return [];
-  }
+  return leerJson<Carpeta[]>(indiceCarpetas, esLista) ?? [];
 }
 
 function guardarCarpetas() {
-  try {
-    if (!indiceCarpetas.exists) indiceCarpetas.create();
-    indiceCarpetas.writeSync(JSON.stringify(carpetas));
-  } catch (e) {
-    console.warn("[almacen] no se pudieron guardar las carpetas", e);
-  }
+  if (!escribirJson(indiceCarpetas, carpetas, esLista)) avisarFallo();
   oyentes.forEach((f) => f());
 }
 

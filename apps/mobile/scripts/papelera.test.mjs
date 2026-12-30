@@ -1,12 +1,17 @@
-// Prueba el módulo real de almacenamiento con archivos simulados, sin cargar React Native.
+// Prueba los módulos reales de guardado (documentos y papelera) con archivos simulados, sin cargar React Native.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
 
-const codigo = ts.transpileModule(readFileSync(new URL("../src/lib/almacen.ts", import.meta.url), "utf8"), {
+const compilar = (ruta) => ts.transpileModule(readFileSync(new URL(ruta, import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+// Estos se cargan de verdad; el resto de los imports son simulados.
+const REALES = {
+  "./almacen": compilar("../src/lib/almacen.ts"),
+  "./indice": compilar("../src/lib/indice.ts"),
+};
 const documento = {
   id: "prueba", creadoEn: "2026-12-01T00:00:00.000Z", paginas: ["prueba.jpg"],
   original: "prueba.pdf", qr: null, tipo: { clave: "documento" }, estado: "escaneado",
@@ -26,11 +31,13 @@ function preparar(enPapelera = false) {
   let escrituras = [];
   class Directory {
     constructor(padre, nombre) { this.uri = [typeof padre === "string" ? padre : padre.uri, nombre].filter(Boolean).join("/"); }
+    get exists() { return true; }
   }
   class File {
     constructor(padre, nombre) { this.uri = [typeof padre === "string" ? padre : padre.uri, nombre].filter(Boolean).join("/"); }
     get exists() { return archivos.has(this.uri); }
     create() { archivos.set(this.uri, ""); }
+    async copy(destino) { archivos.set(destino.uri, archivos.get(this.uri)); }
     textSync() { return archivos.get(this.uri); }
     writeSync(contenido) {
       const nombre = this.uri.replace(/\.nuevo$/, "");
@@ -60,13 +67,19 @@ function preparar(enPapelera = false) {
     "expo-file-system": { Directory, File, Paths: { document: { uri: "" } } },
     "./tipos-documento": { TIPO_DOCUMENTO: documento.tipo },
   };
-  function abrir() {
-    const modulo = { exports: {} };
-    new Function("require", "module", "exports", "console", codigo)((nombre) => {
-      assert.ok(nombre in mocks, `Import inesperado: ${nombre}`);
-      return mocks[nombre];
-    }, modulo, modulo.exports, { warn() {} });
-    return modulo.exports;
+  // Cada llamada es la app recién abierta: los módulos se cargan de nuevo desde los archivos.
+  function abrir(entrada = "./almacen") {
+    const cargados = {
+      ...mocks,
+    };
+    const pedir = (nombre) => {
+      if (nombre in cargados) return cargados[nombre];
+      assert.ok(nombre in REALES, `Import inesperado: ${nombre}`);
+      const modulo = { exports: {} };
+      new Function("require", "module", "exports", "console", REALES[nombre])(pedir, modulo, modulo.exports, { warn() {} });
+      return (cargados[nombre] = modulo.exports);
+    };
+    return Object.assign(pedir(entrada), { indice: pedir("./indice") });
   }
   return {
     abrir, archivos,
@@ -181,4 +194,98 @@ test("borrar, recuperar y borrar definitivamente sin fallos", () => {
   for (const nombre of ["paginas/prueba.jpg", "originales/prueba.pdf", "fotos/prueba-foto.jpg"]) {
     assert.equal(fs.archivos.has(nombre), false);
   }
+});
+
+// ---- Índice dañado y sin respaldo ----
+
+for (const [caso, contenido] of [["vacío", ""], ["cortado", '[{"id":"pru'], ["que no es una lista", "{}"]]) {
+  test(`índice ${caso} y sin respaldo: se aparta y lo nuevo se guarda`, () => {
+    const fs = preparar();
+    fs.archivos.set("documentos.json", contenido);
+    const app = fs.abrir();
+    assert.equal(app.agregarDocumentos([{ ...documento, id: "nuevo" }]), true);
+    app.actualizarDocumento("nuevo", { nombre: "Otro" });
+    assert.equal(fs.abrir().obtenerDocumentos()[0].nombre, "Otro");
+    const apartados = [...fs.archivos.keys()].filter((n) => n.startsWith("documentos.json.danado-"));
+    assert.equal(apartados.length, 1);
+    assert.equal(fs.archivos.get(apartados[0]), contenido);
+  });
+}
+
+test("índice y respaldo dañados: igual se puede guardar", () => {
+  const fs = preparar();
+  fs.archivos.set("papelera.json", "");
+  fs.archivos.set("papelera.json.anterior", "[{");
+  assert.equal(fs.abrir().mandarAPapelera(["prueba"]), true);
+  listas(fs.abrir(), [], ["prueba"]);
+});
+
+// ---- Guardar documentos ----
+
+test("si falla al agregar, no aparece en la lista y se borran solo sus archivos", () => {
+  const fs = preparar();
+  const app = fs.abrir();
+  fs.archivos.set("paginas/nuevo.jpg", "foto");
+  fs.archivos.set("originales/nuevo.pdf", "pdf");
+  fs.fallar("documentos.json");
+  assert.equal(app.agregarDocumentos([{ ...documento, id: "nuevo", paginas: ["nuevo.jpg"], original: "nuevo.pdf" }]), false);
+  listas(app, ["prueba"], []);
+  listas(fs.abrir(), ["prueba"], []);
+  assert.equal(fs.archivos.has("paginas/nuevo.jpg"), false);
+  assert.equal(fs.archivos.has("originales/nuevo.pdf"), false);
+  conservarArchivos(fs.archivos);
+});
+
+test("si falla al cambiar las hojas, el documento queda como estaba con sus archivos", () => {
+  const fs = preparar();
+  const app = fs.abrir();
+  fs.archivos.set("paginas/otra.jpg", "foto");
+  fs.fallar("documentos.json");
+  assert.equal(app.cambiarPaginas("prueba", ["otra.jpg"]), false);
+  for (const a of [app, fs.abrir()]) {
+    assert.deepEqual(a.obtenerDocumentos()[0].paginas, ["prueba.jpg"]);
+    assert.equal(a.obtenerDocumentos()[0].original, "prueba.pdf");
+  }
+  conservarArchivos(fs.archivos);
+  assert.equal(fs.archivos.has("paginas/otra.jpg"), false);
+});
+
+test("al cambiar las hojas sin fallos, se borran las que se sacaron", () => {
+  const fs = preparar();
+  fs.archivos.set("paginas/otra.jpg", "foto");
+  assert.equal(fs.abrir().cambiarPaginas("prueba", ["otra.jpg"]), true);
+  assert.deepEqual(fs.abrir().obtenerDocumentos()[0].paginas, ["otra.jpg"]);
+  assert.ok(fs.archivos.has("paginas/otra.jpg"));
+  for (const n of ["paginas/prueba.jpg", "originales/prueba.pdf", "fotos/prueba-foto.jpg"]) assert.equal(fs.archivos.has(n), false);
+});
+
+test("si falla al separar o al unir, quedan los documentos y sus PDF", () => {
+  const fs = preparar();
+  const dos = { ...documento, id: "dos", paginas: ["a.jpg", "b.jpg"], original: "dos.pdf" };
+  fs.archivos.set("documentos.json", JSON.stringify([documento, dos]));
+  fs.archivos.set("originales/dos.pdf", "pdf");
+  const app = fs.abrir();
+  fs.fallar("documentos.json");
+  assert.equal(app.separarDocumento("dos", [{ paginas: ["a.jpg"], qr: null }, { paginas: ["b.jpg"], qr: null }], "Dos"), null);
+  fs.fallar("documentos.json");
+  assert.equal(app.unirDocumentos(["prueba", "dos"]), null);
+  listas(app, ["prueba", "dos"], []);
+  listas(fs.abrir(), ["prueba", "dos"], []);
+  assert.ok(fs.archivos.has("originales/dos.pdf"));
+  conservarArchivos(fs.archivos);
+});
+
+test("si falla un cambio chico, se avisa una vez, sigue en pantalla y se guarda con el próximo", () => {
+  const fs = preparar();
+  const app = fs.abrir();
+  let avisos = 0;
+  app.indice.alFallarGuardado(() => avisos++);
+  fs.fallar("documentos.json", "documentos.json");
+  app.actualizarDocumento("prueba", { nombre: "Uno" });
+  app.actualizarDocumento("prueba", { nombre: "Dos" });
+  assert.equal(avisos, 1);
+  assert.equal(app.obtenerDocumentos()[0].nombre, "Dos");
+  app.crearCarpeta("Otra"); // otro archivo: no arrastra el nombre
+  app.actualizarDocumento("prueba", { qr: "x" });
+  assert.equal(fs.abrir().obtenerDocumentos()[0].nombre, "Dos");
 });

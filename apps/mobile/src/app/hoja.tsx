@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { detectarBordes, ESQUINAS_TODA, procesarHoja, type Esquinas, type Filtro } from "../../modules/hojas";
 import { cambiarPaginas, fuenteDe, obtenerDocumentos, uriFoto, uriPagina } from "@/lib/almacen";
+import { NO_SE_GUARDO } from "@/lib/indice";
 import { girar, guardarHojas } from "@/lib/procesar";
 import { avisar } from "@/ui/avisos";
 import { confirmar } from "@/ui/dialogos";
@@ -91,7 +92,7 @@ export default function HojaPantalla() {
     if (!doc || !nombrePagina) return;
     if (doc.paginas.length === 1) return avisar("aviso", "Es la única hoja", "Para sacarla, borrá el documento.");
     if (!(await confirmar({ titulo: "Sacar esta hoja", texto: "Se borra del documento.", boton: "Sacar", peligro: true }))) return;
-    cambiarPaginas(doc.id, doc.paginas.filter((_, i) => i !== indice));
+    if (!cambiarPaginas(doc.id, doc.paginas.filter((_, i) => i !== indice))) return avisar("error", "No se pudo sacar la hoja", NO_SE_GUARDO);
     router.back();
   }
 
@@ -109,7 +110,7 @@ export default function HojaPantalla() {
       const resultado = await procesarHoja(base!, puntas, filtro);
       // La foto (girada si se giró) queda como fuente de la hoja nueva: se puede volver a acomodar.
       const [nueva] = await guardarHojas([resultado], [{ resultado, base: base!, esquinas: puntas, filtro, confianza: 1 }]);
-      cambiarPaginas(doc.id, doc.paginas.map((p, i) => (i === indice ? nueva : p)));
+      if (!cambiarPaginas(doc.id, doc.paginas.map((p, i) => (i === indice ? nueva : p)))) throw new Error(NO_SE_GUARDO);
       router.back();
     } catch (err) {
       avisar("error", "No se pudo guardar la hoja", err instanceof Error ? err.message : String(err));
