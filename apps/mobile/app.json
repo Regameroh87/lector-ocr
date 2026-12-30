@@ -128,7 +128,7 @@
         "expo-camera",
         {
           "cameraPermission": "La cámara se usa para escanear facturas, tickets y remitos.",
-          "microphonePermission": false,
+          "microphonePermission": "El micrófono se usa para anotar gastos e ingresos hablando.",
           "recordAudioAndroid": false
         }
       ],
@@ -137,7 +137,7 @@
         {
           "photosPermission": "Elegí fotos de facturas o remitos para extraer sus datos.",
           "cameraPermission": "La cámara se usa para escanear facturas, tickets y remitos.",
-          "microphonePermission": false
+          "microphonePermission": "El micrófono se usa para anotar gastos e ingresos hablando."
         }
       ],
       [
@@ -162,7 +162,8 @@
             "text/x-csv",
             "application/csv",
             "application/x-csv",
-            "text/tab-separated-values"
+            "text/tab-separated-values",
+            "audio/*"
           ],
           "androidMultiIntentFilters": [
             "image/*",
@@ -179,6 +180,14 @@
             "application/x-csv",
             "text/tab-separated-values"
           ]
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "El micrófono se usa para anotar gastos e ingresos hablando.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
         }
       ]
     ],

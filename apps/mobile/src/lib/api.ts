@@ -4,6 +4,7 @@ import type { PlantillaServidor, RespuestaExtraccion, TipoElegido } from "./tipo
 import type { SenalesPagina } from "@lector/core/segmentar";
 import type { RespuestaChequeLeido, RespuestaConsulta } from "@lector/core/cheque";
 import type { RespuestaRemito } from "@lector/core/remito";
+import type { RespuestaMovimientos } from "@lector/core/movimientos";
 
 export type ObtenerToken = () => Promise<string | null>;
 
@@ -109,6 +110,15 @@ export function remitoDeImagenes(paginas: string[], paginasTotal: number | null,
   if (paginasTotal) fd.append("paginasTotal", String(paginasTotal));
   paginas.forEach((uri, i) => adjuntar(fd, "imagenes", uri, `pagina-${i + 1}.jpg`));
   return pedir<RespuestaRemito>("/api/remito", getToken, { method: "POST", body: fd });
+}
+
+/** Caja: un audio o un texto con gastos e ingresos. `hoy`: el día en que se dijo, en el teléfono. */
+export function leerMovimientos(entrada: { audio: string } | { texto: string }, hoy: string, getToken: ObtenerToken) {
+  const fd = new FormData();
+  fd.append("hoy", hoy);
+  if ("audio" in entrada) adjuntar(fd, "audio", entrada.audio, "nota.m4a");
+  else fd.append("texto", entrada.texto);
+  return pedir<RespuestaMovimientos>("/api/movimientos", getToken, { method: "POST", body: fd });
 }
 
 /** El plan de la cuenta y las lecturas de regalo que le quedan (GET /api/cupo). */

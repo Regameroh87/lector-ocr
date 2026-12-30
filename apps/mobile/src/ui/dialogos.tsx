@@ -22,7 +22,7 @@ export interface Opcion<T> {
 type Pedido =
   | { tipo: "opciones"; titulo: string; texto?: string; opciones: Opcion<unknown>[]; resolver: (v: unknown) => void }
   | { tipo: "confirmar"; titulo: string; texto?: string; boton: string; peligro: boolean; resolver: (v: boolean) => void }
-  | { tipo: "texto"; titulo: string; texto?: string; valor: string; boton: string; secreto: boolean; resolver: (v: string | null) => void };
+  | { tipo: "texto"; titulo: string; texto?: string; valor: string; boton: string; secreto: boolean; numero: boolean; resolver: (v: string | null) => void };
 
 const ENTRADA_MS = 240;
 const SALIDA_MS = 180;
@@ -58,10 +58,10 @@ export function confirmar({ titulo, texto, boton, peligro = false }: { titulo: s
 
 /**
  * Pide un texto (nombre de carpeta, nombre de documento). `texto`: una explicación arriba del campo.
- * `secreto`: una contraseña (se tapa, con "Ver" para mostrarla). Devuelve null si se cancela o queda vacío.
+ * `secreto`: una contraseña (se tapa, con "Ver" para mostrarla). `numero`: teclado de importes. Devuelve null si se cancela o queda vacío.
  */
-export function pedirTexto(titulo: string, valor = "", boton = "Guardar", texto?: string, { secreto = false }: { secreto?: boolean } = {}): Promise<string | null> {
-  return new Promise((resolve) => poner({ tipo: "texto", titulo, texto, valor, boton, secreto, resolver: resolve }));
+export function pedirTexto(titulo: string, valor = "", boton = "Guardar", texto?: string, { secreto = false, numero = false }: { secreto?: boolean; numero?: boolean } = {}): Promise<string | null> {
+  return new Promise((resolve) => poner({ tipo: "texto", titulo, texto, valor, boton, secreto, numero, resolver: resolve }));
 }
 
 /**
@@ -168,14 +168,14 @@ export function Dialogos() {
             </View>
           </Pie>
         ) : (
-          <CampoTexto key={pedido.titulo + pedido.valor} inicial={pedido.valor} boton={pedido.boton} secreto={pedido.secreto} onListo={cerrar} />
+          <CampoTexto key={pedido.titulo + pedido.valor} inicial={pedido.valor} boton={pedido.boton} secreto={pedido.secreto} numero={pedido.numero} onListo={cerrar} />
         )}
       </Animated.View>
     </View>
   );
 }
 
-function CampoTexto({ inicial, boton, secreto, onListo }: { inicial: string; boton: string; secreto: boolean; onListo: (v: string | null) => void }) {
+function CampoTexto({ inicial, boton, secreto, numero, onListo }: { inicial: string; boton: string; secreto: boolean; numero: boolean; onListo: (v: string | null) => void }) {
   const [texto, setTexto] = useState(inicial);
   const [ver, setVer] = useState(false);
   return (
@@ -191,6 +191,7 @@ function CampoTexto({ inicial, boton, secreto, onListo }: { inicial: string; bot
       >
         <TextInput
           secureTextEntry={secreto && !ver}
+          keyboardType={numero ? "decimal-pad" : "default"}
           autoCapitalize={secreto ? "none" : "sentences"}
           autoCorrect={!secreto}
           accessibilityLabel={secreto ? "Contraseña" : undefined}

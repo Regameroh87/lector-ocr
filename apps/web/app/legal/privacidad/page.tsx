@@ -32,6 +32,12 @@ export default function Privacidad() {
           documentos, las fotos y los datos leídos quedan guardados en tu teléfono.
         </li>
         <li>
+          <strong>Los gastos e ingresos que anotás en Caja.</strong> Si los dictás o los escribís, el audio o el texto
+          se manda a nuestro servidor para entenderlo. El servidor no los guarda: saca los movimientos y los descarta.
+          El audio se borra también de tu teléfono después de leerlo; los movimientos y lo que dijiste, por escrito,
+          quedan solo ahí. El micrófono se usa únicamente mientras grabás.
+        </li>
+        <li>
           <strong>Archivos que pasás del teléfono a la compu.</strong> Si usás «Usar el teléfono», el teléfono cifra
           cada archivo con una clave que solo tiene tu compu (va en el código QR y nunca llega a nuestro servidor).
           El servidor guarda esos pedazos cifrados, que no puede abrir, hasta que tu compu los retira: se borran en
@@ -45,7 +51,7 @@ export default function Privacidad() {
         <li>
           <strong>Uso.</strong> De cada lectura anotamos la fecha, el tipo de pedido, tu plan y lo que nos costó
           procesarla. Con eso llevamos la cuenta de tus lecturas de regalo y del uso de la app. No incluye el
-          contenido del comprobante.
+          contenido del comprobante ni de lo que anotás en Caja.
         </li>
         <li>
           <strong>Suscripción.</strong> Si pagás Papelito Pro, el cobro lo hace Google Play o la App Store.
@@ -81,7 +87,7 @@ export default function Privacidad() {
           <strong>Neon</strong>: la base de datos con las plantillas y el registro de uso, en Estados Unidos.
         </li>
         <li>
-          <strong>OpenRouter</strong>: le pasa cada imagen al modelo de inteligencia artificial que la lee (de
+          <strong>OpenRouter</strong>: le pasa cada imagen, audio o texto al modelo de inteligencia artificial que lo lee (de
           empresas como OpenAI, Anthropic, Google, Alibaba o Mistral) y nos devuelve los datos.
         </li>
         <li>
@@ -99,7 +105,7 @@ export default function Privacidad() {
 
       <h2>Lo que queda en tu teléfono</h2>
       <p>
-        Los documentos escaneados, sus fotos, las carpetas y los datos leídos se guardan solo en tu teléfono. No los
+        Los documentos escaneados, sus fotos, las carpetas, los datos leídos y los movimientos de Caja se guardan solo en tu teléfono. No los
         subimos a ninguna nube. Si los exportás o compartís (por ejemplo, un Excel), vos elegís a dónde van. Si
         desinstalás la app, se borran del teléfono.
       </p>

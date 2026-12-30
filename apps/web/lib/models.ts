@@ -27,8 +27,17 @@ export const MODELOS: ModeloConfig[] = [
   { id: "inclusionai/ling-3.2-flash:free", label: "Ling 3.2 Flash", proveedor: "openrouter", structuredOutputs: true, gratis: true },
 ];
 
+// Modelos que aceptan audio, para Caja (lib/movimientos.ts). Van aparte de MODELOS para que no aparezcan
+// en el selector de lectura de facturas. IDs vigentes: https://openrouter.ai/models?input_modalities=audio
+// Precios de OpenRouter 2026-12 (en estos, el audio cuesta lo mismo que el texto).
+export const MODELOS_AUDIO: ModeloConfig[] = [
+  { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite", proveedor: "openrouter", structuredOutputs: true, precio: { input: 0.3, output: 2.5 } },
+  { id: "qwen/qwen3.8-omni-flash", label: "Qwen 3.8 Omni Flash", proveedor: "openrouter", structuredOutputs: true, precio: { input: 0.15, output: 0.47 } },
+  { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash", proveedor: "openrouter", structuredOutputs: true, precio: { input: 0.825, output: 4.125 } },
+];
+
 export function getModeloConfig(id: string): ModeloConfig {
-  const m = MODELOS.find((x) => x.id === id);
+  const m = MODELOS.find((x) => x.id === id) ?? MODELOS_AUDIO.find((x) => x.id === id);
   if (!m) throw new Error(`Modelo no registrado en lib/models.ts: ${id}`);
   return m;
 }

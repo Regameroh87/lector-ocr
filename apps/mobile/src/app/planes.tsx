@@ -142,7 +142,7 @@ export default function Planes() {
             <Titulo titulo="Cuenta de administrador" bajada="Leés todos los comprobantes, sin límite." />
           ) : pro ? (
             <>
-              <Titulo titulo="Ya sos Pro" bajada={`Leé todos los comprobantes que quieras, hasta ${PRO_TOPE_DIARIO} por día.`} />
+              <Titulo titulo="Ya sos Pro" bajada={`Leé tus comprobantes y anotá tus gastos hablando, hasta ${PRO_TOPE_DIARIO} de cada uno por día.`} />
               <Suscripcion info={info} venceServidor={cupo?.proVence ?? null} />
               {/* Pro pagado en la web o regalado: no hay nada que administrar en la tienda. */}
               {cupo?.proOrigen === "web" || cupo?.proOrigen === "regalo" ? (
@@ -157,7 +157,7 @@ export default function Planes() {
             </>
           ) : (
             <>
-              <Titulo titulo={"Seguí con una\nhoja sin fin"} bajada="Leé todos los comprobantes que quieras." />
+              <Titulo titulo={"Seguí con una\nhoja sin fin"} bajada="Leé todos los comprobantes que quieras y anotá tus gastos e ingresos hablando." />
               {precios.estado === "cargando" ? (
                 <Renglon afuera={<ActivityIndicator color={L.tapa} />}>
                   <Text style={{ fontSize: 15, color: L.lapiz }}>Buscando los precios en {TIENDA}…</Text>
@@ -381,7 +381,7 @@ function LetraChica({ paquete }: { paquete: PurchasesPackage | null }) {
     <View style={{ minHeight: L.renglonAlto, paddingLeft: L.margenX + 14, paddingRight: 20, paddingVertical: 12, borderBottomWidth: 1, borderColor: L.renglon }}>
       <Margen />
       <Text style={{ fontSize: 13, lineHeight: 19, color: L.lapiz }}>
-        Hasta {PRO_TOPE_DIARIO} comprobantes por día. Escanear, armar el PDF y compartir siguen gratis siempre.
+        Hasta {PRO_TOPE_DIARIO} comprobantes y {PRO_TOPE_DIARIO} anotaciones de Caja por día. Escanear, armar el PDF y compartir siguen gratis siempre.
         {cobro ? ` ${cobro} Se renueva solo y lo cancelás cuando quieras en ${TIENDA}.` : ""}
       </Text>
       {/* Apple pide (3.1.2) links a los términos y a la privacidad en toda pantalla de suscripción. */}

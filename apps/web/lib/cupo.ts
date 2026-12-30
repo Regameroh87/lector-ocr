@@ -1,6 +1,6 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
-import { and, count, eq, gte, sql, sum } from "drizzle-orm";
+import { and, count, eq, gte, inArray, sql, sum } from "drizzle-orm";
 import { accesoDe } from "./auth/acceso";
 import { getDb, schema } from "./db";
 import {
@@ -13,12 +13,14 @@ import {
   REGALO_LECTURAS,
   type EstadoCupo,
   type Plan,
+  type TipoCupo,
   type TipoLectura,
 } from "./planes";
 
 const { lecturas } = schema;
 
-export async function estadoCupo(userId: string, plan: Plan): Promise<EstadoCupo> {
+/** `tipo`: qué se cuenta en las últimas 24 h. El regalo es uno solo para los dos tipos. */
+export async function estadoCupo(userId: string, plan: Plan, tipo: TipoCupo = "extract"): Promise<EstadoCupo> {
   const presupuestoGratis = presupuestoGratisUsd();
   if (plan === "admin") return { plan, regaloUsado: 0, gastoGratisMes: 0, presupuestoGratis, lecturasHoy: 0 };
   const db = getDb();
@@ -26,7 +28,7 @@ export async function estadoCupo(userId: string, plan: Plan): Promise<EstadoCupo
     db
       .select({ n: count() })
       .from(lecturas)
-      .where(and(eq(lecturas.usuario, userId), eq(lecturas.tipo, "extract"), eq(lecturas.plan, "gratis"))),
+      .where(and(eq(lecturas.usuario, userId), inArray(lecturas.tipo, ["extract", "movimiento"]), eq(lecturas.plan, "gratis"))),
     db
       .select({ usd: sum(lecturas.costoUsd) })
       .from(lecturas)
@@ -34,28 +36,28 @@ export async function estadoCupo(userId: string, plan: Plan): Promise<EstadoCupo
     db
       .select({ n: count() })
       .from(lecturas)
-      .where(and(eq(lecturas.usuario, userId), eq(lecturas.tipo, "extract"), gte(lecturas.creadaEn, sql`now() - interval '1 day'`))),
+      .where(and(eq(lecturas.usuario, userId), eq(lecturas.tipo, tipo), gte(lecturas.creadaEn, sql`now() - interval '1 day'`))),
   ]);
   return { plan, regaloUsado: regalo?.n ?? 0, gastoGratisMes: Number(gasto?.usd ?? 0), presupuestoGratis, lecturasHoy: hoy?.n ?? 0 };
 }
 
 /**
- * Para /api/extract, /api/segmentar y /api/remito, después de exigirAcceso: quién pide y con qué plan,
+ * Para /api/extract, /api/segmentar, /api/remito y /api/movimientos, después de exigirAcceso: quién pide y con qué plan,
  * o la respuesta 402 si no le queda cupo (la app la usa para ofrecer Pro). `cuantas`: lecturas que va a descontar.
  */
-export async function controlarCupo(cuantas = 1): Promise<{ userId: string; plan: Plan } | Response> {
+export async function controlarCupo(cuantas = 1, tipo: TipoCupo = "extract"): Promise<{ userId: string; plan: Plan } | Response> {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Sesión vencida: volvé a iniciar sesión" }, { status: 401 });
   let acceso = await accesoDe(userId);
-  let estado = await estadoCupo(userId, planDe(acceso));
-  let decision = decidirCupo(estado, cuantas);
+  let estado = await estadoCupo(userId, planDe(acceso), tipo);
+  let decision = decidirCupo(estado, cuantas, tipo);
   if (!decision.ok && estado.plan === "gratis") {
     // Puede haber pagado recién y esta instancia tener el dato viejo: se vuelve a leer de Clerk.
     acceso = await accesoDe(userId, { fresco: true });
     const plan = planDe(acceso);
     if (plan !== "gratis") {
-      estado = await estadoCupo(userId, plan);
-      decision = decidirCupo(estado, cuantas);
+      estado = await estadoCupo(userId, plan, tipo);
+      decision = decidirCupo(estado, cuantas, tipo);
     }
   }
   if (!decision.ok) return Response.json({ error: decision.mensaje, codigo: decision.motivo }, { status: 402 });
