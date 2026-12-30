@@ -10,7 +10,6 @@
     "postinstall": "node scripts/copiar-worker.mjs",
     "test": "vitest run",
     "bench": "tsx scripts/bench.ts",
-    "bench:caja": "tsx scripts/bench-caja.ts",
     "arca:test": "tsx scripts/arca-test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

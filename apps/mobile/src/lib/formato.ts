@@ -7,14 +7,6 @@ export function importe(n: number | null | undefined, moneda?: string | null): s
   return moneda && moneda !== "ARS" ? `${moneda} ${txt}` : `$ ${txt}`;
 }
 
-/** Para Caja: sin ",00" cuando son pesos justos ("$ 15.000", "US$ 1.200,50"). */
-export function plata(n: number | null, moneda: "ARS" | "USD" = "ARS"): string {
-  if (n === null) return "Sin importe";
-  const justo = Number.isInteger(n);
-  const txt = Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: justo ? 0 : 2, maximumFractionDigits: 2 });
-  return `${n < 0 ? "−" : ""}${moneda === "USD" ? "US$" : "$"} ${txt}`;
-}
-
 export function numeroComprobante(f: Factura): string | null {
   if (f.puntoVenta === null && f.numero === null) return null;
   const pv = String(f.puntoVenta ?? 0).padStart(5, "0");

@@ -5,7 +5,6 @@ import { strToU8, zipSync } from "fflate";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import type { Documento } from "./almacen";
-import type { Movimiento } from "./caja";
 import { esRemito, resumir, textoEstado } from "./control";
 import type { Factura } from "./tipos";
 
@@ -119,10 +118,7 @@ function celdaCsv(v: Valor | undefined): string {
 }
 
 export function armarCsv(docs: Documento[]): string {
-  return csvDe(tablaDocumentos(docs.filter((d) => d.resultado)));
-}
-
-function csvDe({ columnas, filas }: Tabla): string {
+  const { columnas, filas } = tablaDocumentos(docs.filter((d) => d.resultado));
   return "﻿" + [columnas.map((c) => c.titulo), ...filas].map((fila) => fila.map(celdaCsv).join(";")).join("\r\n");
 }
 
@@ -195,10 +191,7 @@ export function armarXlsx(docs: Documento[]): Uint8Array {
   const hojas: [string, Tabla][] = [["Comprobantes", tablaDocumentos(listos)]];
   const items = tablaItems(listos);
   if (items.filas.length) hojas.push(["Ítems", items]);
-  return xlsxDe(hojas);
-}
 
-function xlsxDe(hojas: [string, Tabla][]): Uint8Array {
   const archivos: Record<string, Uint8Array> = {
     "[Content_Types].xml": strToU8(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
@@ -248,41 +241,17 @@ function archivoNuevo(nombre: string): File {
 
 /** Arma el archivo con los documentos que tienen datos y abre el menú de compartir del sistema. */
 export async function compartirExport(docs: Documento[], formato: Formato) {
-  await compartirArchivo(`Papelito ${new Date().toISOString().slice(0, 10)}`, formato, () => armarXlsx(docs), () => armarCsv(docs));
-}
-
-/** Los movimientos de Caja: el importe con signo (los gastos, en negativo) para poder sumar la columna. */
-function tablaCaja(movs: Movimiento[]): Tabla {
-  return {
-    columnas: [
-      { titulo: "Fecha", clase: "fecha" },
-      { titulo: "Tipo", clase: "texto" },
-      { titulo: "Categoría", clase: "texto" },
-      { titulo: "Detalle", clase: "texto" },
-      { titulo: "Moneda", clase: "texto" },
-      { titulo: "Importe", clase: "numero" },
-      { titulo: "Lo que dijiste", clase: "texto" },
-    ],
-    filas: movs.map((m) => [m.fecha, m.tipo === "gasto" ? "Gasto" : "Ingreso", m.categoria, m.detalle, m.moneda, m.monto === null ? null : m.tipo === "gasto" ? -m.monto : m.monto, m.texto ?? null]),
-  };
-}
-
-/** `nombre`: qué período es, para el nombre del archivo ("diciembre 2026"). */
-export async function compartirCaja(movs: Movimiento[], formato: Formato, nombre: string) {
-  await compartirArchivo(`Caja ${nombre}`, formato, () => xlsxDe([["Caja", tablaCaja(movs)]]), () => csvDe(tablaCaja(movs)));
-}
-
-async function compartirArchivo(nombre: string, formato: Formato, xlsx: () => Uint8Array, csv: () => string) {
-  const archivo = archivoNuevo(`${nombre}.${formato}`);
+  const fecha = new Date().toISOString().slice(0, 10);
+  const archivo = archivoNuevo(`Papelito ${fecha}.${formato}`);
   if (formato === "xlsx") {
-    archivo.writeSync(xlsx());
+    archivo.writeSync(armarXlsx(docs));
     await Sharing.shareAsync(archivo.uri, {
       mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       UTI: "org.openxmlformats.spreadsheetml.sheet",
       dialogTitle: "Exportar a Excel",
     });
   } else {
-    archivo.writeSync(csv());
+    archivo.writeSync(armarCsv(docs));
     await Sharing.shareAsync(archivo.uri, { mimeType: "text/csv", UTI: "public.comma-separated-values-text", dialogTitle: "Exportar a CSV" });
   }
 }

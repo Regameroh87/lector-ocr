@@ -14,7 +14,6 @@ import { alFallarGuardado } from "@/lib/indice";
 import { SesionCobros } from "@/lib/cobros";
 import { Actualizador } from "@/ui/Actualizador";
 import { avisar, Avisos } from "@/ui/avisos";
-import { ColaCaja } from "@/ui/ColaCaja";
 import { Dialogos } from "@/ui/dialogos";
 import { PantallaPrendida } from "@/ui/PantallaPrendida";
 import { libreta as L } from "@/ui/estilos";
@@ -23,9 +22,6 @@ import { Avion, Barquito } from "@/ui/origami";
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
 if (!publishableKey) throw new Error("Falta EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY en .env.local");
-
-// El widget de Caja abre lectorocr://grabar: el inicio queda abajo, así "atrás" vuelve ahí en vez de salir.
-export const unstable_settings = { anchor: "index" };
 
 // La pila de papeles del splash queda hasta que la app está lista y se pasa directo al inicio.
 // Va afuera del componente: adentro llegaría tarde y el splash ya se habría ido.
@@ -64,10 +60,6 @@ function Rutas({ fuentesListas }: { fuentesListas: boolean }) {
       <Stack.Screen name="hoja" options={{ title: "Acomodar hoja" }} />
       <Stack.Screen name="enviar" options={{ title: "Enviar a la compu", statusBarStyle: "light" }} />
       <Stack.Screen name="papelera" options={{ title: "Papelera", statusBarStyle: "light" }} />
-      <Stack.Screen name="caja" options={{ title: "Caja" }} />
-      <Stack.Screen name="grabar" options={{ title: "Anotar en Caja" }} />
-      <Stack.Screen name="movimiento/[id]" options={{ title: "Corregir" }} />
-      <Stack.Screen name="caja-papelera" options={{ title: "Papelera de Caja" }} />
       <Stack.Screen name="ingresar" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="cuit" options={{ headerShown: false, statusBarStyle: "light" }} />
       <Stack.Screen name="planes" options={{ headerShown: false, statusBarStyle: "light" }} />
@@ -89,7 +81,6 @@ export default function RootLayout() {
         <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
           <Rutas fuentesListas={cargadas || !!error} />
           <SesionCobros />
-          <ColaCaja />
           <Dialogos />
           <Avisos />
           <Avion />

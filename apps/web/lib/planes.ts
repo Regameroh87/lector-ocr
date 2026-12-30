@@ -11,9 +11,6 @@ export const REGALO_LECTURAS = 10;
 /** Tope de comprobantes por día de una cuenta Pro, solo contra abusos. */
 export const PRO_TOPE_DIARIO = 100;
 
-/** Tope de audios (o textos) de Caja por día de una cuenta Pro, aparte de los comprobantes. */
-export const PRO_TOPE_MOVIMIENTOS = 100;
-
 /** Si el modelo no tiene precio cargado, se cuenta este costo por pedido para el tope del mes. */
 export const COSTO_SIN_PRECIO_USD = 0.003;
 
@@ -28,9 +25,7 @@ export function presupuestoGratisUsd(env: Record<string, string | undefined> = p
 }
 
 export type Plan = "admin" | "pro" | "gratis";
-/** Lo que se cuenta por separado en el tope diario de Pro. */
-export type TipoCupo = "extract" | "movimiento";
-export type TipoLectura = TipoCupo | "segmentar";
+export type TipoLectura = "extract" | "segmentar";
 
 /** Lo que guarda el webhook de RevenueCat en Clerk (publicMetadata.pro). */
 export interface ProGuardado {
@@ -98,12 +93,12 @@ export function planDe(
 
 export interface EstadoCupo {
   plan: Plan;
-  /** Lecturas de regalo usadas (comprobantes y audios de Caja), desde siempre. */
+  /** Comprobantes leídos con el plan gratis, desde siempre. */
   regaloUsado: number;
   /** Gasto del mes de todas las cuentas gratis juntas. */
   gastoGratisMes: number;
   presupuestoGratis: number;
-  /** Lo que leyó esta cuenta en las últimas 24 h, del tipo que se pide (comprobantes o audios de Caja). */
+  /** Comprobantes leídos por esta cuenta en las últimas 24 h. */
   lecturasHoy: number;
 }
 
@@ -119,17 +114,9 @@ export function regaloRestante(usado: number): number {
  * ¿Puede hacer este pedido con IA? Separar páginas sigue las mismas reglas que leer.
  * `lecturas`: cuántas descuenta el pedido (un remito largo descuenta una cada 5 páginas).
  */
-export function decidirCupo(e: EstadoCupo, lecturas = 1, tipo: TipoCupo = "extract"): Decision {
+export function decidirCupo(e: EstadoCupo, lecturas = 1): Decision {
   if (e.plan === "admin") return { ok: true };
   const n = Math.max(1, lecturas);
-  if (tipo === "movimiento") {
-    if (e.plan === "pro") {
-      if (e.lecturasHoy + n <= PRO_TOPE_MOVIMIENTOS) return { ok: true };
-      return { ok: false, motivo: "tope_pro", mensaje: `Llegaste al máximo de ${PRO_TOPE_MOVIMIENTOS} anotaciones en 24 horas. Probá de nuevo más tarde.` };
-    }
-    if (e.regaloUsado + n > REGALO_LECTURAS)
-      return { ok: false, motivo: "regalo_agotado", mensaje: `Ya usaste tus ${REGALO_LECTURAS} lecturas de regalo. Pasate a Papelito Pro para seguir anotando en Caja.` };
-  }
   if (e.plan === "pro") {
     if (e.lecturasHoy >= PRO_TOPE_DIARIO)
       return { ok: false, motivo: "tope_pro", mensaje: `Llegaste al máximo de ${PRO_TOPE_DIARIO} comprobantes en 24 horas. Probá de nuevo más tarde.` };

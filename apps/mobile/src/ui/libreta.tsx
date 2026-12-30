@@ -59,8 +59,6 @@ const ICONOS = {
   cheque: 0xf1b6,
   numeros: 0xe0bc,
   compu: 0xe30c,
-  microfono: 0xe31d,
-  widget: 0xe1bd,
 } as const;
 
 export type NombreIcono = keyof typeof ICONOS;
@@ -389,11 +387,11 @@ export function derechaEncabezado(elemento: ReactElement | null) {
   };
 }
 
-/** Botón de ícono para el encabezado (sobre la tapa; sobre la hoja, con `color`). */
-export function BotonEncabezado({ icono, etiqueta, color = L.sobreTapa, onPress }: { icono: NombreIcono; etiqueta: string; color?: string; onPress: () => void }) {
+/** Botón de ícono para el encabezado (sobre la tapa). */
+export function BotonEncabezado({ icono, etiqueta, onPress }: { icono: NombreIcono; etiqueta: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => ({ width: 48, height: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
-      <Icono nombre={icono} color={color} />
+      <Icono nombre={icono} color={L.sobreTapa} />
     </Pressable>
   );
 }
